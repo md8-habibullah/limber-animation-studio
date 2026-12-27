@@ -1,0 +1,139 @@
+/*
+ * Drives a throwaway headless browser over its debugging port, with 3D drawn in software.
+ * Set LIMBER_BROWSER to the program of any Chrome, Edge or Brave. Without it, ~/.local/bin/brave-tool is used.
+ */
+import { spawn } from "node:child_process";
+import { existsSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { homedir, tmpdir } from "node:os";
+import { join } from "node:path";
+
+const wait = (ms) => new Promise((ok) => setTimeout(ok, ms));
+
+/** Runs each job in a window of its own, all in one browser and all at the same time. */
+export async function withPages(url, { width = 1500, height = 900, limit = 55_000, downloads = null, atOnce = 7 } = {}, jobs) {
+  const program = process.env.LIMBER_BROWSER ?? join(homedir(), ".local/bin/brave-tool");
+  if (!existsSync(program)) throw new Error(`There is no browser at ${program}. Set LIMBER_BROWSER to the program of Chrome, Edge or Brave.`);
+  // A profile of its own, so the person's everyday one is never touched.
+  const profile = mkdtempSync(join(tmpdir(), "limber-look-"));
+  const browser = spawn(program, [
+    `--user-data-dir=${profile}`, "--headless=new", "--remote-debugging-port=0", "--use-angle=swiftshader", "--enable-unsafe-swiftshader",
+    "--no-first-run", "--disable-renderer-backgrounding", "--disable-backgrounding-occluded-windows", `--window-size=${width},${height}`, "about:blank",
+  ], { stdio: ["ignore", "ignore", "pipe"] });
+  const timer = setTimeout(() => { console.error("Took too long, closing the browser."); browser.kill("SIGTERM"); }, limit);
+  let socket;
+  const problems = new Map();
+  const dialogs = new Map();
+  try {
+    const address = await new Promise((ok, fail) => {
+      let said = "";
+      browser.stderr.on("data", (d) => {
+        said += d;
+        const found = /DevTools listening on (ws:\S+)/.exec(said);
+        if (found) ok(found[1]);
+      });
+      browser.on("exit", () => fail(new Error(`The browser closed early. ${said.slice(-400)}`)));
+    });
+    socket = new WebSocket(address);
+    await new Promise((ok, fail) => { socket.onopen = ok; socket.onerror = () => fail(new Error("Could not reach the browser.")); });
+    let id = 0;
+    const waiting = new Map();
+    socket.onmessage = ({ data }) => {
+      const m = JSON.parse(data);
+      if (waiting.has(m.id)) {
+        const { ok, fail } = waiting.get(m.id);
+        waiting.delete(m.id);
+        if (m.error) fail(new Error(m.error.message));
+        else ok(m.result);
+      }
+      if (m.method === "Page.javascriptDialogOpening") void dialogs.get(m.sessionId)?.();
+      if (m.method === "Runtime.exceptionThrown") problems.get(m.sessionId)?.push(m.params.exceptionDetails.exception?.description ?? m.params.exceptionDetails.text);
+      if (m.method === "Runtime.consoleAPICalled" && ["error", "warning"].includes(m.params.type))
+        problems.get(m.sessionId)?.push(`${m.params.type}: ${m.params.args.map((a) => a.value ?? a.description).join(" ")}`);
+    };
+    const send = (method, params = {}, sessionId) => new Promise((ok, fail) => {
+      waiting.set(++id, { ok, fail });
+      socket.send(JSON.stringify({ id, method, params, sessionId }));
+    });
+    if (downloads) await send("Browser.setDownloadBehavior", { behavior: "allow", downloadPath: downloads });
+    const open = async (url) => {
+    const { targetId } = await send("Target.createTarget", { url: "about:blank", newWindow: true, width, height });
+    const { sessionId } = await send("Target.attachToTarget", { targetId, flatten: true });
+    problems.set(sessionId, []);
+    const call = (method, params) => send(method, params, sessionId);
+    await Promise.all([call("Runtime.enable"), call("Page.enable"), call("Emulation.setFocusEmulationEnabled", { enabled: true })]);
+    await call("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor: 1, mobile: false });
+    const page = {
+      problems: problems.get(sessionId), call, wait,
+      close: () => send("Target.closeTarget", { targetId }),
+      async run(code) {
+        const r = await call("Runtime.evaluate", { expression: `(async () => { ${code} })()`, awaitPromise: true, returnByValue: true, userGesture: true });
+        if (r.exceptionDetails) throw new Error(r.exceptionDetails.exception?.description ?? r.exceptionDetails.text);
+        return r.result.value;
+      },
+      /** Waits until the page has drawn what was last asked of it. */
+      async drawn() { await wait(110); await page.run("for (let n = 0; n < 3; n++) await new Promise((ok) => requestAnimationFrame(ok));"); },
+      async until(test, what = test, ms = 15_000) {
+        for (const end = Date.now() + ms; Date.now() < end; await wait(80)) if (await page.run(`return Boolean(${test})`)) return;
+        throw new Error(`Waited too long for: ${what}`);
+      },
+      async mouse(type, x, y, more = {}) { await call("Input.dispatchMouseEvent", { type, x, y, button: "left", buttons: type === "mouseReleased" ? 0 : 1, clickCount: 1, ...more }); },
+      async hover(x, y) { await page.mouse("mouseMoved", x, y, { button: "none", buttons: 0, clickCount: 0 }); },
+      async click(x, y) { await page.hover(x, y); await page.mouse("mousePressed", x, y); await page.mouse("mouseReleased", x, y); },
+      async drag(from, to, steps = 8) {
+        await page.hover(...from);
+        await wait(120);
+        await page.mouse("mousePressed", ...from);
+        for (let i = 1; i <= steps; i++) await page.mouse("mouseMoved", from[0] + ((to[0] - from[0]) * i) / steps, from[1] + ((to[1] - from[1]) * i) / steps);
+        await page.mouse("mouseReleased", ...to);
+      },
+      /** Clicks the first button (or matching element) with this text. */
+      async press(text, within = "body") {
+        const at = await page.run(`const el = [...document.querySelectorAll(${JSON.stringify(`${within} button, ${within} label`)})].find((b) => b.textContent.trim() === ${JSON.stringify(text)} && b.offsetParent);
+          if (!el) return null; el.scrollIntoView({ block: "nearest" }); const r = el.getBoundingClientRect(); return [r.x + Math.min(r.width / 2, 40), r.y + r.height / 2];`);
+        if (!at) throw new Error(`There is no "${text}" to press.`);
+        await page.click(...at);
+      },
+      async key(key, code = key, modifiers = 0) {
+        for (const type of ["keyDown", "keyUp"]) await call("Input.dispatchKeyEvent", { type, key, code, modifiers, ...(key === "Escape" && { windowsVirtualKeyCode: 27 }) });
+      },
+      async hold(code, key, down) { await call("Input.dispatchKeyEvent", { type: down ? "keyDown" : "keyUp", key, code }); },
+      /** Chooses from the drop-down with this label. */
+      async choose(label, value) {
+        const ok = await page.run(`const el = [...document.querySelectorAll("label.pick")].find((l) => l.offsetParent && l.querySelector("span")?.textContent === ${JSON.stringify(label)})?.querySelector("select");
+          if (!el) return false; el.value = ${JSON.stringify(value)}; el.dispatchEvent(new Event("change", { bubbles: true })); return el.value === ${JSON.stringify(value)};`);
+        if (!ok) throw new Error(`Could not choose "${value}" for ${label}.`);
+      },
+      /** Gives a file to the file button with this label. */
+      async upload(label, path) {
+        const { result } = await call("Runtime.evaluate", { expression: `[...document.querySelectorAll("label.button")].find((l) => l.textContent.trim() === ${JSON.stringify(label)})?.querySelector("input")` });
+        if (!result.objectId) throw new Error(`No file button named "${label}".`);
+        await call("DOM.setFileInputFiles", { files: [path], objectId: result.objectId });
+      },
+      /** What to type when the page asks for a name. Questions are answered yes. */
+      answer: "",
+      async shot(path) { writeFileSync(path, Buffer.from((await call("Page.captureScreenshot", { format: "png" })).data, "base64")); },
+    };
+    dialogs.set(sessionId, () => call("Page.handleJavaScriptDialog", { accept: true, promptText: page.answer }));
+    await call("Page.navigate", { url });
+    return page;
+    };
+    // A few at a time, so a small computer keeps memory to spare.
+    const results = [];
+    const queue = jobs.map((job, i) => [job, i]);
+    await Promise.all(Array.from({ length: Math.min(atOnce, jobs.length) }, async () => {
+      for (let next = queue.shift(); next; next = queue.shift()) {
+        const page = await open(next[0].url ?? url);
+        results[next[1]] = await next[0](page);
+        await page.close();
+      }
+    }));
+    return results;
+  } finally {
+    clearTimeout(timer);
+    if (socket?.readyState === 1) socket.send(JSON.stringify({ id: 1e9, method: "Browser.close" }));
+    await Promise.race([new Promise((ok) => browser.exitCode === null ? browser.once("exit", ok) : ok()), wait(4000).then(() => browser.kill("SIGTERM"))]);
+    rmSync(profile, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
+  }
+}
+
+export const withPage = async (url, options, job) => (await withPages(url, options, [job]))[0];

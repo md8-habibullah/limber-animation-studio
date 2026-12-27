@@ -1,0 +1,30 @@
+name: Something does not work
+description: Report a fault in Limber
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: Say what you did, what you expected and what you got. Copy any message the app showed.
+    validations:
+      required: true
+  - type: dropdown
+    id: tab
+    attributes:
+      label: Where in the app
+      options: [Starting it, Pose, Shape, Weight, Join, Fall, Weapons, Direct, Sprites, Animals, Story, Comic, Import, Save or project file, Export]
+    validations:
+      required: true
+  - type: input
+    id: system
+    attributes:
+      label: System and browser
+      placeholder: Windows 11, Chrome 140
+    validations:
+      required: true
+  - type: textarea
+    id: more
+    attributes:
+      label: Anything that helps
+      description: A picture, or a model that shows the fault. Everything here is public, so only attach files you may share.

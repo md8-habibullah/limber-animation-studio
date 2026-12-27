@@ -1,0 +1,5 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Common problems
+    url: https://github.com/md8-habibullah/limber-animation-studio#if-something-goes-wrong
+    about: Look here first if Limber does not start.

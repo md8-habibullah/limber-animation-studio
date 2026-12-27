@@ -1,0 +1,63 @@
+# Working on Limber
+
+Reports, ideas and changes are welcome. For anything large, open an issue first so we can agree on it before you spend time.
+
+## Set it up
+
+You need Node.js 22.12 or newer.
+
+```bash
+git clone https://github.com/md8-habibullah/limber-animation-studio.git
+cd limber-animation-studio
+npm install
+npm run dev
+```
+
+The app opens at http://127.0.0.1:5190 and reloads when you change a file.
+
+Read [docs/ai/ARCHITECTURE.md](docs/ai/ARCHITECTURE.md) before a first change. It explains the folders, the one data type every tool shares, and the things that are easy to get wrong.
+
+## Check your change
+
+| Command | Does |
+|---|---|
+| `npm run check` | Checks the types |
+| `npm test` | Runs the tests |
+| `npm run build` | Makes the files to host, in `dist` |
+| `npm run look -- look` | Uses the running app in a hidden browser and saves pictures to the folder `look` |
+
+GitHub runs the first three on Linux and Windows for every push to `main` and every pull request.
+
+`npm run look` needs `npm run dev` running in another terminal, and the path of a Chrome, Edge or Brave program:
+
+```bash
+LIMBER_BROWSER=/usr/bin/google-chrome npm run look -- look
+```
+
+Add part of a name to run less, such as `npm run look -- look "story|comic"`. It has only been run on Linux.
+
+## Rules
+
+- **Only original code.** Do not copy code, names, logos or styling from another product.
+- **Only free material.** Bundled characters, animations and props must be CC0.
+- **Nothing leaves the computer.** No accounts, analytics or calls to other servers.
+- A tool takes a `Motion` and returns a new one. It never edits another tool's state.
+- Add a test in `tests` for anything in `src/core` or `src/labs`.
+
+## Keep these up to date
+
+| When you | Update |
+|---|---|
+| Add or change a tool | The tab table in `README.md`, and Features in `docs/ai/ARCHITECTURE.md` |
+| Add, remove or update a package | Versions in `docs/ai/ARCHITECTURE.md`, and `public/licenses.txt` |
+| Add a character or animation | `public/library/CREDITS.md` |
+| Store something new in the browser | `PRIVACY.md`, and the version number in `src/core/store.ts` |
+| Change how a screen looks | The pictures in `docs/images` |
+| Finish anything a user would notice | `CHANGELOG.md` |
+
+## Make a release
+
+1. Move the notes under "Not released yet" in `CHANGELOG.md` to a new version with today's date.
+2. Set the same version with `npm version 0.2.0 --no-git-tag-version`.
+3. Commit, push, and wait for the checks to pass.
+4. Run `gh release create v0.2.0 --title "Limber 0.2.0" --notes "What changed"`.

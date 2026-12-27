@@ -1,0 +1,9 @@
+node_modules/
+dist/
+look/
+*.log
+*.limber
+.env
+.env.*
+.DS_Store
+Thumbs.db

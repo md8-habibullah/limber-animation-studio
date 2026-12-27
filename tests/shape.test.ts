@@ -1,0 +1,137 @@
+import { execFileSync } from "node:child_process";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { describe, expect, it } from "vitest";
+import { standing } from "../src/core/blend";
+import { Humanoid } from "../src/core/humanoid";
+import { easeKeys, moveKeys, newLayer, setKey, valueAt } from "../src/core/layers";
+import { type Motion, sampleMotion } from "../src/core/motion";
+import { Pose } from "../src/core/pose";
+import { packProject, unpackProject } from "../src/core/project";
+import { webmOf } from "../src/core/webm";
+import { findContacts } from "../src/labs/physics";
+import { DIRECTIONS, exaggerate, LOOKS, posture, retime, steer, UPRIGHT } from "../src/labs/shape";
+import { loadLibrary } from "./load";
+
+const library = loadLibrary();
+const { rig } = library;
+const body = new Humanoid(rig);
+const walk = library.read("Walk_Loop");
+const at = (m: Motion, f: number) => sampleMotion({ ...m, loop: false }, f, new Pose(rig));
+const all = (m: Motion) => Array.from({ length: m.frames }, (_, f) => at(m, f));
+const chestYaw = (p: Pose) => {
+  const across = p.getWorldPos(body.need("upperarm_l")).sub(p.getWorldPos(body.need("upperarm_r")));
+  return Math.atan2(-across.z, across.x);
+};
+const mean = (v: number[]) => v.reduce((a, b) => a + b, 0) / v.length;
+
+describe("timing", () => {
+  it("cuts, speeds up and turns round", () => {
+    const cut = retime(rig, walk, { from: 5, to: 25, speed: 2, reverse: true });
+    expect(cut.frames).toBe(11);
+    expect(cut.loop).toBe(false);
+    const hand = body.need("hand_l");
+    expect(at(cut, 0).getWorldPos(hand).distanceTo(at(walk, 25).getWorldPos(hand))).toBeLessThan(1e-5);
+    expect(at(cut, 10).getWorldPos(hand).distanceTo(at(walk, 5).getWorldPos(hand))).toBeLessThan(1e-5);
+    expect(retime(rig, walk, { from: 0, to: walk.frames - 1, speed: 1, reverse: false }).loop).toBe(true);
+  });
+});
+
+describe("reshaping", () => {
+  const spread = (m: Motion, bone: string) => {
+    const hips = body.need("pelvis");
+    const z = all(m).map((p) => p.getWorldPos(body.need(bone)).z - p.getWorldPos(hips).z);
+    return Math.max(...z) - Math.min(...z);
+  };
+  it("swings the arms more or less and leaves the rest alone", () => {
+    const [more, less] = [1.6, 0.3].map((arms) => exaggerate(rig, walk, { arms, back: 1, head: 1, legs: 1 })) as [Motion, Motion];
+    expect(spread(more, "hand_l")).toBeGreaterThan(spread(walk, "hand_l") * 1.2);
+    expect(spread(less, "hand_l")).toBeLessThan(spread(walk, "hand_l") * 0.6);
+    expect(spread(more, "foot_l")).toBeCloseTo(spread(walk, "foot_l"), 5);
+  });
+  it("takes longer steps with the feet still on the floor", () => {
+    const long = exaggerate(rig, walk, { arms: 1, back: 1, head: 1, legs: 1.3 });
+    expect(spread(long, "foot_l")).toBeGreaterThan(spread(walk, "foot_l") * 1.1);
+    const low = (m: Motion, f: number) => Math.min(...["toe_l", "toe_r"].map((t) => at(m, f).getWorldPos(body.need(t)).y));
+    for (const f of [0, 7, 14, 21]) expect(low(long, f)).toBeCloseTo(low(walk, f), 4);
+  });
+  it("leans, crouches and stands wider without moving the feet off the floor", () => {
+    const held = posture(rig, walk, { ...UPRIGHT, lean: 20, crouch: 12, feet: 10 });
+    for (const f of [0, 10, 20]) {
+      const [a, b] = [at(walk, f), at(held, f)];
+      expect(b.getWorldPos(body.need("pelvis")).y).toBeCloseTo(a.getWorldPos(body.need("pelvis")).y - 0.12, 4);
+      expect(b.getWorldPos(body.need("foot_l")).y).toBeCloseTo(a.getWorldPos(body.need("foot_l")).y, 2);
+      const chest = body.spine.at(-1)!;
+      expect(b.getWorldPos(chest).z - b.getWorldPos(body.need("pelvis")).z).toBeGreaterThan(a.getWorldPos(chest).z - a.getWorldPos(body.need("pelvis")).z + 0.02);
+      expect(b.getWorldPos(body.need("foot_l")).x - b.getWorldPos(body.need("foot_r")).x).toBeCloseTo(a.getWorldPos(body.need("foot_l")).x - a.getWorldPos(body.need("foot_r")).x + 0.1, 2);
+    }
+    expect(Object.values(LOOKS).every((l) => l.name && l.speed > 0)).toBe(true);
+  });
+  it("walks in eight directions with the chest ahead and no sliding feet", () => {
+    const length = (m: Motion) => at(m, m.frames - 1).getWorldPos(body.need("pelvis")).sub(at(m, 0).getWorldPos(body.need("pelvis"))).setY(0);
+    const facing = mean(all(walk).map(chestYaw));
+    const slide = (m: Motion) => Math.max(0, ...findContacts(rig, m).map((c) => {
+      const toe = body.need(`toe_${c.side}`);
+      return at(m, c.from).getWorldPos(toe).distanceTo(at(m, c.to).getWorldPos(toe));
+    }));
+    for (const [degrees, name] of DIRECTIONS) {
+      const m = steer(rig, walk, degrees);
+      const went = length(m);
+      expect(went.length(), name).toBeCloseTo(length(walk).length(), 3);
+      const heading = (Math.atan2(went.x, went.z) * 180) / Math.PI;
+      expect(Math.abs(((heading - degrees + 540) % 360) - 180), name).toBeLessThan(1);
+      expect(Math.abs(mean(all(m).map(chestYaw)) - facing), name).toBeLessThan(0.08);
+      expect(slide(m), name).toBeLessThan(slide(walk) + 0.02);
+      // A walk on one spot still ends as it began.
+      const [first, last] = [at(m, 0), at(m, m.frames - 1)];
+      const seam = Math.max(...rig.bones.map((_, b) => first.getWorldPos(b).sub(standing(body, first).place).distanceTo(last.getWorldPos(b).sub(standing(body, last).place))));
+      expect(seam, name).toBeLessThan(0.02);
+    }
+  });
+});
+
+describe("keys", () => {
+  it("move in time and change how they go on", () => {
+    const a = setKey(setKey(newLayer("Edits"), "rot", 2, { frame: 0, value: [0, 0, 0, 1], ease: "smooth" }), "rot", 2, { frame: 10, value: [0, 1, 0, 0], ease: "smooth" });
+    const b = moveKeys(a, 2, 10, 20);
+    expect(b.rot.get(2)!.map((k) => k.frame)).toEqual([0, 20]);
+    expect(moveKeys(a, 2, 10, 0).rot.get(2)).toEqual([{ frame: 0, value: [0, 1, 0, 0], ease: "smooth" }]);
+    expect(valueAt(easeKeys(b, 2, 0, "step").rot.get(2)!, 19)).toEqual([0, 0, 0, 1]);
+    expect(valueAt(easeKeys(b, 2, 0, "linear").rot.get(2)!, 5)[1]).toBeCloseTo(Math.sin(Math.PI / 8), 5);
+  });
+});
+
+describe("project files", () => {
+  it("bring back animations, layers and pictures exactly", async () => {
+    const layer = setKey(newLayer("Edits"), "rot", 4, { frame: 3, value: [0, 0, 0, 1], ease: "step" });
+    const picture = new Blob([Uint8Array.from([1, 2, 250])], { type: "image/png" });
+    const back = unpackProject(await packProject({ motions: [walk, walk], layers: [layer], picture, note: "ক", none: null })) as { motions: Motion[]; layers: (typeof layer)[]; picture: Blob; note: string; none: null };
+    expect(back.motions[1]!.rot).toEqual(walk.rot);
+    expect(back.motions[0]!.name).toBe(walk.name);
+    expect(back.layers[0]!.rot.get(4)).toEqual(layer.rot.get(4));
+    expect([...new Uint8Array(await back.picture.arrayBuffer())]).toEqual([1, 2, 250]);
+    expect(back.picture.type).toBe("image/png");
+    expect([back.note, back.none]).toEqual(["ক", null]);
+  });
+  it("refuse files that are something else", () => {
+    expect(() => unpackProject(Uint8Array.from([1, 2, 3]))).toThrow("not a Limber project");
+  });
+});
+
+describe("video files", () => {
+  it("are read by other programs with the right size, length and count", () => {
+    const folder = mkdtempSync(join(tmpdir(), "limber-"));
+    try {
+      const path = join(folder, "a.webm");
+      // One real VP8 key picture, 16 by 16, repeated.
+      const picture = execFileSync("ffmpeg", ["-v", "error", "-f", "lavfi", "-i", "color=red:s=16x16:d=0.04", "-c:v", "libvpx", "-f", "ivf", "-frames:v", "1", "-"]).subarray(32 + 12);
+      writeFileSync(path, webmOf(Array.from({ length: 30 }, (_, i) => ({ data: new Uint8Array(picture), key: true, at: (i * 1000) / 30 })), { width: 16, height: 16, codec: "V_VP8", milliseconds: 1000 }));
+      const said = JSON.parse(execFileSync("ffprobe", ["-v", "error", "-count_frames", "-show_entries", "stream=codec_name,width,height,nb_read_frames:format=duration", "-of", "json", path]).toString()) as { streams: Record<string, unknown>[]; format: { duration: string } };
+      expect(said.streams[0]).toMatchObject({ codec_name: "vp8", width: 16, height: 16, nb_read_frames: "30" });
+      expect(Number(said.format.duration)).toBeCloseTo(1, 1);
+    } finally {
+      rmSync(folder, { recursive: true });
+    }
+  });
+});
