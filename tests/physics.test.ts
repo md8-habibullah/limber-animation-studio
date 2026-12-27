@@ -5,6 +5,7 @@ import { type Motion, restMotion, sampleMotion } from "../src/core/motion";
 import { Pose } from "../src/core/pose";
 import type { Rig } from "../src/core/rig";
 import { closeLoop, findContacts, fitJumps, followThrough, pinFeet, setWeight, smoothTurns } from "../src/labs/physics";
+import { measure } from "../src/labs/measure";
 import { loadIdle, loadLibrary } from "./load";
 
 let rig: Rig;
@@ -36,6 +37,26 @@ describe("physics passes", () => {
     for (const same of [smoothTurns(idle, 0), followThrough(rig, idle, 0), setWeight(rig, idle, 75)]) {
       expect(same.rot).toEqual(idle.rot);
       expect(same.pos).toEqual(idle.pos);
+    }
+  });
+
+  it("takes the quick low step of a lunge for a step, and does not hold the foot between its places", () => {
+    const library = loadLibrary();
+    const lunge = library.read("Sword_Attack");
+    expect(findContacts(library.rig, lunge).filter((c) => c.side === "r").length).toBeGreaterThan(1);
+    const held = pinFeet(library.rig, lunge);
+    const toe = new Humanoid(library.rig).need("toe_r");
+    const place = (m: Motion, f: number) => sampleMotion({ ...m, loop: false }, f, new Pose(library.rig)).getWorldPos(toe);
+    // The step is 147 cm. Where it stands, it also slips by 13 cm, and is held in the middle of that.
+    for (const f of [2, 20, 44]) expect(place(held, f).distanceTo(place(lunge, f))).toBeLessThan(0.1);
+  });
+  it("leaves no foot sliding in any animation of the library, and changes nothing when done twice", () => {
+    const library = loadLibrary();
+    const slides = (m: Motion) => Math.max(0, ...measure(library.rig, m).steps.map((s) => s.slides));
+    for (const { id } of library.index.clips) {
+      const once = pinFeet(library.rig, library.read(id));
+      expect(slides(once), id).toBeLessThan(2.5);
+      expect(slides(pinFeet(library.rig, once)), `${id}, twice`).toBeLessThan(2.5);
     }
   });
 

@@ -102,6 +102,9 @@ describe("finding the joints", () => {
 
   it("is not sure of a body in a thing that has none", () => {
     expect(lookAt(solidFrom(new BoxGeometry(0.6, 1, 0.4))).sure).toBe(false);
+    // A sword fits a body whose limbs all lie together.
+    const blade = [new BoxGeometry(0.06, 0.12, 0.03).translate(0, 0.06, 0), new BoxGeometry(0.24, 0.03, 0.04).translate(0, 0.135, 0), new BoxGeometry(0.05, 0.82, 0.01).translate(0, 0.56, 0)];
+    expect(lookAt(solidFrom(...blade)).sure).toBe(false);
   });
 
   it("keeps to where a person put a joint, and to places from version 0.1", async () => {

@@ -8,18 +8,51 @@ On a Mac, use Cmd in place of Ctrl.
 
 | Key | Does |
 |---|---|
+| Ctrl+K | Search all commands. Type what you want to do and press Enter. |
+| ? | Show all keys |
+| F1 | Open the manual |
+| Ctrl+Z | Undo |
+| Ctrl+Shift+Z or Ctrl+Y | Redo |
+
+## Files
+
+| Key | Does |
+|---|---|
+| Ctrl+I | Import files |
+| Ctrl+E | Export |
+| Ctrl+S | Save to My animations |
+| Ctrl+O | Open a project file |
+| Ctrl+V | Bring in files you copied in your file manager |
+
+## Playing
+
+| Key | Does |
+|---|---|
 | Space | Play or pause |
 | Left, Right | One frame back or forward |
 | Shift+Left, Shift+Right | Ten frames back or forward |
+| Up, Down | The key before or after |
 | Home, End | First or last frame |
-| E | Turn the picked joint |
-| W | Move the picked joint |
+
+## Posing
+
+| Key | Does |
+|---|---|
+| E | Turn joints |
+| W | Move hands, feet and hips |
 | K | Set a key for the picked joint on this frame |
 | Delete | Remove its key on this frame |
+| Ctrl+C | Copy the pose |
+| Ctrl+V | Paste it |
+| Ctrl+Shift+V | Paste it flipped, left for right |
 | Escape | Close a menu, or let go of the joint |
-| Ctrl+Z | Undo |
-| Ctrl+Shift+Z | Redo |
-| Ctrl+V | Bring in files you copied in your file manager |
+
+## Looking
+
+| Key | Does |
+|---|---|
+| 1, 2, 3 | From the front, from the side, from above |
+| F | Bring the whole body into view |
 
 ## Mouse on the stage
 

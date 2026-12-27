@@ -73,6 +73,9 @@ export function stretches(rig: Rig, fps = 30): Motion {
   }
   return out;
 }
+/** The middle of each hold in `stretches`, with what is shown there. */
+export const stretchStops = (fps = 30): { frame: number; label: string }[] =>
+  STRETCHES.map(([label], n) => ({ label, frame: n * (Math.round(fps * 0.6) + Math.round(fps * 0.5)) + Math.round(fps * 0.85) }));
 /** What is being shown at a frame of `stretches`, for a caption. */
 export function stretchAt(frame: number, fps = 30): string {
   const n = Math.floor(frame / (Math.round(fps * 0.6) + Math.round(fps * 0.5)));

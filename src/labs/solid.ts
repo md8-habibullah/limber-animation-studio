@@ -11,7 +11,9 @@ export class Solid {
   readonly nz: number;
   readonly from: Vector3;
   readonly inside: Uint8Array;
-  private readonly around: { readonly by: number; readonly cost: number }[] = [];
+  /** The way to each of the 26 cells around one, and what a step there costs. */
+  private readonly around: Int32Array;
+  private readonly costs: Int32Array;
 
   /** `positions` are the corners of triangles in metres, three numbers a corner, standing on y = 0. */
   constructor(positions: Float32Array, corners: ArrayLike<number>, readonly cell: number) {
@@ -28,10 +30,13 @@ export class Solid {
     const count = (k: "x" | "y" | "z") => Math.ceil((high[k] - low[k]) / cell) + 3;
     [this.nx, this.ny, this.nz] = [count("x"), count("y"), count("z")];
     this.inside = new Uint8Array(this.nx * this.ny * this.nz);
+    const around: [number, number][] = [];
     for (let z = -1; z <= 1; z++) for (let y = -1; y <= 1; y++) for (let x = -1; x <= 1; x++) {
       const cost = COSTS[Math.abs(x) + Math.abs(y) + Math.abs(z)]!;
-      if (cost) this.around.push({ by: x + this.nx * (y + this.ny * z), cost });
+      if (cost) around.push([x + this.nx * (y + this.ny * z), cost]);
     }
+    this.around = Int32Array.from(around, (a) => a[0]);
+    this.costs = Int32Array.from(around, (a) => a[1]);
     this.markSurface(positions, corners);
     this.fill();
     this.join();
@@ -68,39 +73,52 @@ export class Solid {
    */
   private fill(): void {
     const { inside, nx, ny, nz } = this;
-    const steps = [1, nx, nx * ny];
-    const shut = new Uint8Array(inside.length);
-    const sweep = (a: number, na: number, b: number, nb: number, along: number, n: number) => {
-      for (let i = 0; i < na; i++) for (let j = 0; j < nb; j++) for (const back of [false, true]) {
-        let met = 0;
-        for (let k = 0; k < n; k++) {
-          const at = i * a + j * b + (back ? n - 1 - k : k) * along;
-          if (inside[at]) met = 1;
-          else shut[at]! += met;
-        }
-      }
-    };
-    sweep(nx, ny, nx * ny, nz, 1, nx);
-    sweep(1, nx, nx * ny, nz, nx, ny);
-    sweep(1, nx, nx, ny, nx * ny, nz);
+    const layer = nx * ny;
+    const all = inside.length;
+    const shut = new Uint8Array(all);
+    // Goes through the cells row by row, there and back, and remembers which lines have met the surface.
+    const met = new Uint8Array(layer);
+    const row = (from: number, n: number) => { for (let i = 0; i < n; i++) { if (inside[from + i]) met[i] = 1; else shut[from + i]! += met[i]!; } };
+    for (let from = 0; from < all; from += nx) {
+      let hit = 0;
+      for (let i = from; i < from + nx; i++) { if (inside[i]) hit = 1; else shut[i]! += hit; }
+      hit = 0;
+      for (let i = from + nx - 1; i >= from; i--) { if (inside[i]) hit = 1; else shut[i]! += hit; }
+    }
+    for (let from = 0; from < all; from += layer) {
+      met.fill(0);
+      for (let j = 0; j < ny; j++) row(from + j * nx, nx);
+      met.fill(0);
+      for (let j = ny - 1; j >= 0; j--) row(from + j * nx, nx);
+    }
+    met.fill(0);
+    for (let k = 0; k < nz; k++) row(k * layer, layer);
+    met.fill(0);
+    for (let k = nz - 1; k >= 0; k--) row(k * layer, layer);
 
-    const air = new Uint8Array(inside.length);
-    const queue = new Int32Array(inside.length);
+    const air = new Uint8Array(all);
+    const queue = new Int32Array(all);
     let end = 1;
     air[0] = 1;
-    for (let at = 0; at < end; at++) for (const s of steps) for (const next of [queue[at]! - s, queue[at]! + s])
-      if (next >= 0 && next < inside.length && !air[next] && !inside[next]) { air[next] = 1; queue[end++] = next; }
-    for (let i = 0; i < inside.length; i++) if (!inside[i] && (!air[i] || shut[i]! >= 5)) inside[i] = 1;
+    const visit = (next: number) => { if (next >= 0 && next < all && !air[next] && !inside[next]) { air[next] = 1; queue[end++] = next; } };
+    for (let at = 0; at < end; at++) {
+      const now = queue[at]!;
+      visit(now - 1); visit(now + 1); visit(now - nx); visit(now + nx); visit(now - layer); visit(now + layer);
+    }
+    for (let i = 0; i < all; i++) if (!inside[i] && (!air[i] || shut[i]! >= 5)) inside[i] = 1;
     // The empty rim must stay empty.
-    for (let i = 0; i < inside.length; i++) {
-      const [x, y, z] = [i % nx, Math.floor(i / nx) % ny, Math.floor(i / (nx * ny))];
-      if (!x || !y || !z || x === nx - 1 || y === ny - 1 || z === nz - 1) inside[i] = 0;
+    inside.fill(0, 0, layer);
+    inside.fill(0, all - layer);
+    for (let from = 0; from < all; from += layer) {
+      inside.fill(0, from, from + nx);
+      inside.fill(0, from + layer - nx, from + layer);
+      for (let j = 0; j < ny; j++) inside[from + j * nx] = inside[from + j * nx + nx - 1] = 0;
     }
   }
 
   /** Ties loose pieces, such as buttons or eyes, to the largest piece by the shortest way there. */
   private join(): void {
-    const { inside } = this;
+    const { inside, around } = this;
     const piece = new Int32Array(inside.length);
     const pieces: Int32Array[] = [];
     const queue = new Int32Array(inside.length);
@@ -109,8 +127,8 @@ export class Solid {
       let end = 1;
       queue[0] = i;
       piece[i] = pieces.length + 1;
-      for (let at = 0; at < end; at++) for (const { by } of this.around) {
-        const next = queue[at]! + by;
+      for (let at = 0; at < end; at++) for (let n = 0; n < around.length; n++) {
+        const next = queue[at]! + around[n]!;
         if (inside[next] && !piece[next]) { piece[next] = pieces.length + 1; queue[end++] = next; }
       }
       pieces.push(queue.slice(0, end));
@@ -136,7 +154,7 @@ export class Solid {
    * `through` can close the step between two cells that touch.
    */
   distances(seeds: Iterable<number>, through?: (from: number, to: number) => boolean): Float32Array {
-    const { inside } = this;
+    const { inside, around, costs } = this;
     const far = new Int32Array(inside.length).fill(0x7fffffff);
     // Steps cost 17 at most, so 18 waiting lists, one for each distance ahead, are enough.
     const lists: number[][] = Array.from({ length: 18 }, () => []);
@@ -146,9 +164,10 @@ export class Solid {
       const list = lists[now % 18]!;
       for (const i of list) {
         if (far[i] !== now) continue;
-        for (const { by, cost } of this.around) {
-          const next = i + by;
-          if (inside[next] && now + cost < far[next]! && (!through || through(i, next))) { far[next] = now + cost; lists[(now + cost) % 18]!.push(next); waiting++; }
+        for (let n = 0; n < around.length; n++) {
+          const next = i + around[n]!;
+          const long = now + costs[n]!;
+          if (inside[next] && long < far[next]! && (!through || through(i, next))) { far[next] = long; lists[long % 18]!.push(next); waiting++; }
         }
       }
       waiting -= list.length;

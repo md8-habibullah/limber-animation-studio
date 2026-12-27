@@ -2,14 +2,19 @@ import { Euler, Quaternion, Vector3 } from "three";
 import { standing } from "../core/blend";
 import { flatten, type Layer, newLayer } from "../core/layers";
 import { mirrorPose } from "../core/mirror";
+import type { Side } from "../core/humanoid";
 import type { Motion } from "../core/motion";
 import { Pose } from "../core/pose";
-import { closeLoop, fitJumps, followThrough, pinFeet, setWeight, smoothTurns } from "../labs/physics";
-import { getUp, lyingOn, simulateFall } from "../labs/ragdoll";
+import { giveWeight, NO_WEIGHT, type Weight } from "../labs/recipes";
+import { fallOnto, getUp, type Landing, lyingOn, simulateFall } from "../labs/ragdoll";
+import { type HandShape, handShape } from "../labs/weapons";
 import { canOpen } from "../core/bundle";
+import { finds } from "../commands/words";
 import { castPanel } from "./cast";
 import { characters } from "./characters";
-import { check, filesButton, h, percent, pick, slider } from "./dom";
+import type { Desk } from "./desk";
+import { askToDelete, breathe, check, filesButton, h, percent, pick, slider } from "./dom";
+import { tip } from "./keys";
 import type { Importer } from "./importer";
 import type { Studio } from "./studio";
 import type { Viewport } from "./viewport";
@@ -39,15 +44,15 @@ export function libraryPanel(studio: Studio, importer: Importer): HTMLElement {
     cast.hidden = tab !== "Characters";
     rows.hidden = worn.hidden = filters.hidden = tab === "Characters";
     if (tab === "Characters") return;
-    const words = search.value.toLowerCase().split(/\s+/).filter(Boolean);
-    const fits = (name: string) => words.every((w) => name.toLowerCase().includes(w));
+    const words = search.value.split(/\s+/).filter(Boolean);
+    const fits = (name: string) => words.every((w) => finds(w, name));
     if (mine) {
       const own = studio.saved.filter((s) => fits(s.motion.name));
       rows.replaceChildren(...own.map((s) => h("li", {},
         h("button", { class: "row", "aria-pressed": String(current === s.id), onclick: () => { current = s.id; void studio.attempt(() => studio.openSaved(s)); list(); } },
           h("span", {}, s.motion.name), h("small", {}, `${s.motion.frames} frames`)),
         h("button", { class: "quiet-button", "aria-label": `Delete ${s.motion.name}`, title: "Delete from this browser", onclick: () => {
-          if (confirm(`Delete "${s.motion.name}" from this browser? This cannot be undone.`)) void studio.attempt(() => studio.forget(s));
+          void studio.attempt(async () => { if (await askToDelete(`Delete "${s.motion.name}"?`, "It is deleted from this browser. This cannot be undone.")) await studio.forget(s); });
         } }, "Delete"))));
       if (!own.length) rows.append(h("li", { class: "empty" }, studio.saved.length ? "No animation of yours has that name." : "Nothing here yet. Bring in animations, or use Save in the top bar to keep what is on the stage."));
       return;
@@ -79,10 +84,10 @@ const keyCount = (l: Layer) => {
   return n === 1 ? "1 key" : `${n} keys`;
 };
 
-/** The keep-or-discard buttons every tool with a preview ends in. */
-export function verdict(studio: Studio, keep: string, label: string): HTMLElement {
+/** The keep-or-discard buttons every tool with a preview ends in. Keeping needs a name for the step, or a way of its own. */
+export function verdict(studio: Studio, keep: string, as: string | (() => void)): HTMLElement {
   const el = h("div", { class: "buttons verdict" },
-    h("button", { class: "primary", onclick: () => { const m = studio.preview; if (m) studio.open(m, label); } }, keep),
+    h("button", { class: "primary", onclick: () => void studio.attempt(() => { const m = studio.preview; if (!m) return; if (typeof as === "string") studio.open(m, as); else as(); }) }, keep),
     h("button", { onclick: () => studio.setPreview(null) }, "Discard"));
   const show = () => { el.hidden = !studio.preview; };
   studio.on("motion", show);
@@ -90,7 +95,7 @@ export function verdict(studio: Studio, keep: string, label: string): HTMLElemen
   return el;
 }
 
-export function posePanel(studio: Studio, view: Viewport): HTMLElement {
+export function posePanel(studio: Studio, view: Viewport, desk: Desk): HTMLElement {
   const title = h("h2", {});
   const numbers = h("div", { class: "numbers" });
   const turns = ["X", "Y", "Z"].map((axis) => {
@@ -107,12 +112,32 @@ export function posePanel(studio: Studio, view: Viewport): HTMLElement {
     studio.keyPose("Turn joint", pose);
   });
   const modes = h("div", { class: "tabs" });
-  const showModes = () => modes.replaceChildren(...([["Turn", "rotate", "Turn joints (E)"], ["Move", "translate", "Move hands, feet, hips and the whole body (W)"]] as const).map(([name, mode, tip]) =>
+  const showModes = () => modes.replaceChildren(...([["Turn", "rotate", tip("turn_joints", "Turn joints")], ["Move", "translate", tip("move_limbs", "Move hands, feet, hips and the whole body")]] as const).map(([name, mode, tip]) =>
     h("button", { title: tip, "aria-selected": String(view.moving === (mode === "translate")), onclick: () => { view.setMode(mode); showModes(); } }, name)));
-  addEventListener("limber-mode", showModes);
+  const mode = (to: "rotate" | "translate") => () => { view.setMode(to); showModes(); };
+
+  /** The hand that is picked, or whose finger is, when it has fingers. */
+  let hands: { rig: unknown; joints: Record<Side, readonly number[]> } | null = null;
+  const handPicked = (): Side | null => {
+    if (hands?.rig !== studio.rig) {
+      const of = (s: Side) => { const wrist = studio.body.find(`hand_${s}`), fingers = wrist < 0 ? [] : handShape(studio.rig, s, "open"); return fingers.length ? [wrist, ...fingers.map(([bone]) => bone)] : []; };
+      hands = { rig: studio.rig, joints: { l: of("l"), r: of("r") } };
+    }
+    return (["l", "r"] as const).find((s) => hands!.joints[s].includes(studio.selected)) ?? null;
+  };
+  const hand = pick<HandShape | "">("Hand shape", [["", "Choose"], ["open", "Open"], ["relaxed", "Relaxed"], ["fist", "Fist"], ["point", "Pointing"], ["thumb_up", "Thumb up"], ["peace", "Two fingers"]], "", (shape) => {
+    hand.querySelector("select")!.value = "";
+    const side = handPicked();
+    if (shape && side) void studio.attempt(() => {
+      const pose = studio.poseAt(Math.round(studio.frame), new Pose(studio.rig));
+      for (const [bone, turn] of handShape(studio.rig, side, shape)) turn.toArray(pose.rot, bone * 4);
+      studio.keyPose("Hand shape", pose.update());
+    });
+  });
 
   let copied: Float32Array | null = null;
   let copiedFrom: unknown = null;
+  const copy = () => { copied = studio.poseAt(Math.round(studio.frame), new Pose(studio.rig)).rot.slice(); copiedFrom = studio.rig; studio.say("Copied the pose on this frame."); };
   const paste = (flip: boolean) => void studio.attempt(() => {
     if (!copied || copiedFrom !== studio.rig) throw new Error("Copy a pose from this character first.");
     let pose = new Pose(studio.rig);
@@ -134,21 +159,25 @@ export function posePanel(studio: Studio, view: Viewport): HTMLElement {
       check("Solo", l.solo, (solo) => change("Solo layer", i, { solo })),
       studio.layers.length > 1 && h("button", { class: "quiet-button", onclick: () => studio.setLayers("Delete layer", studio.layers.filter((_, n) => n !== i), 0) }, "Delete")))).reverse());
 
-  const panel = h("div", { class: "tool" }, title, numbers, modes,
+  const addLayer = () => studio.setLayers("Add layer", [...studio.layers, newLayer(`Layer ${studio.layers.length + 1}`)], studio.layers.length);
+  const merge = () => studio.open(flatten(studio.rig, studio.motion, studio.layers), "Merge layers");
+  const panel = h("div", { class: "tool" }, title, numbers, modes, hand,
     check("Show finger joints", view.fingers, (on) => { view.fingers = on; view.redraw(); }),
     h("div", { class: "buttons" },
-      h("button", { onclick: () => { copied = studio.poseAt(Math.round(studio.frame), new Pose(studio.rig)).rot.slice(); copiedFrom = studio.rig; studio.say("Copied the pose on this frame."); } }, "Copy pose"),
-      h("button", { onclick: () => paste(false) }, "Paste"),
-      h("button", { onclick: () => paste(true) }, "Paste flipped")),
+      h("button", { title: tip("copy_pose"), onclick: copy }, "Copy pose"),
+      h("button", { title: tip("paste_pose"), onclick: () => paste(false) }, "Paste"),
+      h("button", { title: tip("paste_flipped"), onclick: () => paste(true) }, "Paste flipped")),
     h("h2", {}, "Layers"), layers,
     h("div", { class: "buttons" },
-      h("button", { onclick: () => studio.setLayers("Add layer", [...studio.layers, newLayer(`Layer ${studio.layers.length + 1}`)], studio.layers.length) }, "Add layer"),
-      h("button", { title: "Folds every layer into the animation", onclick: () => studio.open(flatten(studio.rig, studio.motion, studio.layers), "Merge layers") }, "Merge all")));
+      h("button", { onclick: addLayer }, "Add layer"),
+      h("button", { title: "Folds every layer into the animation", onclick: merge }, "Merge all")));
+  for (const [name, run] of [["copy_pose", copy], ["paste_pose", () => paste(false)], ["paste_flipped", () => paste(true)], ["add_layer", addLayer], ["merge_layers", merge], ["turn_joints", mode("rotate")], ["move_limbs", mode("translate")]] as const) desk.byHand.set(name, run);
 
   const refresh = () => {
     const bone = studio.selected;
     title.textContent = bone < 0 ? "Pick a joint to pose" : studio.rig.bones[bone]!.name;
     numbers.hidden = bone < 0;
+    hand.hidden = !handPicked();
     if (bone < 0 || studio.playing) return;
     const pose = studio.poseAt(studio.frame, new Pose(studio.rig));
     const turn = new Euler().setFromQuaternion(restOf(bone).invert().multiply(new Quaternion().fromArray(pose.rot, bone * 4)));
@@ -163,7 +192,7 @@ export function posePanel(studio: Studio, view: Viewport): HTMLElement {
 }
 
 export function fallPanel(studio: Studio, view: Viewport): HTMLElement {
-  const settings = { angle: 0, speed: 1.6, part: "chest", keepPose: 0.15, follow: false, rise: true, seconds: 3, kilograms: 75 };
+  const settings = { angle: 0, speed: 1.6, part: "chest", keepPose: 0.15, follow: false, rise: true, seconds: 3, kilograms: 75, land: "any" as Landing | "any" };
   const from = h("input", { type: "number", min: "0", value: "0", "aria-label": "Frame he goes limp on" });
   const local = () => new Vector3(-Math.sin(settings.angle), 0, -Math.cos(settings.angle));
   const start = () => Math.min(Math.max(Math.round(from.valueAsNumber || 0), 0), studio.motion.frames - 1);
@@ -213,10 +242,13 @@ export function fallPanel(studio: Studio, view: Viewport): HTMLElement {
     try {
       const base = studio.baked();
       const pose = studio.poseAt(start(), new Pose(studio.rig));
-      let fall = await simulateFall(studio.rig, base, {
+      const how = {
         from: start(), length: Math.round(settings.seconds * base.fps), keepPose: settings.keepPose, follow: settings.follow, kilograms: settings.kilograms,
         push: { part: settings.part, direction: world(pose), speed: settings.speed },
-      });
+      };
+      const onto = settings.land === "any" ? null : await fallOnto(studio.rig, base, how, settings.land, breathe);
+      if (settings.land !== "any" && !onto) throw new Error(`No push close to this one makes him land on his ${settings.land}. Try another frame, side or part of the body.`);
+      let fall = onto?.motion ?? await simulateFall(studio.rig, base, how);
       const landed = lyingOn(studio.rig, fall);
       if (settings.rise && landed === "back") fall = getUp(studio.rig, fall, studio.libraryMotion("LayToIdle"));
       if (settings.rise && landed !== "back") studio.say(`He landed on his ${landed}. The get-up animation starts from the back, so it was left off.`);
@@ -238,6 +270,7 @@ export function fallPanel(studio: Studio, view: Viewport): HTMLElement {
     slider({ label: "Holds his pose", min: 0, max: 1, step: 0.01, value: settings.keepPose, show: (v) => (v === 0 ? "Limp" : percent(v)), onmove: (v) => { settings.keepPose = v; } }),
     slider({ label: "Body weight", min: 30, max: 150, step: 1, value: settings.kilograms, show: (v) => `${v} kg`, onmove: (v) => { settings.kilograms = v; } }),
     slider({ label: "Length of the fall", min: 1, max: 8, step: 0.5, value: settings.seconds, show: (v) => `${v} s`, onmove: (v) => { settings.seconds = v; } }),
+    pick("Lands on", [["any", "However he falls"], ["back", "His back"], ["front", "His front"], ["side", "His side"]], "any", (v) => { settings.land = v; }),
     check("Keep playing the animation as he falls", settings.follow, (on) => { settings.follow = on; }, "His muscles aim for the animation instead of one still pose"),
     check("Get up afterwards", settings.rise, (on) => { settings.rise = on; }, "Works when he lands on his back"),
     go, verdict(studio, "Keep the fall", "Fall"));
@@ -249,26 +282,19 @@ export function fallPanel(studio: Studio, view: Viewport): HTMLElement {
 }
 
 export function weightPanel(studio: Studio): HTMLElement {
-  const none = { kilograms: 75, follow: 0, smooth: 0, jumps: 0, pin: false, loop: false };
-  let now = { ...none };
+  let now = NO_WEIGHT;
   let base: Motion | null = null;
   let timer = 0;
   let own = false;
   const run = () => void studio.attempt(() => {
-    if (JSON.stringify(now) === JSON.stringify(none)) { base = null; own = true; studio.setPreview(null); own = false; return; }
-    if (!base) { base = studio.baked(); }
-    const { rig } = studio;
-    let m = now.smooth ? smoothTurns(base, now.smooth) : base;
-    if (now.kilograms !== 75) m = setWeight(rig, m, now.kilograms);
-    if (now.jumps) m = fitJumps(rig, m, now.jumps);
-    if (now.follow) m = followThrough(rig, m, now.follow);
-    if (now.pin) m = pinFeet(rig, m);
-    if (now.loop) m = closeLoop(rig, m);
+    if (JSON.stringify(now) === JSON.stringify(NO_WEIGHT)) { base = null; own = true; studio.setPreview(null); own = false; return; }
+    base ??= studio.baked();
+    const m = giveWeight(studio.rig, base, now);
     own = true;
     studio.setPreview(m);
     own = false;
   });
-  const set = (to: Partial<typeof none>) => {
+  const set = (to: Partial<Weight>) => {
     now = { ...now, ...to };
     clearTimeout(timer);
     timer = window.setTimeout(run, 90);
@@ -279,15 +305,16 @@ export function weightPanel(studio: Studio): HTMLElement {
   const jumps = slider({ label: "Real jump arcs", min: 0, max: 1, step: 0.01, value: 0, show: percent, title: "The time in the air sets the height, as gravity would", onmove: (v) => set({ jumps: v }) });
   const pin = check("Stop planted feet from sliding", false, (on) => set({ pin: on }));
   const loop = check("Join the ends into a loop", false, (on) => set({ loop: on }));
+  const still = check("Keep it on the spot", false, (on) => set({ still: on }), "Takes the travel over the floor out, as most games expect");
   const reset = () => {
-    now = { ...none };
+    now = NO_WEIGHT;
     base = null;
     kilograms.value = 75;
     for (const s of [follow, smooth, jumps]) s.value = 0;
-    for (const c of [pin, loop]) c.querySelector("input")!.checked = false;
+    for (const c of [pin, loop, still]) c.querySelector("input")!.checked = false;
   };
   studio.on("motion", () => { if (!own && !studio.preview) reset(); });
   return h("div", { class: "tool" }, h("h2", {}, "Give it weight"),
     h("p", { class: "hint" }, "Changes show on the character as you drag."),
-    kilograms, follow, jumps, smooth, pin, loop, verdict(studio, "Keep the changes", "Physics"));
+    kilograms, follow, jumps, smooth, pin, loop, still, verdict(studio, "Keep the changes", "Physics"));
 }

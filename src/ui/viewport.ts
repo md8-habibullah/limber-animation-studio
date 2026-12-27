@@ -72,6 +72,7 @@ export class Viewport {
       throw new Error("This browser has 3D graphics turned off. Turn on hardware acceleration in its settings, then reload this page.", { cause });
     }
     this.renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+    this.renderer.setClearColor("#4b5259"); // Seen while pictures without a background are drawn.
     this.renderer.shadowMap.enabled = true;
     this.marks = h("canvas", { class: "marks" });
     host.append(this.renderer.domElement, this.marks);
@@ -180,8 +181,8 @@ export class Viewport {
     return { x: (w - wide) / 2, y: (t - wide / ratio) / 2, w: wide, h: wide / ratio };
   }
   /** Height of the picture in degrees, for a frame of this shape. */
-  frameLens(ratio: number): number {
-    return (Math.atan(Math.tan((this.camera.fov * Math.PI) / 360) * (this.frame(ratio).h / this.host.clientHeight)) * 360) / Math.PI;
+  frameLens(ratio: number, lens = this.camera.fov): number {
+    return (Math.atan(Math.tan((lens * Math.PI) / 360) * (this.frame(ratio).h / this.host.clientHeight)) * 360) / Math.PI;
   }
   /** A camera that sees just what is inside the frame. */
   shotCamera(ratio: number, whole = false): PerspectiveCamera {
@@ -235,9 +236,39 @@ export class Viewport {
     this.orbit.target.copy(this.hip).setY(0.95 * this.size);
     this.orbit.update();
   }
+  /** Looks at him from one side, or from the other when it does already. */
+  lookFromSide(side: "front" | "side" | "top" | "start"): void {
+    if (this.cameraMode !== "free") return;
+    if (side === "start") { this.stepBack(); this.redraw(); return; }
+    const { body } = this.studio;
+    const { yaw } = standing(body, this.pose);
+    const way = { front: new Vector3(0, 0.06, 1), side: new Vector3(1, 0.06, 0), top: new Vector3(0, 1, 0.001) }[side].normalize().applyAxisAngle(new Vector3(0, 1, 0), yaw);
+    const middle = this.hip.clone().setY(0.92 * this.size);
+    const now = this.camera.position.clone().sub(this.orbit.target).normalize();
+    if (side !== "top" && now.dot(way) > 0.995) { way.x *= -1; way.z *= -1; }
+    this.lookFrom(middle.clone().addScaledVector(way, 4.2 * this.size), middle);
+  }
   /** The way the camera looks, flat on the floor. */
   lookingAlong(): Vector3 {
     return this.camera.getWorldDirection(new Vector3()).setY(0).normalize();
+  }
+
+  /** Lets something else use the view for a moment. Gives back what puts it as it was. */
+  borrow(): () => void {
+    const { position, target } = this.look();
+    const { roll, scene, camera: { fov } } = this;
+    const { background } = scene;
+    const color = (this.land.material as MeshBasicMaterial).color.clone();
+    const shown = [this.grid, this.land, this.extras].map((o) => [o, o.visible] as const);
+    return () => {
+      if (scene.background !== background) (scene.background as Texture | null)?.dispose?.();
+      scene.background = background;
+      (this.land.material as MeshBasicMaterial).color.copy(color);
+      for (const [o, on] of shown) o.visible = on;
+      this.roll = roll;
+      this.setLens(fov);
+      this.lookFrom(position, target);
+    };
   }
 
   /** Leaves only the character and the light, for pictures with a clear background. Returns what puts the rest back. */
@@ -246,13 +277,32 @@ export class Viewport {
     const { background } = this.scene;
     for (const o of hidden) o.visible = false;
     this.scene.background = null;
-    this.sun.position.copy(at).add(new Vector3(2.5, 5, 3));
-    this.sun.target.position.copy(at);
+    this.lightAt(at);
     return () => {
       for (const o of hidden) o.visible = true;
       this.scene.background = background;
       this.redraw();
     };
+  }
+
+  /** Takes away everything but the character, the light and the floor grid. `scene` leaves the others and the backdrop. */
+  clearTools(scene = false): () => void {
+    const hidden = [this.gizmo.getHelper(), ...(this.arrow ? [this.arrow] : []), ...this.ghosts.map((g) => g.group), ...(scene ? [] : [...this.performers.map((p) => p.model), this.extras, this.land])].filter((o) => o.visible);
+    const { background } = this.scene;
+    const grid = this.grid.visible;
+    for (const o of hidden) o.visible = false;
+    if (!scene) { this.grid.visible = true; this.scene.background = new Color("#4b5259"); }
+    return () => {
+      for (const o of hidden) o.visible = true;
+      this.grid.visible = grid;
+      this.scene.background = background;
+      this.redraw();
+    };
+  }
+  /** Lets the sun shine on someone who stands here. */
+  lightAt(place: Vector3): void {
+    this.sun.position.copy(place).add(new Vector3(2.5, 5, 3));
+    this.sun.target.position.copy(place);
   }
 
   /** Takes away the backdrop, the grid and the tools, and the shadows on the floor too when `bare`. */
@@ -270,7 +320,7 @@ export class Viewport {
   /** The nearest and furthest that anything in the scene is from a point. */
   reach(from: Vector3): [number, number] {
     const box = new Box3().setFromObject(this.extras);
-    this.studio.rig.bones.forEach((_, i) => box.expandByPoint(this.pose.getWorldPos(i)));
+    if (this.studio.character.model.visible) this.studio.rig.bones.forEach((_, i) => box.expandByPoint(this.pose.getWorldPos(i)));
     box.expandByScalar(0.3);
     const far = Math.max(...[0, 1, 2, 3, 4, 5, 6, 7].map((n) => from.distanceTo(new Vector3(n & 1 ? box.min.x : box.max.x, n & 2 ? box.min.y : box.max.y, n & 4 ? box.min.z : box.max.z))));
     return [box.distanceToPoint(from), far];
@@ -472,8 +522,7 @@ export class Viewport {
       this.hip.copy(hip);
       this.camera.updateMatrixWorld();
     }
-    this.sun.position.copy(this.hip).add(new Vector3(2.5, 5, 3));
-    this.sun.target.position.copy(this.hip);
+    this.lightAt(this.hip);
     if (this.cameraMode !== "free") this.rideAlong();
     const level = this.camera.quaternion.clone();
     if (this.roll) this.camera.rotateZ(this.roll * (Math.PI / 180));

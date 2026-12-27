@@ -2,7 +2,7 @@
 
 What gets built after version 0.1.0, in what order, and how we know each part is finished. Agreed points are under "Decided". Points that need an answer are under "Still open".
 
-**Where we are:** stages 0 and 1 are built and come with version 0.2.0. Stage 2 is next.
+**Where we are:** stages 0 to 2 are built. Stages 0 and 1 came with version 0.2.0, and stage 2 comes with 0.3.0. Stage 3 is next.
 
 ## Decided
 
@@ -80,7 +80,7 @@ If a file goes through the wrong door, the app says so and offers the right one.
 - Figures with a very large head, a cape, or arms pressed to the body are found less well. The app marks the joints it is unsure of, and they are put right by hand.
 - Choosing the number of fingers by hand. Now they are counted by looking, and a hand where none are found closes as a mitten.
 
-### Stage 2: AI control
+### Stage 2: AI control (built)
 
 It begins with the list of commands described above, because the AI tools read it.
 
@@ -118,6 +118,12 @@ AI app  <->  Limber's MCP program  <->  the open app      (live: you see it and 
 - The privacy page will say plainly that an AI app may send what it asks for, such as pictures and names, to the company behind it.
 
 **Done when** a fixed set of 15 real tasks works, such as "put this walk on my character, make it tired, and export it for Unreal". They are run with Claude Code here, and by hand in the other AI apps.
+
+**What is left for later:**
+
+- Trying the 15 tasks by hand in Claude Desktop, ChatGPT, Cursor, Gemini, Antigravity and a local model. Here they ran with Claude Code only. The other apps were set up from their own documentation.
+- The first run on Windows and macOS happens on GitHub's computers, with the check that comes with this version.
+- Face and video capture get their tools in stages 6 and 7, when they exist.
 
 ### Stage 3: export that fits first time
 

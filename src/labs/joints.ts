@@ -28,7 +28,12 @@ export interface Look {
 export function lookAt(solid: Solid): Look {
   const { at, cost, doubt } = fitBody(new Middle(solid));
   const pick = <T>(f: (m: FitPoint) => T) => Object.fromEntries(MARKS.map((m) => [m, f(m)])) as Record<Mark, T>;
-  return { marks: pick((m) => at[m].toArray() as [number, number, number]), doubt: pick((m) => doubt[m] ?? 0), cost, sure: cost < 2.2 };
+  const top = (solid.ny - 3) * solid.cell;
+  const apart = (place: "shoulder" | "elbow" | "knee") => at[`${place}_l`].distanceTo(at[`${place}_r`]) / top;
+  // A pole, a sword or a tree takes a body with all its limbs laid together. On real ones, also with
+  // hanging arms, the elbows are at least 0.11 of the height apart, the shoulders 0.13 and the knees 0.08.
+  const limbs = apart("shoulder") > 0.09 && apart("elbow") > 0.07 && apart("knee") > 0.045;
+  return { marks: pick((m) => at[m].toArray() as [number, number, number]), doubt: pick((m) => doubt[m] ?? 0), cost, sure: cost < 2.2 && limbs };
 }
 
 /** Marks from an earlier version, which had no depth and no fingertips or toes, over newly found ones. */

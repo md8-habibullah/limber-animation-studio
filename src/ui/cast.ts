@@ -2,7 +2,7 @@ import type { SavedCharacter } from "../core/store";
 import { canOpen } from "../core/bundle";
 import { BUILT_IN, builtIn, LIBRARY, loadCharacter, shownName } from "./characters";
 import { draw } from "./bodyview";
-import { check, filesButton, h } from "./dom";
+import { askName, askToDelete, check, filesButton, h } from "./dom";
 import type { Importer } from "./importer";
 import { portraitOf } from "./portrait";
 import type { Studio } from "./studio";
@@ -40,18 +40,19 @@ export function castPanel(studio: Studio, importer: Importer): HTMLElement {
     if (picture) { await store.put("characters", { ...saved!, picture }); studio.emit("cast"); }
   });
   const remove = (c: SavedCharacter) => {
-    if (!confirm(`Delete "${shownName(c)}" from this browser? Animations stay, but storyboard shots with this character can no longer be opened. This cannot be undone.`)) return;
     void studio.attempt(async () => {
+      if (!await askToDelete(`Delete "${shownName(c)}"?`, "It is deleted from this browser. Animations stay, but storyboard shots with this character can no longer be opened. This cannot be undone.")) return;
       await store.remove("characters", c.id);
       if (waiting === c.id) waiting = null;
       if (studio.character.id === c.id) studio.wear(await builtIn("mannequin", "Mannequin"));
+      studio.forgetCharacter(c.id);
       studio.emit("cast");
     });
   };
   const rename = (c: SavedCharacter) => {
-    const name = prompt("Name for this character", shownName(c))?.trim();
-    if (!name) return;
     void studio.attempt(async () => {
+      const name = await askName("Name for this character", shownName(c));
+      if (!name) return;
       await store.put("characters", { ...c, path: c.path ?? c.name, name });
       if (studio.character.id === c.id) (studio.character as { name: string }).name = name;
       studio.emit("cast");

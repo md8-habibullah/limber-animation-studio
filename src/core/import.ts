@@ -4,7 +4,7 @@ import { type GLTF, GLTFLoader, type GLTFParser } from "three/addons/loaders/GLT
 import { baseOf, endingOf, findBeside, type Piece, pieceOf, stemOf } from "./bundle";
 import { Humanoid } from "./humanoid";
 import { type Matched, matchParts, type Parts, skeletonKey } from "./match";
-import { type Motion, motionFromClip, sampleMotion, writeFrame } from "./motion";
+import { type Motion, motionFromClip, repeats, sampleMotion, writeFrame } from "./motion";
 import { dressByName, inBrowser, mendMaterials, namesIn, Pictures, unpackTextures } from "./pictures";
 import { Pose } from "./pose";
 import { Rig, type RigSource, readRig } from "./rig";
@@ -50,6 +50,9 @@ export interface ReadOptions {
 }
 
 interface Raw { scene: Object3D; clips: AnimationClip[]; parts?: Parts; unit?: number; notes?: Note[] }
+/** The name of the error when a part of the app could not be loaded, so the file is not to blame. */
+export const PART_MISSING = "PartMissing";
+
 type Gltf = { extensionsUsed?: string[]; extensions?: Record<string, unknown>; buffers?: { uri?: string }[]; images?: { uri?: string }[]; asset?: { version?: string } };
 
 const words = (all: readonly string[], most = 4) => (all.length > most ? `${all.slice(0, most).join(", ")} and ${all.length - most} more` : all.join(", "));
@@ -488,6 +491,7 @@ async function open(piece: Piece, beside: readonly Piece[]): Promise<Opened & { 
       read = await raw(piece, data, others, pictures);
       await pictures.finish();
     } catch (cause) {
+      if (cause instanceof Error && cause.name === PART_MISSING) throw cause;
       const said = cause instanceof Error && /^It (uses|keeps|was|is) /.test(cause.message) ? cause.message : "It may be damaged or saved in an unusual way.";
       throw new Error(`"${baseOf(piece.path)}" could not be read. ${said}`, { cause });
     }
@@ -553,7 +557,10 @@ export async function readModel(piece: Piece, beside: readonly Piece[] = [], opt
   if (real.some((c) => c.tracks.some((t) => kindOf(t) === "scale" && varies(t) && source.rig.find(nodeOf(t)) >= 0))) notes.push({ kind: "missing", text: "Some of its bones stretch as it moves. The stretching is left out." });
   return {
     ...opened, source, hasMesh, how,
-    motions: () => real.map((c, i) => middle(source.rig, { ...motionFromClip(c, source, 30, false, loaded()), name: clipName(c.name, opened.name, i, real.length) })),
+    motions: () => real.map((c, i) => {
+      const motion = middle(source.rig, { ...motionFromClip(c, source, 30, false, loaded()), name: clipName(c.name, opened.name, i, real.length) });
+      return { ...motion, loop: repeats(motion) };
+    }),
   };
 }
 

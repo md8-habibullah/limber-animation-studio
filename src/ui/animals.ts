@@ -1,7 +1,7 @@
 import { exportGlb } from "../core/export";
 import { readRig } from "../core/rig";
 import { type AnimalShape, ANIMALS, buildAnimal, GAITS, type GaitId, gaitMotion, type GaitSettings, NATURAL } from "../labs/animals";
-import { check, h, percent, pick, slider } from "./dom";
+import { askName, check, h, percent, pick, slider } from "./dom";
 import { verdict } from "./panels";
 import { portraitOf } from "./portrait";
 import type { Character, Studio } from "./studio";
@@ -51,7 +51,7 @@ export function animalPanel(studio: Studio): HTMLElement {
     shape = next;
     const model = buildAnimal(shape);
     mine = { id: `animal-${kind}`, name: shape.name, model, source: readRig(model), shape };
-    studio.wear(mine);
+    studio.wear(mine, undefined, `Bring in a ${shape.name.toLowerCase()}`, `animal ${kind}`);
     move();
     studio.setPlaying(playing);
     show();
@@ -90,7 +90,7 @@ export function animalPanel(studio: Studio): HTMLElement {
       ...BUILD.map(([label], i) => slider({ label, min: 0.5, max: i ? 1.8 : 2.5, step: 0.01, value: sizes[i]!, show: percent, onmove: (v) => { sizes[i] = v; soon(bring); } })),
       h("label", { class: "check" }, color, "Coat"))),
       h("div", { class: "buttons" }, h("button", { onclick: () => void studio.attempt(async () => {
-        const name = prompt("Name for this animal", shape.name)?.trim();
+        const name = await askName("Name for this animal", shape.name);
         if (!name) return;
         const { model, source } = mine!;
         const picture = await portraitOf(buildAnimal(shape));

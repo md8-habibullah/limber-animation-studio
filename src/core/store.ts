@@ -5,6 +5,7 @@ import type { Page } from "../labs/comic";
 import type { Parts } from "./match";
 import type { Motion } from "./motion";
 import { Rig, type RigBone } from "./rig";
+import { type Table, TABLES } from "./tables";
 
 /** An animation of the user's own, with the skeleton it was made on. */
 export interface SavedMotion {
@@ -77,14 +78,19 @@ export interface SavedShot {
   readonly actor: SavedFigure;
   readonly figures: readonly SavedFigure[];
 }
-interface Tables {
+interface Tables extends Record<Table, { readonly id: string; readonly savedAt: number }> {
   motions: SavedMotion;
   characters: SavedCharacter;
   shots: SavedShot;
   pages: Page;
   skeletons: SavedSkeleton;
 }
-export const TABLES = ["motions", "characters", "shots", "pages", "skeletons"] as const satisfies readonly (keyof Tables)[];
+export { TABLES };
+
+/** When a row last changed or was deleted. Other copies of the app on this computer compare these. */
+export interface Change { readonly table: Table; readonly id: string; readonly at: number; readonly gone?: true }
+const CHANGES = "changes";
+const keyOf = (table: Table, id: string) => `${table}/${id}`;
 
 const done = <T>(request: IDBRequest<T>): Promise<T> =>
   new Promise((ok, fail) => {
@@ -94,38 +100,59 @@ const done = <T>(request: IDBRequest<T>): Promise<T> =>
 
 /** The user's work, kept in this browser. */
 export class Store {
-  private constructor(private readonly db: IDBDatabase) {}
+  /** Told of everything that is kept or deleted here. */
+  onchange: ((change: Change) => void) | null = null;
+  private constructor(private readonly db: IDBDatabase) {
+    // Another tab with a newer version of the app may need the storage to itself for a moment.
+    db.onversionchange = () => db.close();
+  }
 
   static async open(): Promise<Store> {
-    const request = indexedDB.open("limber", 3);
-    request.onupgradeneeded = () => {
-      for (const name of TABLES) if (!request.result.objectStoreNames.contains(name)) request.result.createObjectStore(name, { keyPath: "id" });
+    const request = indexedDB.open("limber", 4);
+    request.onupgradeneeded = ({ oldVersion }) => {
+      const { result: db, transaction } = request;
+      for (const name of TABLES) if (!db.objectStoreNames.contains(name)) db.createObjectStore(name, { keyPath: "id" });
+      const changes = db.createObjectStore(CHANGES);
+      if (!oldVersion) return;
+      // What was kept before version 4 counts as changed now.
+      for (const table of TABLES) {
+        const keys = transaction!.objectStore(table).getAllKeys();
+        keys.onsuccess = () => { for (const id of keys.result) changes.put({ table, id, at: Date.now() }, keyOf(table, String(id))); };
+      }
     };
     return new Store(await done(request));
   }
 
-  async one<K extends keyof Tables>(table: K, id: string): Promise<Tables[K] | undefined> {
+  async one<K extends Table>(table: K, id: string): Promise<Tables[K] | undefined> {
     return done(this.db.transaction(table).objectStore(table).get(id) as IDBRequest<Tables[K] | undefined>);
   }
-  async all<K extends keyof Tables>(table: K): Promise<Tables[K][]> {
+  async all<K extends Table>(table: K): Promise<Tables[K][]> {
     const rows = await done(this.db.transaction(table).objectStore(table).getAll() as IDBRequest<Tables[K][]>);
     return rows.sort((a, b) => b.savedAt - a.savedAt);
   }
+  changes(): Promise<Change[]> { return done(this.db.transaction(CHANGES).objectStore(CHANGES).getAll() as IDBRequest<Change[]>); }
 
   /** Resolves once the browser has the row on disk, not just in memory. */
-  put<K extends keyof Tables>(table: K, row: Tables[K]): Promise<void> {
-    return this.write(table, (rows) => rows.put(row));
+  async put<K extends Table>(table: K, row: Tables[K]): Promise<void> {
+    const change = { table, id: row.id, at: Date.now() };
+    await this.write(change, (rows) => rows.put(row));
+    this.onchange?.(change);
   }
-  remove(table: keyof Tables, id: string): Promise<void> {
-    return this.write(table, (rows) => rows.delete(id));
+  async remove(table: Table, id: string): Promise<void> {
+    const change = { table, id, at: Date.now(), gone: true } as const;
+    await this.write(change, (rows) => rows.delete(id));
+    this.onchange?.(change);
   }
+  /** Keeps a row as another copy of the app has it, or lets it go as there. */
+  take(change: Change, row?: unknown): Promise<void> { return this.write(change, (rows) => (change.gone ? rows.delete(change.id) : rows.put(row))); }
 
-  private write(table: keyof Tables, act: (rows: IDBObjectStore) => IDBRequest): Promise<void> {
+  private write(change: Change, act: (rows: IDBObjectStore) => IDBRequest): Promise<void> {
     return new Promise((ok, fail) => {
-      const job = this.db.transaction(table, "readwrite", { durability: "strict" });
+      const job = this.db.transaction([change.table, CHANGES], "readwrite", { durability: "strict" });
       job.oncomplete = () => ok();
       job.onabort = () => fail(job.error ?? new Error("The browser could not save this. Its storage may be full."));
-      act(job.objectStore(table));
+      act(job.objectStore(change.table));
+      job.objectStore(CHANGES).put(change, keyOf(change.table, change.id));
     });
   }
 }

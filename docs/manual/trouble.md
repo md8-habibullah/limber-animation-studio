@@ -31,7 +31,12 @@
 |---|---|
 | Your saved animations are gone | Use the same browser and the same address as before. `localhost:5190` and `127.0.0.1:5190` keep separate work. |
 | "The browser could not save this. Its storage may be full." | Save a project file, then delete characters you no longer need |
+| "Limber could not load a part of itself" | Limber was updated while its page was open. Save a project file, load the page again, and open the project if something is missing. |
 | You want a backup | Press **Project**, then **Save project file**. Keep the file somewhere else. |
+
+## Working with an AI
+
+See [the end of its page](ai.md#if-it-doesnt-work).
 
 ## It is slow
 

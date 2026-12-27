@@ -1,7 +1,5 @@
-import { AmbientLight, Color, DirectionalLight, GridHelper, type Group, Mesh, type Object3D, PerspectiveCamera, Scene, Vector3, WebGLRenderer } from "three";
+import { AmbientLight, Color, DirectionalLight, GridHelper, type Group, Mesh, PerspectiveCamera, Scene, Vector3, WebGLRenderer } from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
-import type { Piece } from "../core/bundle";
-import { exportGlb } from "../core/export";
 import { type Motion, sampleMotion } from "../core/motion";
 import { Pose } from "../core/pose";
 import { retarget } from "../core/retarget";
@@ -15,9 +13,8 @@ import type { Solid } from "../labs/solid";
 import { bodyIn, CLEAR, findStand, hatOff, hatOn } from "../labs/stand";
 import { stretchAt, stretches } from "../labs/tryout";
 import { BodyView, type Dot } from "./bodyview";
-import { fileOf, shownName } from "./characters";
-import { check, h, percent, slider } from "./dom";
-import { portraitOf } from "./portrait";
+import { breathe, check, h, percent, slider } from "./dom";
+import { DOUBT, keepRigged, otherSide, type Unrigged } from "./skeleton";
 import type { Studio } from "./studio";
 
 const NAMES: Record<string, string> = {
@@ -32,8 +29,6 @@ const nameOf = (id: string) => {
 /** The joint each mark is, for the ones that are joints. */
 const JOINT: Record<string, string> = { head: "Head", shoulder: "upperarm", elbow: "lowerarm", wrist: "hand", hip: "thigh", knee: "calf", ankle: "foot" };
 const MARKED = new Set(["root", ...MARKS.map((m) => { const [part, side] = m.split("_"); return JOINT[part!] ? JOINT[part!]! + (side ? `_${side}` : "") : m; })]);
-const otherSide = (id: string) => id.replace(/_([lr])$/, (_, s: string) => (s === "l" ? "_r" : "_l"));
-const breathe = () => new Promise<void>((ok) => setTimeout(ok));
 
 /** The bones as chains of points, for drawing. */
 function chainsOf({ at, fingers, fingertip, toe, crown }: Joints, hand: "l" | "r" | null): Vector3[][] {
@@ -49,14 +44,6 @@ function chainsOf({ at, fingers, fingertip, toe, crown }: Joints, hand: "l" | "r
       ...handOf(s),
     ]),
   ];
-}
-
-export interface Unrigged {
-  readonly name: string;
-  readonly piece: Piece;
-  readonly beside: readonly Piece[];
-  readonly model: Object3D;
-  readonly why: string;
 }
 
 /**
@@ -104,7 +91,7 @@ export function rigCharacter(studio: Studio, original: Unrigged, before?: SavedC
 
   const refresh = () => {
     joints = jointsFrom(solid, skin, marks, moved);
-    const unsure = MARKS.filter((m) => !touched.has(m) && (look?.doubt[m] ?? 0) > 0.03);
+    const unsure = MARKS.filter((m) => !touched.has(m) && (look?.doubt[m] ?? 0) > DOUBT);
     const fine = [...joints.at.keys()].filter((n) => !MARKED.has(n) && (/^(thumb|index|middle|ring|pinky)/.test(n) ? hand && n.endsWith(`_${hand}`) : every && !hand));
     const dots: Dot[] = [
       ...fine.map((id) => ({ id, label: nameOf(id), at: joints.at.get(id)!, look: "small" })),
@@ -293,13 +280,7 @@ export function rigCharacter(studio: Studio, original: Unrigged, before?: SavedC
         try {
           closeTry?.();
           closeTry = null;
-          const picture = await portraitOf(model);
-          const name = before ? shownName(before) : original.name;
-          made = {
-            id: before?.id ?? crypto.randomUUID(), savedAt: before?.savedAt ?? Date.now(), name, path: `${name}.glb`, ...(picture && { picture }),
-            file: new Blob([(await exportGlb(model, readRig(model), [], { mesh: true })) as BlobPart]),
-            rigged: { name: original.piece.path, file: await original.piece.open(), beside: await Promise.all(original.beside.map(fileOf)), stand, marks, moved },
-          };
+          made = await keepRigged(model, original, stand, marks, moved, before);
           box.close();
         } finally {
           use.disabled = false;

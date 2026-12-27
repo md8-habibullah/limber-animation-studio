@@ -1,10 +1,11 @@
-import { type Camera, Color, Fog, LinearSRGBColorSpace, MeshBasicMaterial, MeshNormalMaterial, OrthographicCamera, SRGBColorSpace, WebGLRenderer } from "three";
+import { type Camera, Color, Fog, LinearSRGBColorSpace, MeshBasicMaterial, MeshNormalMaterial, OrthographicCamera, type PerspectiveCamera, SRGBColorSpace, WebGLRenderer } from "three";
+import { strToU8, zipSync } from "fflate";
 import { standing } from "../core/blend";
 import { type Motion, sampleMotion } from "../core/motion";
 import { Pose } from "../core/pose";
 import { inkPicture, type Style } from "../labs/ink";
-import { directionAngle, frameAll, type SheetPlan, surfaceOf } from "../labs/sprites";
-import { h } from "./dom";
+import { directionAngle, frameAll, sheetJson, type SheetPlan, surfaceOf } from "../labs/sprites";
+import { breathe, h } from "./dom";
 import type { Studio } from "./studio";
 import type { Viewport } from "./viewport";
 
@@ -73,7 +74,7 @@ export async function drawSheet(view: Viewport, studio: Studio, motion: Motion, 
         ink.drawImage(lens.shoot(camera), n * plan.cell, d * plan.cell);
       });
       progress((d + 1) / plan.directions);
-      await new Promise((ok) => setTimeout(ok));
+      await breathe();
     }
   } finally {
     model.rotation.y = 0;
@@ -84,13 +85,17 @@ export async function drawSheet(view: Viewport, studio: Studio, motion: Motion, 
   return sheet;
 }
 
+/** A ZIP with the sheet and the list of its frames. */
+export async function sheetFile(sheet: HTMLCanvasElement, plan: SheetPlan, motion: Motion, name: string): Promise<Blob> {
+  return zipOf({ [`${name}.png`]: await pngOf(sheet), [`${name}.json`]: strToU8(sheetJson(plan, motion, `${name}.png`)) });
+}
+
 /** Photographs the scene as the frame shows it. `behind` paints what is under the clear parts. */
-export function takePicture(view: Viewport, ratio: number, width: number, style: Style, behind: (ink: CanvasRenderingContext2D, w: number, h: number) => void): HTMLCanvasElement {
+export function takePicture(view: Viewport, camera: PerspectiveCamera, ratio: number, width: number, style: Style, behind: (ink: CanvasRenderingContext2D, w: number, h: number) => void): HTMLCanvasElement {
   const height = Math.round(width / ratio);
   const picture = h("canvas", { width, height });
   const ink = picture.getContext("2d")!;
   view.settle();
-  const camera = view.shotCamera(ratio);
   // Drawn larger and shrunk, which smooths the ink lines.
   const times = style === "plain" || width * height > 3_000_000 ? 1 : 2;
   const [w, t] = [width * times, height * times];
@@ -125,6 +130,12 @@ export const jpegOf = async (canvas: HTMLCanvasElement): Promise<Uint8Array> =>
 export const pngOf = (canvas: HTMLCanvasElement): Promise<Blob> =>
   new Promise((ok, fail) => canvas.toBlob((b) => (b ? ok(b) : fail(new Error("The picture could not be made. It may be too large for this browser."))), "image/png"));
 
+/** Puts files in one ZIP. Pictures are packed already, so only the rest is made smaller. */
+export async function zipOf(files: Readonly<Record<string, Blob | Uint8Array>>): Promise<Blob> {
+  const all: Record<string, Uint8Array | [Uint8Array, { level: 0 }]> = {};
+  for (const [name, data] of Object.entries(files)) all[name] = data instanceof Blob ? [new Uint8Array(await data.arrayBuffer()), { level: 0 }] : data;
+  return new Blob([zipSync(all) as BlobPart], { type: "application/zip" });
+}
 export function saveFile(data: Blob, name: string): void {
   const url = URL.createObjectURL(data);
   h("a", { href: url, download: name }).click();

@@ -115,6 +115,17 @@ describe("reading a character", () => {
     expect(got.motions().map((m) => [m.name, m.frames])).toEqual([["walking", walk.frames]]);
   });
 
+  it("knows a loop by its ends and its name", async () => {
+    expect(walk.loop).toBe(true);
+    const named = await read(withoutMeshes(glb), "Fast walk.glb");
+    expect(named.motions()[0]!.loop).toBe(true);
+    // It ends as it began, but a hit does not repeat.
+    expect((await read(withoutMeshes(glb), "Hit.glb")).motions()[0]!.loop).toBe(false);
+    // The name says run, but it ends elsewhere.
+    const roll = withoutMeshes(await exportGlb(await loadCharacter(), source, [loadLibrary().read("Roll")], { mesh: true }));
+    expect((await read(roll, "Run and roll.glb")).motions()[0]!.loop).toBe(false);
+  });
+
   it("does not call a body rigged when only the names of a skeleton are left in its file", async () => {
     const bare = changed((j) => { delete j.skins; for (const n of j.nodes) delete n.skin; for (const m of j.meshes as { primitives: { attributes: Record<string, number> }[] }[]) for (const p of m.primitives) { delete p.attributes.JOINTS_0; delete p.attributes.WEIGHTS_0; } }, withoutAnimations(glb));
     await expect(read(bare)).rejects.toThrow("not fixed to them");

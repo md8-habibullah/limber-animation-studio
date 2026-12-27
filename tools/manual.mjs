@@ -1,9 +1,11 @@
 /* Takes the pictures of the manual from the running app, with numbers on what the text talks about. Run: npm run manual [part of a name]. Moving pictures need ffmpeg. */
 import { execFileSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { Client } from "@modelcontextprotocol/client";
+import { StdioClientTransport } from "@modelcontextprotocol/client/stdio";
 import { strToU8, zipSync } from "fflate";
 import { withPages } from "./browser.mjs";
 import { heeled, mannequin, statue, withoutBones } from "./samples.mjs";
@@ -45,7 +47,7 @@ const row = (page, name) => page.run(`[...document.querySelectorAll(".rows .row"
 const parts = {
   "start": async (page) => {
     await page.run("limber.studio.seek(10)");
-    await snap(page, "start", ["body"], [[1, ".top button :: Pose", "right"], [2, ".library input[type=search]", "right"], [3, [640, 260, 1, 1], "middle"], [4, ".sheet-holder", "corner"], [5, ".tools h2", "right"], [6, ".top button :: Export", "left"]]);
+    await snap(page, "start", ["body"], [[1, ".top button :: Pose", "below"], [2, ".library input[type=search]", "right"], [3, [640, 260, 1, 1], "middle"], [4, ".sheet-holder", "corner"], [5, ".tools h2", "right"], [6, ".top button :: Export", "left"]]);
   },
   "first animation": async (page) => {
     await page.run("const s = document.querySelector('.library input[type=search]'); s.value = 'walk'; s.dispatchEvent(new Event('input'))");
@@ -116,6 +118,36 @@ const parts = {
     await snap(page, "files-3-report", ["dialog[open]"], [], 14);
     await page.press("Done");
     await snap(page, "files-4-waiting", [".library"], [[1, ".tile.waiting", "corner"]]);
+  },
+  // Needs the program, made by npm run pack.
+  "working with an AI": async (page) => {
+    await page.run("limber.studio.setPlaying(false); limber.studio.seek(10)");
+    await page.press("AI", ".top");
+    await page.press("Claude Code", "dialog[open]");
+    await snap(page, "ai-1-box", ["body"], [[1, ".ai-button", "below"], [2, "dialog[open] .tabs button :: Claude Code", "top"], [3, "dialog[open] .copy button", "right"]]);
+    const told = join(files, "address");
+    const show = save("show.sh", `#!/bin/sh\necho "$1" > "${told}"\n`);
+    chmodSync(show, 0o755);
+    const client = new Client({ name: "claude-ai", version: "1" });
+    await client.connect(new StdioClientTransport({ command: process.execPath, args: [fileURLToPath(new URL("../release/limber-ai/limber.mjs", import.meta.url)), "--folder", join(files, "ai")], env: { ...process.env, LIMBER_HOME: join(files, "own"), LIMBER_SHOW: show }, stderr: "ignore" }));
+    try {
+      const call = (name, args = {}) => client.callTool({ name, arguments: args }, { timeout: 60_000 });
+      const opened = call("open_limber");
+      for (let n = 0; n < 200 && !existsSync(told); n++) await page.wait(50);
+      await page.wait(100);
+      const own = await page.open(readFileSync(told, "utf8").trim());
+      await opened;
+      // The built app shows nothing of its inside, so this goes by what is on the screen.
+      await own.until("document.querySelector('.bar .play')", "the app to start", 25_000);
+      await call("open_animation", { animation: "Walk_Loop" });
+      await call("reshape", { manner: "tired" });
+      await own.run("document.querySelector('.bar .play').click()");
+      const long = call("export", { format: "png" }).catch(() => {});
+      await own.until("!document.querySelector('.at-work').hidden", "the bar", 8000);
+      await snap(own, "ai-2-work", ["body"], [[1, ".at-work", "left"], [2, ".at-work button", "below"], [3, ".timeline button :: Undo", "top"]]);
+      await own.press("Stop", ".at-work");
+      await long;
+    } finally { await client.close(); }
   },
 };
 const only = process.argv[2];

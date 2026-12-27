@@ -4,8 +4,11 @@ import { Humanoid } from "../src/core/humanoid";
 import { type Motion, sampleMotion } from "../src/core/motion";
 import { Pose } from "../src/core/pose";
 import type { Rig } from "../src/core/rig";
-import { type FallOptions, lyingOn, simulateFall } from "../src/labs/ragdoll";
-import { loadIdle } from "./load";
+import { type FallOptions, fallOnto, lyingOn, simulateFall } from "../src/labs/ragdoll";
+import { measure } from "../src/labs/measure";
+import { pinFeet } from "../src/labs/physics";
+import { joinAll } from "../src/labs/recipes";
+import { loadIdle, loadLibrary } from "./load";
 
 let rig: Rig;
 let idle: Motion;
@@ -82,5 +85,20 @@ describe("ragdoll", () => {
     const front = await simulateFall(rig, idle, { ...base, keepPose: 0.5, push: shove(0, 1, 2) });
     expect(lyingOn(rig, back)).toBe("back");
     expect(lyingOn(rig, front)).toBe("front");
+  });
+  it("finds a push that lands him as asked", async () => {
+    for (const [land, x, z] of [["back", 0, -1], ["front", 0, 1], ["side", 1, 0]] as const) {
+      const found = await fallOnto(rig, idle, { ...base, from: 8, length: 75, push: { part: "chest", direction: new Vector3(x, 0, z), speed: 1.6 } }, land);
+      expect(found && lyingOn(rig, found.motion), land).toBe(land);
+    }
+  });
+  it("leaves the foot of the last step where it was when sliding is stopped", async () => {
+    const walk = joinAll(rig, [{ motion: loadLibrary().read("Walk_Loop"), over: 8, times: 2 }])!;
+    const { motion: fall } = (await fallOnto(rig, walk, { ...base, from: 60, length: 75, keepPose: 0.15, push: shove(0, -1, 1.6) }, "back"))!;
+    const held = pinFeet(rig, fall);
+    const slides = (m: Motion) => Math.max(...measure(rig, m).steps.map((s) => s.slides));
+    expect(slides(held)).toBeLessThan(Math.min(1, slides(fall)));
+    // Lying on the floor, the foot is somewhere else, and that must not pull at the step before.
+    for (const f of [46, 52, 58]) { const toe = body.need("toe_l"); expect(at(held, f).getWorldPos(toe).distanceTo(at(fall, f).getWorldPos(toe)), `frame ${f}`).toBeLessThan(0.02); }
   });
 });

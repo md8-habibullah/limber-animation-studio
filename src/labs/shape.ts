@@ -32,6 +32,29 @@ export function retime(rig: Rig, motion: Motion, { from, to, speed, reverse }: T
   return withFrames(motion, poses, { loop: motion.loop && a === 0 && b === last });
 }
 
+/**
+ * Changes the speed from one frame to another and holds the last of them still, while everything
+ * before and after stays as it is. The speed changes over a few frames, as a body's does.
+ */
+export function retimePart(rig: Rig, motion: Motion, { from, to, speed, hold }: { readonly from: number; readonly to: number; readonly speed: number; readonly hold: number }): Motion {
+  const last = motion.frames - 1;
+  const [a, b] = [Math.max(0, Math.min(from, to)), Math.min(last, Math.max(from, to))];
+  const steps = b > a ? Math.max(1, Math.round((b - a) / speed)) : 0;
+  const at = [
+    ...Array.from({ length: a }, (_, f) => f),
+    ...Array.from({ length: steps }, (_, n) => a + ((b - a) * n) / steps),
+    ...Array.from({ length: Math.round(hold * motion.fps) }, () => b),
+    ...Array.from({ length: last - b + 1 }, (_, n) => b + n),
+  ];
+  const end = at.length - 1;
+  const read = (n: number): number => (n < 0 ? 2 * at[0]! - read(Math.min(-n, end)) : n > end ? 2 * at[end]! - read(Math.max(2 * end - n, 0)) : at[n]!);
+  const poses = at.map((_, n) => {
+    const t = end < 4 ? at[n]! : (read(n - 2) + read(n - 1) + read(n) + read(n + 1) + read(n + 2)) / 5;
+    return frameOf(motion, Math.min(Math.max(t, 0), last), new Pose(rig));
+  });
+  return withFrames(motion, poses);
+}
+
 export type Part = "arms" | "back" | "head" | "legs";
 const partsOf = (body: Humanoid): Record<Part, number[]> => {
   const both = (...names: string[]) => SIDES.flatMap((s) => names.map((n) => body.find(`${n}_${s}`))).filter((b) => b >= 0);

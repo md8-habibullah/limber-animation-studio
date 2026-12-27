@@ -1,5 +1,35 @@
 # Changes
 
+## 0.3.0, 2026-12-28
+
+Your AI app can work in Limber.
+
+- **AI control** through MCP, for Claude, Claude Code, ChatGPT, Codex, Cursor, Antigravity, Gemini CLI and other apps that know it. An AI can bring in and rig characters, find and change animations, pose from scratch, look at pictures and measurements of its work, and export files.
+- It works in the open app, where you see each change, can stop it at once and undo it, and also while Limber is closed.
+- `limber.mcpb` adds it to the Claude desktop app. `limber-ai.zip` is for all others. The **AI** button shows the steps for each app, ready to copy, and so does [the manual](docs/manual/ai.md).
+- It reads and writes only in folders you allow, never replaces a file unless you allow it, and can't delete without your click.
+- A written guide for AI apps: how to look at a result, pose, make movement believable, and set up files for Unity, Unreal, Godot, Blender and Maya.
+
+Faster by hand, too.
+
+- **Ctrl+K** searches everything Limber can do. **?** shows all keys, and **F1** opens the manual.
+- New keys for import, export, save and open, for copying and pasting a pose, also flipped, for the key before and after, and for looking from the front, the side and above.
+- Search finds animations by other words too: "run" finds the jog and the sprint, "attack" the punches and swords.
+- **Shape** can change the speed of some frames only and hold a pose for a moment, while the rest stays as it was.
+- **Fall** can be told to end on the back, the front or a side.
+- **FBX files of characters with a scaled skeleton** had a body 100 times too small. That includes many characters that were made with Mixamo and saved as GLB. If you exported one with 0.2.0, export it again.
+- Every exported file is now also checked for the body, and no longer for its bones only.
+- **Pose** has ready hand shapes, such as a fist, pointing and a thumb up, while a hand or finger is picked.
+- A page that is still open after an update says so when it needs a part that is gone.
+- Animations you bring in are recognised as loops when they repeat.
+- A second character with the same name gets a number.
+- **Stop planted feet from sliding** no longer holds a foot back during the quick low step of a lunge, holds a foot that slips along the floor in one place, and leaves the feet of someone who lies on the floor alone.
+- Falls look more like a body: hips and back bend backward only as far as real ones do.
+- Giving a skeleton to a very detailed model takes about a third less time.
+- Limber says so when a model without a skeleton is a thing, such as a sword, and no body.
+
+Work saved with earlier versions opens as before.
+
 ## 0.2.0, 2026-12-27
 
 Bringing in your own characters.

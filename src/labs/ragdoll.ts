@@ -46,8 +46,10 @@ interface PartPlan {
   readonly mass: number;
   readonly group: number;
   readonly hits: number;
-  /** Ball joints: furthest turn from rest, in radians. Hinges bend one way, up to this. */
+  /** Ball joints: furthest turn from the middle of their range, in radians. Hinges bend one way, up to this. */
   readonly limit: number;
+  /** Ball joints: how far forward of rest that middle is. A hip bends far forward, and hardly back. */
+  readonly ahead?: number;
   readonly hinge?: "knee" | "elbow";
 }
 
@@ -63,11 +65,11 @@ function planBody(rig: Rig, body: Humanoid, size: number): PartPlan[] {
   ];
   let trunk = "pelvis";
   if (first !== undefined && chest !== undefined && first !== chest) {
-    plan.push({ part: "belly", bone: first, parent: trunk, toward: chest, radius: 0.1 * size, mass: 0.13, limit: 0.5, ...torso });
+    plan.push({ part: "belly", bone: first, parent: trunk, toward: chest, radius: 0.1 * size, mass: 0.13, limit: 0.42, ahead: 0.16, ...torso });
     trunk = "belly";
   }
   if (chest !== undefined) {
-    plan.push({ part: "chest", bone: chest, parent: trunk, toward: neck, radius: 0.12 * size, mass: 0.21, limit: 0.45, ...torso });
+    plan.push({ part: "chest", bone: chest, parent: trunk, toward: neck, radius: 0.12 * size, mass: 0.21, limit: 0.4, ahead: 0.16, ...torso });
     trunk = "chest";
   }
   plan.push({ part: "head", bone: body.need("head"), parent: trunk, toward: new Vector3(0, 0.1 * size, 0.01 * size), radius: 0.09 * size, mass: 0.08, limit: 0.7, ...torso });
@@ -78,7 +80,7 @@ function planBody(rig: Rig, body: Humanoid, size: number): PartPlan[] {
       { part: `upperarm_${s}`, bone: body.need(`upperarm_${s}`), parent: trunk, toward: body.need(`lowerarm_${s}`), radius: 0.045 * size, mass: 0.028, limit: 1.9, ...arm },
       { part: `lowerarm_${s}`, bone: body.need(`lowerarm_${s}`), parent: `upperarm_${s}`, toward: body.need(`hand_${s}`), radius: 0.037 * size, mass: 0.018, limit: 2.5, hinge: "elbow", ...arm },
       { part: `hand_${s}`, bone: body.need(`hand_${s}`), parent: `lowerarm_${s}`, toward: new Vector3(0.09 * size * out, 0, 0), radius: 0.035 * size, mass: 0.009, limit: 0.9, ...arm },
-      { part: `thigh_${s}`, bone: body.need(`thigh_${s}`), parent: "pelvis", toward: body.need(`calf_${s}`), radius: 0.07 * size, mass: 0.1, limit: 1.7, ...leg },
+      { part: `thigh_${s}`, bone: body.need(`thigh_${s}`), parent: "pelvis", toward: body.need(`calf_${s}`), radius: 0.07 * size, mass: 0.1, limit: 1.4, ahead: 0.95, ...leg },
       { part: `calf_${s}`, bone: body.need(`calf_${s}`), parent: `thigh_${s}`, toward: body.need(`foot_${s}`), radius: 0.05 * size, mass: 0.047, limit: 2.4, hinge: "knee", ...leg },
       { part: `foot_${s}`, bone: body.need(`foot_${s}`), parent: `calf_${s}`, toward: toe >= 0 ? toe : new Vector3(0, -0.06 * size, 0.14 * size), radius: 0.04 * size, mass: 0.014, limit: 0.7, ...leg },
     );
@@ -203,7 +205,11 @@ export async function simulateFall(rig: Rig, motion: Motion, options: FallOption
     };
     aimAt();
 
-    const balls = [...parts.values()].filter((p) => p.plan.parent && !p.plan.hinge).map((p) => ({ ...p, parent: parts.get(p.plan.parent!)! }));
+    const toLeft = new Vector3(0, 1, 0).cross(front).normalize();
+    // Forward is up from below for a leg, and down from above for the back.
+    const balls = [...parts.values()].filter((p) => p.plan.parent && !p.plan.hinge).map((p) => ({
+      ...p, parent: parts.get(p.plan.parent!)!, fromMiddle: new Quaternion().setFromAxisAngle(toLeft, p.plan.group === LEG ? p.plan.ahead ?? 0 : -(p.plan.ahead ?? 0)),
+    }));
     const qa = new Quaternion();
     const qb = new Quaternion();
     const wa = new Vector3();
@@ -213,7 +219,7 @@ export async function simulateFall(rig: Rig, motion: Motion, options: FallOption
       for (const j of balls) {
         qa.copy(j.parent.rb.rotation() as Quaternion).multiply(bent.get(j.parent.plan.bone)!);
         qb.copy(j.rb.rotation() as Quaternion).multiply(bent.get(j.plan.bone)!);
-        const turn = turnVector(qa.clone().invert().multiply(qb));
+        const turn = turnVector(qa.clone().invert().multiply(qb).multiply(j.fromMiddle));
         const over = turn.length() - j.plan.limit;
         if (over <= 0) continue;
         const out = turn.normalize().applyQuaternion(qa);
@@ -257,6 +263,26 @@ export function lyingOn(rig: Rig, motion: Motion): "back" | "front" | "side" {
   const chest = new Vector3().setFromMatrixColumn(new Matrix4().makeBasis(left, up, left.clone().cross(up)), 2);
   if (Math.abs(chest.y) < 0.4) return "side";
   return chest.y > 0 ? "back" : "front";
+}
+
+export type Landing = ReturnType<typeof lyingOn>;
+/** Small changes to a push, the nearest to it first. A body falls another way after each. */
+const CLOSE_BY: readonly (readonly [harder: number, stiffer: number, turned: number])[] = [
+  [1, 0, 0], [1.12, 0, 0], [0.88, 0, 0], [1, 0.1, 0], [1, 0, 20], [1, 0, -20], [1.25, 0, 0], [0.76, 0, 0], [1.12, 0.1, 0], [0.88, 0.1, 0], [1.25, 0, 40], [1.25, 0, -40],
+  [1.45, 0, 0], [1, 0.25, 0], [0.6, 0, 0], [1.25, 0.2, 0], [1, 0.1, 60], [1, 0.1, -60], [1.7, 0, 0], [0.76, 0.25, 0], [2.1, 0.1, 0], [1.45, 0.3, 0],
+];
+/** Tries pushes close to the one asked for until the body lands as wanted. */
+export async function fallOnto(rig: Rig, motion: Motion, options: FallOptions, land: Landing, between?: () => Promise<void> | void): Promise<{ readonly motion: Motion; readonly tries: number; readonly push: number; readonly stiffness: number } | null> {
+  const asked = options.push && options.push.speed > 0 ? options.push : null;
+  for (const [n, [harder, stiffer, turned]] of CLOSE_BY.entries()) {
+    if (!asked && (harder !== 1 || turned)) continue;
+    await between?.();
+    const push = asked ? Math.min(asked.speed * harder, 6) : 0;
+    const stiffness = Math.min(options.keepPose + stiffer, 1);
+    const made = await simulateFall(rig, motion, { ...options, keepPose: stiffness, ...(asked && { push: { ...asked, speed: push, direction: asked.direction.clone().applyAxisAngle(new Vector3(0, 1, 0), (turned * Math.PI) / 180) } }) });
+    if (lyingOn(rig, made) === land) return { motion: made, tries: n + 1, push, stiffness };
+  }
+  return null;
 }
 
 /** Adds a get-up animation to a fall, from where and how he landed. */

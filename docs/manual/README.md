@@ -13,12 +13,16 @@ Each page has numbered steps. The red numbers in a picture belong to the steps b
 4. [A model without a skeleton](unrigged-model.md)
 5. [Animations, folders and ZIP files](files.md)
 
+**Work with an AI**
+
+6. [Let an AI work in Limber](ai.md)
+
 **Look something up**
 
-6. [All keys and mouse moves](keys.md)
-7. [When something goes wrong](trouble.md)
+7. [All keys and mouse moves](keys.md)
+8. [When something goes wrong](trouble.md)
 
-Pages about the other tabs, exporting to each game engine and working with an AI follow with the versions that bring them. See [the plan](../PLAN.md).
+Pages about the other tabs and about exporting to each game engine follow with the versions that bring them. See [the plan](../PLAN.md).
 
 ## Four words you will meet
 

@@ -80,10 +80,43 @@ export function showBox(props: Props, ...children: (Child | Child[])[]): HTMLDia
 }
 
 /** Asks one question with a few answers. Gives back null when it is closed without one. */
-export function ask<T extends string>(title: string, text: string, answers: readonly (readonly [T, string])[]): Promise<T | null> {
+export function ask<T extends string>(title: string, text: string, answers: readonly (readonly [T, string])[], unasked?: { readonly no: string; readonly signal: AbortSignal | undefined }): Promise<T | null> {
   return new Promise((ok) => {
     let said: T | null = null;
+    const no = h("button", { class: "quiet-button", onclick: () => box.close() }, unasked?.no ?? "Cancel");
     const box = showBox({ class: "box", "aria-label": title, onclose: () => ok(said) }, h("h2", {}, title), h("p", {}, text),
-      h("div", { class: "buttons end" }, ...answers.map(([id, label], n) => h("button", { class: n ? "" : "primary", onclick: () => { said = id; box.close(); } }, label)), h("button", { class: "quiet-button", onclick: () => box.close() }, "Cancel")));
+      h("div", { class: "buttons end" }, ...answers.map(([id, label], n) => h("button", { class: n ? "" : "primary", onclick: () => { said = id; box.close(); } }, label)), no));
+    if (!unasked) return;
+    // It comes up while the person may be typing, so Enter or Space must not mean yes.
+    no.focus();
+    unasked.signal?.addEventListener("abort", () => box.close(), { once: true });
   });
 }
+
+/** Asks for a name. Gives back null when it is closed without one. */
+export function askName(title: string, now: string, answer = "Save"): Promise<string | null> {
+  return new Promise((ok) => {
+    let said: string | null = null;
+    const input = h("input", { type: "text", value: now, "aria-label": title, maxLength: 200 });
+    const box = showBox({ class: "box", "aria-label": title, onclose: () => ok(said) },
+      h("form", { class: "tool-part", onsubmit: (e: Event) => { e.preventDefault(); said = input.value.trim() || null; if (said) box.close(); } },
+        h("h2", {}, title), input, h("div", { class: "buttons end" }, h("button", { class: "primary", type: "submit" }, answer), h("button", { class: "quiet-button", type: "button", onclick: () => box.close() }, "Cancel"))));
+    input.select();
+  });
+}
+/** Asks before something is lost for good. */
+export const askToDelete = async (title: string, text: string): Promise<boolean> => (await ask(title, text, [["yes", "Delete"]])) === "yes";
+
+/** Opens the computer's own box for choosing files. */
+export function chooseFiles(accept: string, many: boolean): Promise<File[]> {
+  return new Promise((ok) => {
+    const input = h("input", { type: "file", accept, multiple: many, onchange: () => ok([...(input.files ?? [])]), oncancel: () => ok([]) });
+    input.click();
+  });
+}
+
+const door = new MessageChannel();
+const inside: (() => void)[] = [];
+door.port1.onmessage = () => inside.shift()?.();
+/** Lets the page draw and answer between two pieces of long work. A timer would be slowed down in a tab nobody looks at. */
+export const breathe = (): Promise<void> => new Promise((ok) => { inside.push(ok); door.port2.postMessage(0); });

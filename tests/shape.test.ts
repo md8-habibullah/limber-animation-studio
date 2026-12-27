@@ -11,7 +11,8 @@ import { Pose } from "../src/core/pose";
 import { packProject, unpackProject } from "../src/core/project";
 import { webmOf } from "../src/core/webm";
 import { findContacts } from "../src/labs/physics";
-import { DIRECTIONS, exaggerate, LOOKS, posture, retime, steer, UPRIGHT } from "../src/labs/shape";
+import { asItIs, reshape } from "../src/labs/recipes";
+import { DIRECTIONS, exaggerate, LOOKS, posture, retime, retimePart, steer, UPRIGHT } from "../src/labs/shape";
 import { loadLibrary } from "./load";
 
 const library = loadLibrary();
@@ -27,6 +28,26 @@ const chestYaw = (p: Pose) => {
 const mean = (v: number[]) => v.reduce((a, b) => a + b, 0) / v.length;
 
 describe("timing", () => {
+  it("changes the speed of a part, holds a moment, and keeps the rest", () => {
+    const apart = (a: Pose, b: Pose) => Math.max(...rig.bones.map((_, i) => a.getWorldPos(i).distanceTo(b.getWorldPos(i))));
+    const m = retimePart(rig, walk, { from: 10, to: 20, speed: 0.5, hold: 1 });
+    expect(m.frames).toBe(walk.frames + 10 + walk.fps);
+    expect(m.loop).toBe(walk.loop);
+    const [was, now] = [all(walk), all(m)];
+    // Before and after it is the same, frame for frame, and the held pose does not move.
+    for (let f = 0; f <= 7; f++) expect(apart(was[f]!, now[f]!)).toBeLessThan(1e-4);
+    for (let f = 23; f < walk.frames; f++) expect(apart(was[f]!, now[f + 10 + walk.fps]!)).toBeLessThan(1e-4);
+    for (let f = 33; f < 57; f++) expect(apart(was[20]!, now[f]!)).toBeLessThan(1e-4);
+    // Nothing jumps: no step is larger than the largest there was.
+    const steps = (p: Pose[]) => Math.max(...p.slice(1).map((x, i) => apart(x, p[i]!)));
+    expect(steps(now)).toBeLessThan(steps(was) * 1.02);
+  });
+  it("holds the last frame of what is cut out, or a single frame", () => {
+    const cut = reshape(rig, walk, { ...asItIs(walk), from: 5, to: 15, hold: 0.5 });
+    expect(cut.frames).toBe(11 + walk.fps / 2);
+    expect(reshape(rig, walk, { ...asItIs(walk), from: 12, to: 12, rest: true, hold: 0.5 }).frames).toBe(walk.frames + walk.fps / 2);
+    expect(() => reshape(rig, walk, { ...asItIs(walk), from: 5, to: 15, rest: true, reverse: true })).toThrow(/backward/);
+  });
   it("cuts, speeds up and turns round", () => {
     const cut = retime(rig, walk, { from: 5, to: 25, speed: 2, reverse: true });
     expect(cut.frames).toBe(11);

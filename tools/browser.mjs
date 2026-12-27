@@ -19,6 +19,9 @@ export async function withPages(url, { width = 1500, height = 900, limit = 55_00
     `--user-data-dir=${profile}`, "--headless=new", "--remote-debugging-port=0", "--use-angle=swiftshader", "--enable-unsafe-swiftshader",
     "--no-first-run", "--disable-renderer-backgrounding", "--disable-backgrounding-occluded-windows", `--window-size=${width},${height}`, "about:blank",
   ], { stdio: ["ignore", "ignore", "pipe"] });
+  // A script that fails somewhere else must not leave its browser running.
+  const stop = () => browser.kill("SIGTERM");
+  process.once("exit", stop);
   const timer = setTimeout(() => { console.error("Took too long, closing the browser."); browser.kill("SIGTERM"); }, limit);
   let socket;
   const problems = new Map();
@@ -37,6 +40,8 @@ export async function withPages(url, { width = 1500, height = 900, limit = 55_00
     await new Promise((ok, fail) => { socket.onopen = ok; socket.onerror = () => fail(new Error("Could not reach the browser.")); });
     let id = 0;
     const waiting = new Map();
+    // Whoever still waits for an answer hears that none will come, so everything is put away below.
+    browser.on("exit", () => { for (const { fail } of waiting.values()) fail(new Error("The browser is closed.")); waiting.clear(); });
     socket.onmessage = ({ data }) => {
       const m = JSON.parse(data);
       if (waiting.has(m.id)) {
@@ -56,15 +61,29 @@ export async function withPages(url, { width = 1500, height = 900, limit = 55_00
     });
     if (downloads) await send("Browser.setDownloadBehavior", { behavior: "allow", downloadPath: downloads });
     const open = async (url) => {
-    const { targetId } = await send("Target.createTarget", { url: "about:blank", newWindow: true, width, height });
+      const { targetId } = await send("Target.createTarget", { url: "about:blank", newWindow: true, width, height });
+      const page = await attach(targetId);
+      await page.call("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor: 1, mobile: false });
+      await page.call("Page.navigate", { url });
+      return page;
+    };
+    const attach = async (targetId) => {
     const { sessionId } = await send("Target.attachToTarget", { targetId, flatten: true });
     problems.set(sessionId, []);
     const call = (method, params) => send(method, params, sessionId);
     await Promise.all([call("Runtime.enable"), call("Page.enable"), call("Emulation.setFocusEmulationEnabled", { enabled: true })]);
-    await call("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor: 1, mobile: false });
     const page = {
       problems: problems.get(sessionId), call, wait,
       close: () => send("Target.closeTarget", { targetId }),
+      /** Another window whose address has this in it, such as one that this page opened. */
+      async window(word, ms = 8000) {
+        for (const end = Date.now() + ms; Date.now() < end; await wait(80)) {
+          const found = (await send("Target.getTargets")).targetInfos.find((t) => t.type === "page" && t.targetId !== targetId && t.url.includes(word));
+          if (found) return attach(found.targetId);
+        }
+        throw new Error(`No window opened with "${word}" in its address.`);
+      },
+      open,
       async run(code) {
         const r = await call("Runtime.evaluate", { expression: `(async () => { ${code} })()`, awaitPromise: true, returnByValue: true, userGesture: true });
         if (r.exceptionDetails) throw new Error(r.exceptionDetails.exception?.description ?? r.exceptionDetails.text);
@@ -100,7 +119,7 @@ export async function withPages(url, { width = 1500, height = 900, limit = 55_00
       /** Chooses from the drop-down with this label. */
       async choose(label, value) {
         const ok = await page.run(`const el = [...document.querySelectorAll("label.pick")].find((l) => l.offsetParent && l.querySelector("span")?.textContent === ${JSON.stringify(label)})?.querySelector("select");
-          if (!el) return false; el.value = ${JSON.stringify(value)}; el.dispatchEvent(new Event("change", { bubbles: true })); return el.value === ${JSON.stringify(value)};`);
+          if (!el) return false; el.value = ${JSON.stringify(value)}; const there = el.value === ${JSON.stringify(value)}; el.dispatchEvent(new Event("change", { bubbles: true })); return there;`);
         if (!ok) throw new Error(`Could not choose "${value}" for ${label}.`);
       },
       /** Gives one file or several to the file button with this label. */
@@ -114,12 +133,14 @@ export async function withPages(url, { width = 1500, height = 900, limit = 55_00
         const data = { items: [], files: [paths].flat(), dragOperationsMask: 1 };
         for (const type of ["dragEnter", "dragOver", "drop"]) await call("Input.dispatchDragEvent", { type, x, y, data });
       },
-      /** What to type when the page asks for a name. Questions are answered yes. */
-      answer: "",
+      /** Fills in the box that asks for a name. */
+      async name(text) {
+        await page.until("document.querySelector('dialog[open] input[type=text]')", "the box that asks for a name");
+        await page.run(`document.querySelector("dialog[open] input[type=text]").value = ${JSON.stringify(text)}; document.querySelector("dialog[open] [type=submit]").click();`);
+      },
       async shot(path) { writeFileSync(path, Buffer.from((await call("Page.captureScreenshot", { format: "png" })).data, "base64")); },
     };
-    dialogs.set(sessionId, () => call("Page.handleJavaScriptDialog", { accept: true, promptText: page.answer }));
-    await call("Page.navigate", { url });
+    dialogs.set(sessionId, () => call("Page.handleJavaScriptDialog", { accept: true }));
     return page;
     };
     // A few at a time, so a small computer keeps memory to spare.
@@ -135,6 +156,7 @@ export async function withPages(url, { width = 1500, height = 900, limit = 55_00
     return results;
   } finally {
     clearTimeout(timer);
+    process.off("exit", stop);
     if (socket?.readyState === 1) socket.send(JSON.stringify({ id: 1e9, method: "Browser.close" }));
     await Promise.race([new Promise((ok) => browser.exitCode === null ? browser.once("exit", ok) : ok()), wait(4000).then(() => browser.kill("SIGTERM"))]);
     rmSync(profile, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });

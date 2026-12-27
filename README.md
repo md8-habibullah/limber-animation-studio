@@ -2,7 +2,9 @@
 
 [![Check](https://github.com/md8-habibullah/limber-animation-studio/actions/workflows/check.yml/badge.svg)](https://github.com/md8-habibullah/limber-animation-studio/actions/workflows/check.yml)
 
-Limber lets you pose, change and export animations for 3D characters. It runs in your browser, on your own computer. There is no account, nothing is locked, and nothing you make is sent anywhere.
+Limber lets you pose, change and export animations for 3D characters. It runs in your browser, on your own computer. There is no account, nothing is locked, and Limber sends nothing you make anywhere.
+
+You can work in it by hand, or let your AI app do it: Claude, ChatGPT, Cursor, Antigravity and others.
 
 ![A scene with two characters and a tree, with the camera settings beside it](docs/images/story.png)
 
@@ -40,11 +42,11 @@ The steps are the same on Windows, macOS and Linux. Only `npm install` needs the
 
 | Tab | Use it to |
 |---|---|
-| Pose | Turn or drag joints by hand, copy and flip poses, and stack edits in layers |
-| Shape | Change timing and manner, exaggerate, or make a walk go in eight directions |
+| Pose | Turn or drag joints by hand, choose hand shapes, copy and flip poses, and stack edits in layers |
+| Shape | Change the timing of all or a part, hold a pose, change the manner, exaggerate, or make a walk go in eight directions |
 | Weight | Make a move heavier or lighter, and stop feet from sliding |
 | Join | Play several animations as one |
-| Fall | Push the character over, let it fall, and have it get up again |
+| Fall | Push the character over, choose how it lands, and have it get up again |
 | Weapons | Put a sword, a gun or your own prop in its hands, and look from its eyes |
 | Direct | Steer the character live and record takes |
 | Sprites | Turn an animation into a sprite sheet for a 2D game |
@@ -63,7 +65,22 @@ Open the **Characters** tab, or drop files, a folder or a ZIP anywhere on the wi
 
 ![A statue that was given a skeleton walks with its stick](docs/manual/images/unrigged-walk.webp)
 
-It reads GLB, glTF, FBX, OBJ, DAE, VRM and USDZ models, and FBX, GLB, BVH and VRMA animations. The manual shows each step with pictures: [with a skeleton](docs/manual/rigged-character.md), [without one](docs/manual/unrigged-model.md), and [files, folders and ZIPs](docs/manual/files.md).
+It reads GLB, glTF, FBX, OBJ, DAE, VRM and USDZ models, and FBX, GLB, BVH and VRMA animations. The [manual](docs/manual/README.md) shows each step with pictures: [with a skeleton](docs/manual/rigged-character.md), [without one](docs/manual/unrigged-model.md), and [files, folders and ZIPs](docs/manual/files.md).
+
+## Let your AI app work in it
+
+Write to your AI app in your own words, and it does the work in Limber:
+
+> I have a knight in heroes.zip. Put a walk on him, make him look exhausted, and export it for Unreal.
+
+It brings in the character, changes the animation, looks at pictures of the result, corrects it and writes the file. Watch it in the open app, stop it or undo it, or let it work while Limber is closed.
+
+![Claude at work in Limber, with the bar that stops it](docs/manual/images/ai-2-work.webp)
+
+- **Claude desktop app:** download `limber.mcpb` from the [newest release](https://github.com/md8-habibullah/limber-animation-studio/releases/latest) and add it in Claude's settings, under Extensions.
+- **Claude Code, ChatGPT, Codex, Cursor, Antigravity, Gemini CLI and others that know MCP:** download `limber-ai.zip`, and follow [the steps for your app](docs/manual/ai.md).
+
+It reads and writes only in folders you allow, never replaces a file unless you allow it, and can't delete your work without your click. Your AI app sends what it asks for, such as pictures of your character, to the company behind it. [Privacy](PRIVACY.md) has the details.
 
 ## Save your work
 
@@ -75,15 +92,16 @@ It reads GLB, glTF, FBX, OBJ, DAE, VRM and USDZ models, and FBX, GLB, BVH and VR
 
 | Key | Does |
 |---|---|
+| Ctrl+K | Search all commands |
 | Space | Play or pause |
 | Left, Right | One frame back or forward, or ten with Shift |
-| Home, End | First or last frame |
-| E, W | Turn or move the picked joint |
+| E, W | Turn joints, or move hands and feet |
 | K, Delete | Add or remove a key |
-| Escape | Let go of the joint |
+| 1, 2, 3, F | Look from the front, the side or above, or at the whole body |
+| Ctrl+I, Ctrl+E | Import, export |
 | Ctrl+Z, Ctrl+Shift+Z | Undo, redo |
 
-All of them, with the mouse moves, are on [one page](docs/manual/keys.md).
+Press **?** in Limber for all of them, or see [the page with every key and mouse move](docs/manual/keys.md).
 
 ## If something goes wrong
 
@@ -103,6 +121,7 @@ More is in [the manual](docs/manual/trouble.md). For anything else, [open an iss
 - It has been used in Brave on Linux. Chrome and Edge are built on the same engine. Firefox and Safari have not been tried.
 - Exported files have been read back and compared, but not yet opened in Unreal, Unity, Blender or Maya. Reports are welcome.
 - Making a skeleton works for bodies with two arms and two legs, not for animals. It is least sure of figures with a very large head, a cape, or arms pressed to the body.
+- An AI can misjudge a movement. Look at the result before you use it. Working with an AI has been tried with Claude Code. The other AI apps use the same standard and were set up from their own documentation.
 - Blender's own `.blend` files cannot be read. Export a GLB from Blender instead.
 - There is no sound on the timeline.
 
@@ -124,6 +143,6 @@ On GitHub Pages, `.github/workflows/pages.yml` does this after every change to `
 
 Limber's code is free to use under the [MIT licence](LICENSE).
 
-The characters and animations are by [Quaternius](https://quaternius.com), free to use under CC0. See [their credits](public/library/CREDITS.md). Limber is built with [three.js](https://threejs.org) and [Rapier](https://rapier.rs), and the licences of all bundled software and fonts are in [public/licenses.txt](public/licenses.txt).
+The characters and animations are by [Quaternius](https://quaternius.com), free to use under CC0. See [their credits](public/library/CREDITS.md). Limber is built with [three.js](https://threejs.org) and [Rapier](https://rapier.rs), and the licences of all bundled software and fonts are in [public/licenses.txt](public/licenses.txt) and [bridge/licenses.txt](bridge/licenses.txt).
 
 Made by [MD. Habibullah Sharif](https://github.com/md8-habibullah).

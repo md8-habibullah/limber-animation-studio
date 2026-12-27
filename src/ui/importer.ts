@@ -1,22 +1,24 @@
 import type { Mesh, Object3D } from "three";
 import { baseOf, endingOf, type Piece, pieceOf, type Shelf, sortFiles } from "../core/bundle";
 import { has, NeedsSkeleton, type Note, openModel, type ReadModel, readModel } from "../core/import";
-import { NEEDED, skeletonKey } from "../core/match";
+import { NEEDED, type Parts, skeletonKey } from "../core/match";
 import type { Motion } from "../core/motion";
+import type { Rig } from "../core/rig";
 import type { SavedCharacter } from "../core/store";
 import { dressed, fileOf, piecesOf, shownName } from "./characters";
-import { ask, check, h, showBox } from "./dom";
-import { openProject } from "./files";
+import { ask, breathe, check, h, showBox } from "./dom";
+import { openProject } from "./give";
 import { pairBones } from "./matcher";
 import { portraitOf } from "./portrait";
 import { rigCharacter } from "./rigger";
-import type { Board } from "./story";
+import type { Board } from "./scene";
+import type { Unrigged } from "./skeleton";
 import type { Studio } from "./studio";
 
 /** What someone said they were bringing. Null when files were dropped, so the files themselves decide. */
 export type Door = "rigged" | "unrigged" | "motions" | null;
 
-interface Row {
+export interface Row {
   readonly name: string;
   readonly kind: "character" | "motions" | "waiting" | "failed";
   readonly notes: readonly Note[];
@@ -26,8 +28,27 @@ interface Row {
   readonly more: number;
   readonly character?: SavedCharacter;
 }
+export interface Brought { readonly rows: readonly Row[]; readonly left: Shelf["left"]; readonly project: string | null }
+
+/** Who answers when the files do not say enough. For a person these are boxes to click in. */
+export interface Ways {
+  /** Which of many files to bring in. Null when they change their mind. */
+  choose(all: readonly Piece[], shelf: Shelf): Promise<readonly Piece[] | null>;
+  /** Which bone is which. "make" gives it a new skeleton, "keep" keeps it for later, null leaves it. */
+  pair(what: Parameters<typeof pairBones>[0]): Promise<Parts | "make" | "keep" | null>;
+  /** For a model without a skeleton. */
+  bare(name: string): Promise<"make" | "keep" | null>;
+  /** For a model that was called unrigged and has a skeleton that fits. */
+  clothed(name: string): Promise<"make" | "keep" | null>;
+  rig(what: Unrigged, before?: SavedCharacter): Promise<SavedCharacter | null>;
+  /** Changes the stage, as whoever asked for it. */
+  change(label: string, job: () => void): void;
+  /** Shows how far it is. */
+  working(total: number): { on(n: number, name: string): void; stopped(): boolean; close(): void };
+}
+
 /** What one round of bringing in files knows so far. */
-interface Batch { readonly alone: boolean; readonly refused: Set<string>; readonly seen: Map<string, string>; order: number }
+interface Batch { readonly ways: Ways; readonly alone: boolean; readonly refused: Set<string>; readonly seen: Map<string, string>; order: number }
 
 /** Best first, for a pack that holds the same model in several kinds of file. */
 const BEST = ["glb", "gltf", "vrm", "fbx", "dae", "usdz", "usdc", "usda", "usd", "obj"];
@@ -39,7 +60,6 @@ const HOW: Record<ReadModel["how"], string> = {
   shape: "with names Limber does not know. They were matched by the shape of the body, so look at it in an animation.",
   given: "paired the way you said.",
 };
-const breathe = () => new Promise<void>((ok) => setTimeout(ok));
 const count = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 const sizeOf = (bytes: number) => (bytes < 1e6 ? `${Math.max(1, Math.round(bytes / 1000))} KB` : `${(bytes / 1e6).toFixed(1)} MB`);
 
@@ -51,45 +71,60 @@ function pointsOf(model: Object3D): string {
 
 /** Brings characters and animations in from files, folders and ZIPs, and asks only what the files do not say. */
 export class Importer {
-  private last: Promise<void> = Promise.resolve();
-  constructor(private readonly studio: Studio, private readonly board: Board) {}
+  private last: Promise<unknown> = Promise.resolve();
+  readonly person: Ways;
+  constructor(private readonly studio: Studio, private readonly board: Board) {
+    this.person = byHand(studio);
+  }
 
   /** Runs one thing after another, so two boxes never ask at once. */
   private alone(job: () => Promise<void>): Promise<void> {
-    return (this.last = this.last.then(() => this.studio.attempt(job)));
+    return this.next(() => this.studio.attempt(job));
+  }
+  private next<T>(job: () => Promise<T>): Promise<T> {
+    const made = this.last.then(job);
+    this.last = made.catch(() => {});
+    return made;
   }
   bringFiles(files: readonly File[], door: Door): Promise<void> {
     return this.bring(files.map((f) => pieceOf(f.webkitRelativePath || f.name, f)), door);
   }
   bring(files: readonly Piece[], door: Door): Promise<void> {
-    return this.alone(() => this.run(files, door));
+    return this.alone(async () => {
+      const { studio } = this;
+      const got = await this.run(files, door, this.person);
+      if (!got) return;
+      const { rows, left, project } = got;
+      if (rows.length === 1 && rows[0]!.character?.rigged && !left.length) studio.say(`${rows[0]!.name} has a skeleton now. Play an animation to see how it moves, or use Move its joints to change it.`);
+      else if (rows.length) this.finished(rows, left);
+      else if (project) studio.say(`Opened ${project}. What was already in this browser is still here too.`);
+    });
+  }
+  /** Brings files in with someone else's answers, and gives back what came of it. */
+  bringFor(files: readonly Piece[], door: Door, ways: Ways): Promise<Brought | null> {
+    return this.next(() => this.run(files, door, ways));
   }
 
-  private async run(files: readonly Piece[], door: Door): Promise<void> {
+  private async run(files: readonly Piece[], door: Door, ways: Ways): Promise<Brought | null> {
     const { studio } = this;
     const shelf = await sortFiles(files);
     for (const p of shelf.projects) await openProject(studio, this.board, await p.open());
     const all = [...shelf.models, ...shelf.motions];
     if (!all.length) {
-      if (shelf.projects.length) { studio.say(`Opened ${baseOf(shelf.projects[0]!.path)}. What was already in this browser is still here too.`); return; }
+      if (shelf.projects.length) return { rows: [], left: shelf.left, project: baseOf(shelf.projects[0]!.path) };
       const [first] = shelf.left;
       throw new Error(first ? `"${baseOf(first.path)}" cannot be opened here. ${first.why}` : "There is no character and no animation in this. Bring in GLB, FBX, OBJ, DAE, VRM, USDZ or BVH files, or a ZIP or folder that holds them.");
     }
-    const chosen = all.length > 1 ? await choose(all, shelf) : all;
-    if (!chosen?.length) return;
+    const chosen = all.length > 1 ? await ways.choose(all, shelf) : all;
+    if (!chosen?.length) return null;
 
-    const batch: Batch = { alone: chosen.length === 1, refused: new Set(), seen: new Map(), order: 0 };
+    const batch: Batch = { ways, alone: chosen.length === 1, refused: new Set(), seen: new Map(), order: 0 };
     const rows: Row[] = [];
-    let stop = false;
-    const text = h("p", { role: "status" });
-    const bar = h("progress", { max: chosen.length, value: 0 });
-    const box = showBox({ class: "box", "aria-label": "Bringing in files", oncancel: (e: Event) => { e.preventDefault(); stop = true; } }, h("h2", {}, batch.alone ? "Reading the file" : "Reading the files"), text, bar,
-      batch.alone ? null : h("div", { class: "buttons end" }, h("button", { onclick: () => { stop = true; text.textContent = "Stopping after this file…"; } }, "Stop here")));
+    const box = ways.working(chosen.length);
     try {
       for (const [n, piece] of chosen.entries()) {
-        if (stop) break;
-        text.textContent = batch.alone ? baseOf(piece.path) : `${n + 1} of ${chosen.length}: ${baseOf(piece.path)}`;
-        bar.value = n;
+        if (box.stopped()) break;
+        box.on(n, baseOf(piece.path));
         await breathe();
         try {
           const row = await this.take(piece, shelf.beside, door, batch);
@@ -105,12 +140,17 @@ export class Importer {
       studio.emit("cast");
       await studio.loadSaved();
     }
-    if (rows.length === 1 && rows[0]!.character?.rigged && !shelf.left.length) studio.say(`${rows[0]!.name} has a skeleton now. Play an animation to see how it moves, or use Move its joints to change it.`);
-    else if (rows.length) await this.finished(rows, shelf);
+    // An animation on its own goes on the stage, so there is something to see.
+    const added = rows.flatMap((r) => r.added);
+    if (added.length && !rows.some((r) => r.kind === "character")) {
+      const first = studio.saved.find((s) => s.motion === added[0] || s.motion.name === added[0]!.name);
+      if (first) await studio.attempt(() => { ways.change(`Open ${first.motion.name}`, () => studio.openSaved(first)); studio.setPlaying(true); });
+    }
+    return { rows, left: shelf.left, project: null };
   }
 
   /** Reads a file, and asks which bone is which when nobody has said so yet. */
-  private async read(piece: Piece, beside: readonly Piece[], refused: Set<string>, pair = true): Promise<ReadModel | { needs: NeedsSkeleton; make: boolean }> {
+  private async read(piece: Piece, beside: readonly Piece[], refused: Set<string>, ways: Ways, pair = true): Promise<ReadModel | { needs: NeedsSkeleton; answer: "make" | "keep" | null }> {
     const { store } = this.studio;
     const options = { remembered: async (key: string) => (await store.one("skeletons", key))?.parts };
     try {
@@ -120,9 +160,9 @@ export class Importer {
       const { source, matched, model } = needs;
       // A door or a chest has a few bones too, but no body can be found in them.
       const id = source && source.rig.size >= NEEDED.length ? skeletonKey(source.rig) : null;
-      if (!id || !pair || refused.has(id)) return { needs, make: false };
-      const answer = await pairBones({ name: baseOf(piece.path), model, source: source!, parts: matched?.parts ?? {}, why: "Limber could not find every part of a body in this skeleton.", canMake: has(model, "isMesh") });
-      if (!answer || answer === "make") { refused.add(id); return { needs, make: answer === "make" }; }
+      if (!id || !pair || refused.has(id)) return { needs, answer: null };
+      const answer = await ways.pair({ name: baseOf(piece.path), model, source: source!, parts: matched?.parts ?? {}, why: "Limber could not find every part of a body in this skeleton.", canMake: has(model, "isMesh") });
+      if (!answer || typeof answer === "string") { refused.add(id); return { needs, answer }; }
       await store.put("skeletons", { id, savedAt: Date.now(), parts: answer });
       return readModel(piece, beside, options);
     }
@@ -130,9 +170,10 @@ export class Importer {
 
   private async take(piece: Piece, beside: readonly Piece[], door: Door, batch: Batch): Promise<Row | null> {
     const file = `"${baseOf(piece.path)}"`;
-    const got = await this.read(piece, beside, batch.refused, door !== "unrigged");
+    const { ways } = batch;
+    const got = await this.read(piece, beside, batch.refused, ways, door !== "unrigged");
     if ("needs" in got) {
-      const { needs, make } = got;
+      const { needs } = got;
       const { opened } = needs;
       const body = has(needs.model, "isMesh");
       if (!body && !needs.source) throw new Error(`${file} is empty. It has no body, no skeleton and no animation.`);
@@ -141,14 +182,14 @@ export class Importer {
         throw new Error(needs.source ? `The bones in ${file} were not understood, so its animations could not be taken.` : `${file} has no skeleton, so there is no animation in it. If it is a character, bring it in under Characters.`);
       }
       const why = needs.source ? "Its own skeleton could not be used, so it gets a new one." : "It has no skeleton yet, so it gets one here.";
-      if (!batch.alone) return { ...(await this.keepWaiting(piece, needs)), notes: opened.notes };
-      if (door !== "unrigged" && !make) {
+      if (!batch.alone || got.answer === "keep") return { ...(await this.keepWaiting(piece, needs)), notes: opened.notes };
+      if (door !== "unrigged" && got.answer !== "make") {
         if (batch.refused.size) return null;
-        const answer = await ask(`${opened.name} has no skeleton`, "Limber can find where its joints are and give it one, so that it can move. If it is a sword or another thing to hold, bring it in under Weapons instead.", [["make", "Give it a skeleton"], ["keep", "Keep it for later"]]);
+        const answer = await ways.bare(opened.name);
         if (!answer) return null;
         if (answer === "keep") return { ...(await this.keepWaiting(piece, needs)), notes: opened.notes };
       }
-      return this.rig({ name: opened.name, piece, beside: opened.used, model: needs.model, why }, opened.notes);
+      return this.rigNew(ways, { name: opened.name, piece, beside: opened.used, model: needs.model, why }, opened.notes);
     }
 
     const { rig } = got.source;
@@ -164,123 +205,145 @@ export class Importer {
       return { name: got.name, kind: "motions", notes: [...notes, ...got.notes], added: motions, more: 0 };
     }
     if (door === "unrigged" && batch.alone) {
-      const answer = await ask(`${got.name} already has a skeleton`, "It fits, so the character can move as it is. A new skeleton would replace the work its maker put into it.", [["keep", "Keep its skeleton"], ["make", "Make a new one"]]);
+      const answer = await ways.clothed(got.name);
       if (!answer) return null;
       if (answer === "make") {
         const opened = await openModel(piece, beside);
-        return this.rig({ name: opened.name, piece, beside: opened.used, model: opened.model, why: "Its own skeleton is left out, and it gets a new one." }, opened.notes);
+        return this.rigNew(ways, { name: opened.name, piece, beside: opened.used, model: opened.model, why: "Its own skeleton is left out, and it gets a new one." }, opened.notes);
       }
     }
-    batch.seen.set(key, got.name);
+    const { name, told } = await this.freeName(got.name);
+    batch.seen.set(key, name);
     const few = motions.length <= FEW ? motions : [];
     if (few.length) await this.keepMotions(got, few, batch);
     const picture = await portraitOf(got.model);
     const character: SavedCharacter = {
-      id: crypto.randomUUID(), savedAt: Date.now() - batch.order++, name: got.name, path: piece.path, file: await piece.open(), beside: await Promise.all(got.used.map(fileOf)),
+      id: crypto.randomUUID(), savedAt: Date.now() - batch.order++, name, path: piece.path, file: await piece.open(), beside: await Promise.all(got.used.map(fileOf)),
       ...(got.how === "given" && rig.parts && { parts: rig.parts }), ...(picture && { picture }),
     };
     await this.studio.store.put("characters", character);
-    if (batch.seen.size === 1) this.studio.wear(dressed(character, got), few[0]);
-    return { name: got.name, kind: "character", notes: [...notes, ...got.notes], added: few, more: motions.length - few.length, character };
+    if (batch.seen.size === 1) ways.change(`Bring in ${name}`, () => this.studio.wear(dressed(character, got), few[0], `Bring in ${name}`));
+    return { name, kind: "character", notes: [...notes, ...got.notes, ...told], added: few, more: motions.length - few.length, character };
   }
 
   private async keepWaiting(piece: Piece, { opened, source }: NeedsSkeleton): Promise<Row> {
     const waiting = source ? "Its bones are not understood yet" : "Needs a skeleton";
     const picture = await portraitOf(opened.model);
-    const character: SavedCharacter = { id: crypto.randomUUID(), savedAt: Date.now(), name: opened.name, path: piece.path, file: await piece.open(), beside: await Promise.all(opened.used.map(fileOf)), waiting, ...(picture && { picture }) };
+    const { name } = await this.freeName(opened.name);
+    const character: SavedCharacter = { id: crypto.randomUUID(), savedAt: Date.now(), name, path: piece.path, file: await piece.open(), beside: await Promise.all(opened.used.map(fileOf)), waiting, ...(picture && { picture }) };
     await this.studio.store.put("characters", character);
-    return { name: opened.name, kind: "waiting", notes: [], added: [], more: 0, character };
+    return { name, kind: "waiting", notes: [], added: [], more: 0, character };
   }
   private async keepMotions({ source: { rig } }: ReadModel, motions: readonly Motion[], batch: { order: number }): Promise<void> {
     for (const motion of motions) await this.studio.store.put("motions", { id: crypto.randomUUID(), savedAt: Date.now() - batch.order++, motion, bones: rig.bones, ...(rig.parts && { parts: rig.parts }) });
   }
 
+  /** Two characters with one name could not be told apart, so the second gets a number. */
+  private async freeName(name: string): Promise<{ name: string; told: Note[] }> {
+    const taken = new Set((await this.studio.store.all("characters")).map(shownName));
+    let free = name;
+    for (let n = 2; taken.has(free); n++) free = `${name} ${n}`;
+    return { name: free, told: free === name ? [] : [{ kind: "found", text: `There is a "${name}" already, so this one is called "${free}".` }] };
+  }
+  private async rigNew(ways: Ways, what: Unrigged, notes: readonly Note[]): Promise<Row | null> {
+    const { name, told } = await this.freeName(what.name);
+    return this.rig(ways, { ...what, name }, [...notes, ...told]);
+  }
   /** Has a model given a skeleton, keeps it and puts it on the stage. */
-  private async rig(what: Parameters<typeof rigCharacter>[1], notes: readonly Note[], before?: SavedCharacter): Promise<Row | null> {
-    const character = await rigCharacter(this.studio, what, before);
+  private async rig(ways: Ways, what: Unrigged, notes: readonly Note[], before?: SavedCharacter): Promise<Row | null> {
+    const character = await ways.rig(what, before);
     if (!character) return null;
     await this.studio.store.put("characters", character);
-    await this.wear(character);
+    await this.wear(character, ways);
     return { name: character.name, kind: "character", notes, added: [], more: 0, character };
   }
-  private async wear(c: SavedCharacter): Promise<void> {
+  private async wear(c: SavedCharacter, ways: Ways): Promise<readonly Note[]> {
     const read = await readModel(pieceOf(c.path ?? c.name, c.file), piecesOf(c.beside), { parts: c.parts });
-    this.studio.wear(dressed(c, read));
+    ways.change(`Use ${shownName(c)}`, () => this.studio.wear(dressed(c, read)));
     this.studio.emit("cast");
+    return read.notes;
   }
 
   /** Gives a character that was kept for later its skeleton. */
   finish(c: SavedCharacter): Promise<void> {
-    return this.alone(async () => {
-      const piece = pieceOf(c.path ?? c.name, c.file);
-      const beside = piecesOf(c.beside);
-      const got = await this.read(piece, beside, new Set());
-      if ("needs" in got) {
-        const { needs, make } = got;
-        if (needs.source && needs.source.rig.size >= NEEDED.length && !make) return;
-        await this.rig({ name: c.name, piece, beside, model: needs.model, why: needs.source ? "Its own skeleton could not be used, so it gets a new one." : "It has no skeleton yet, so it gets one here." }, [], c);
-      } else {
-        const { waiting: _, ...rest } = c;
-        const ready: SavedCharacter = { ...rest, ...(got.source.rig.parts && { parts: got.source.rig.parts }) };
-        await this.studio.store.put("characters", ready);
-        await this.wear(ready);
-      }
-      this.studio.say(`${c.name} can move now.`);
-    });
+    return this.alone(async () => { if (await this.finishWith(c, this.person)) this.studio.say(`${c.name} can move now.`); });
   }
   /** Opens the joints of a character whose skeleton was made here, where they were put last. */
   moveJoints(c: SavedCharacter): Promise<void> {
-    return this.alone(async () => {
-      const { name, file, beside } = c.rigged!;
-      const piece = pieceOf(name, file);
-      const opened = await openModel(piece, piecesOf(beside));
-      const row = await this.rig({ name: shownName(c), piece, beside: piecesOf(beside), model: opened.model, why: "The dots are where you put them last." }, [], c);
-      if (row) this.studio.say("The new skeleton is on.");
-    });
+    return this.alone(async () => { if (await this.rigAgain(c, this.person)) this.studio.say("The new skeleton is on."); });
+  }
+  finishFor(c: SavedCharacter, ways: Ways): Promise<boolean> { return this.next(() => this.finishWith(c, ways)); }
+  rigAgainFor(c: SavedCharacter, ways: Ways): Promise<boolean> { return this.next(() => this.rigAgain(c, ways)); }
+
+  private async finishWith(c: SavedCharacter, ways: Ways): Promise<boolean> {
+    const piece = pieceOf(c.path ?? c.name, c.file);
+    const beside = piecesOf(c.beside);
+    const got = await this.read(piece, beside, new Set(), ways);
+    if ("needs" in got) {
+      const { needs, answer } = got;
+      if (needs.source && needs.source.rig.size >= NEEDED.length && answer !== "make") return false;
+      return Boolean(await this.rig(ways, { name: c.name, piece, beside, model: needs.model, why: needs.source ? "Its own skeleton could not be used, so it gets a new one." : "It has no skeleton yet, so it gets one here." }, [], c));
+    }
+    const { waiting: _, ...rest } = c;
+    const ready: SavedCharacter = { ...rest, ...(got.source.rig.parts && { parts: got.source.rig.parts }) };
+    await this.studio.store.put("characters", ready);
+    await this.wear(ready, ways);
+    return true;
+  }
+  private async rigAgain(c: SavedCharacter, ways: Ways): Promise<boolean> {
+    const { name, file, beside } = c.rigged!;
+    const piece = pieceOf(name, file);
+    const opened = await openModel(piece, piecesOf(beside));
+    return Boolean(await this.rig(ways, { name: shownName(c), piece, beside: piecesOf(beside), model: opened.model, why: "The dots are where you put them last." }, [], c));
   }
   /** Lets someone say again which bone is which. */
   pairAgain(c: SavedCharacter): Promise<void> {
     return this.alone(async () => {
       const piece = pieceOf(c.path ?? c.name, c.file);
-      const read = await readModel(piece, piecesOf(c.beside), { parts: c.parts });
-      const { source, model } = read;
+      const { source, model } = await readModel(piece, piecesOf(c.beside), { parts: c.parts });
       const answer = await pairBones({ name: shownName(c), model, source, parts: source.rig.parts ?? {}, why: "This is how its bones are paired now.", canMake: true });
       if (!answer) return;
       if (answer === "make") {
         const opened = await openModel(piece, piecesOf(c.beside));
-        await this.rig({ name: shownName(c), piece, beside: piecesOf(c.beside), model: opened.model, why: "Its own skeleton is left out, and it gets a new one." }, [], c);
+        await this.rig(this.person, { name: shownName(c), piece, beside: piecesOf(c.beside), model: opened.model, why: "Its own skeleton is left out, and it gets a new one." }, [], c);
         return;
       }
-      await this.studio.store.put("skeletons", { id: skeletonKey(source.rig), savedAt: Date.now(), parts: answer });
-      const changed = { ...c, parts: answer };
-      await this.studio.store.put("characters", changed);
-      await this.wear(changed);
+      await this.pairAs(c, source.rig, answer, this.person);
       this.studio.say("Its bones are paired the new way.");
     });
+  }
+  /** Keeps which bone is which, for this character and for others with the same skeleton. */
+  async pairAs(c: SavedCharacter, rig: Rig, parts: Parts, ways: Ways): Promise<readonly Note[]> {
+    await this.studio.store.put("skeletons", { id: skeletonKey(rig), savedAt: Date.now(), parts });
+    const { waiting: _, ...rest } = c;
+    const changed: SavedCharacter = { ...rest, parts };
+    await this.studio.store.put("characters", changed);
+    return this.wear(changed, ways);
   }
   /** Copies every animation in a character's own file to My animations. */
   takeMotions(c: SavedCharacter): Promise<void> {
     return this.alone(async () => {
       this.studio.say("Reading its animations…");
       await breathe();
-      const read = await readModel(pieceOf(c.path ?? c.name, c.file), piecesOf(c.beside), { parts: c.parts });
-      const motions = read.motions().filter((m) => m.frames > 2);
-      if (!motions.length) throw new Error(`The file of ${shownName(c)} has no animation in it.`);
-      await this.keepMotions(read, motions, { order: 0 });
-      await this.studio.loadSaved();
-      this.studio.say(`Added ${count(motions.length, "animation")} to My animations.`);
+      this.studio.say(`Added ${count((await this.motionsOf(c)).length, "animation")} to My animations.`);
     });
   }
+  async motionsOf(c: SavedCharacter): Promise<Motion[]> {
+    const read = await readModel(pieceOf(c.path ?? c.name, c.file), piecesOf(c.beside), { parts: c.parts });
+    const motions = read.motions().filter((m) => m.frames > 2);
+    if (!motions.length) throw new Error(`The file of ${shownName(c)} has no animation in it.`);
+    await this.keepMotions(read, motions, { order: 0 });
+    await this.studio.loadSaved();
+    return motions;
+  }
 
-  private async finished(rows: readonly Row[], shelf: Shelf): Promise<void> {
+  private finished(rows: readonly Row[], left: Shelf["left"]): void {
     const { studio } = this;
     const added = rows.flatMap((r) => r.added);
     const of = (kind: Row["kind"]) => rows.filter((r) => r.kind === kind).length;
-    // An animation on its own goes on the stage, so there is something to see.
-    if (!of("character") && added.length) await studio.attempt(() => { const first = studio.saved.find((s) => s.motion === added[0] || s.motion.name === added[0]!.name); if (first) { studio.openSaved(first); studio.setPlaying(true); } });
     const sum = [of("character") && count(of("character"), "character"), added.length && count(added.length, "animation"), of("waiting") && `${count(of("waiting"), "model")} without a skeleton`].filter(Boolean).join(", ").replace(/, ([^,]*)$/, " and $1");
     const told = rows.filter((r) => r.kind === "waiting" || r.kind === "failed" || r.more || r.notes.some((n) => n.kind === "missing" || (n.kind === "fixed" && r.kind === "character")) || (rows.length === 1 && /^\d+ bones?, with/.test(r.notes[0]?.text ?? "")));
-    if (!told.length && !shelf.left.length) { studio.say(`Brought in ${sum}${added.length ? ". Find them under My animations" : ""}.`.replace("Find them", added.length === 1 ? "Find it" : "Find them")); return; }
+    if (!told.length && !left.length) { studio.say(`Brought in ${sum}${added.length ? ". Find them under My animations" : ""}.`.replace("Find them", added.length === 1 ? "Find it" : "Find them")); return; }
 
     const words = { found: "Found", fixed: "Put right", missing: "Missing" };
     const then = (label: string, job: () => void) => h("button", { onclick: () => { box.close(); job(); } }, label);
@@ -292,18 +355,40 @@ export class Importer {
         r.kind === "waiting" ? h("div", { class: "buttons" }, then(r.character!.waiting === "Needs a skeleton" ? "Give it a skeleton" : "Pair its bones", () => void this.finish(r.character!))) : null,
         r.more ? h("div", { class: "buttons" }, h("button", { onclick: (e: Event) => { (e.target as HTMLButtonElement).disabled = true; void this.takeMotions(r.character!); } }, `Add its ${r.more} animations`)) : null))),
       told.length < rows.length ? h("p", { class: "hint" }, `The other ${count(rows.length - told.length, "file")} needed nothing put right.`) : null,
-      shelf.left.length ? h("details", {}, h("summary", {}, `${count(shelf.left.length, "file")} could not be used`), h("ul", { class: "report-rows" }, ...shelf.left.slice(0, 100).map((l) => h("li", {}, h("strong", {}, baseOf(l.path)), h("p", {}, l.why))))) : null,
+      left.length ? h("details", {}, h("summary", {}, `${count(left.length, "file")} could not be used`), h("ul", { class: "report-rows" }, ...left.slice(0, 100).map((l) => h("li", {}, h("strong", {}, baseOf(l.path)), h("p", {}, l.why))))) : null,
       h("div", { class: "buttons end" }, h("button", { class: "primary", autofocus: true, onclick: () => box.close() }, "Done")));
   }
 }
 
-/** Shows what a ZIP, a folder or a handful of files holds, to choose from. */
-function choose(all: readonly Piece[], shelf: Shelf): Promise<Piece[] | null> {
+/** For each file, the better one that holds the same thing, or null when it is the best itself. */
+export function twinsIn(all: readonly Piece[]): (p: Piece) => Piece | null {
   const stem = (p: Piece) => baseOf(p.path).replace(/\.[^.]+$/, "").toLowerCase();
   const rank = (p: Piece) => { const n = BEST.indexOf(endingOf(p.path)); return n < 0 ? -1 : n; };
   const best = new Map<string, Piece>();
   for (const p of all) { const was = best.get(stem(p)); if (!was || rank(p) < rank(was)) best.set(stem(p), p); }
-  const same = (p: Piece) => { const b = best.get(stem(p))!; return endingOf(b.path) === endingOf(p.path) ? null : b; };
+  return (p) => { const b = best.get(stem(p))!; return endingOf(b.path) === endingOf(p.path) ? null : b; };
+}
+
+/** Asks a person, in boxes over the page. */
+function byHand(studio: Studio): Ways {
+  return {
+    choose, pair: pairBones, rig: (what, before) => rigCharacter(studio, what, before), change: (_, job) => job(),
+    bare: (name) => ask(`${name} has no skeleton`, "Limber can find where its joints are and give it one, so that it can move. If it is a sword or another thing to hold, bring it in under Weapons instead.", [["make", "Give it a skeleton"], ["keep", "Keep it for later"]]),
+    clothed: (name) => ask(`${name} already has a skeleton`, "It fits, so the character can move as it is. A new skeleton would replace the work its maker put into it.", [["keep", "Keep its skeleton"], ["make", "Make a new one"]]),
+    working(total) {
+      let stop = false;
+      const text = h("p", { role: "status" });
+      const bar = h("progress", { max: total, value: 0 });
+      const box = showBox({ class: "box", "aria-label": "Bringing in files", oncancel: (e: Event) => { e.preventDefault(); stop = true; } }, h("h2", {}, total === 1 ? "Reading the file" : "Reading the files"), text, bar,
+        total === 1 ? null : h("div", { class: "buttons end" }, h("button", { onclick: () => { stop = true; text.textContent = "Stopping after this file…"; } }, "Stop here")));
+      return { on(n, name) { text.textContent = total === 1 ? name : `${n + 1} of ${total}: ${name}`; bar.value = n; }, stopped: () => stop, close: () => box.close() };
+    },
+  };
+}
+
+/** Shows what a ZIP, a folder or a handful of files holds, to choose from. */
+function choose(all: readonly Piece[], shelf: Shelf): Promise<Piece[] | null> {
+  const same = twinsIn(all);
   const chosen = new Set(all.filter((p) => !same(p)));
   return new Promise((ok) => {
     let answer: Piece[] | null = null;

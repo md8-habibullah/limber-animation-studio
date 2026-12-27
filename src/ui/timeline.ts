@@ -3,7 +3,8 @@ import type { Ease } from "../core/layers";
 import { Pose } from "../core/pose";
 import { type Contact, findContacts } from "../labs/physics";
 import { h } from "./dom";
-import type { Studio } from "./studio";
+import { tip } from "./keys";
+import type { Step, Studio } from "./studio";
 
 const NAMES = 132;
 const RULER = 26;
@@ -28,7 +29,7 @@ export class Timeline {
   private drag: { bone: number; from: number; to: number } | { axis: number; frame: number; by: number } | null = null;
 
   constructor(private readonly studio: Studio) {
-    const play = h("button", { class: "play", title: "Play or pause (Space)", onclick: () => studio.setPlaying(!studio.playing) });
+    const play = h("button", { class: "play", title: tip("play", "Play or pause"), onclick: () => studio.setPlaying(!studio.playing) });
     const frame = h("input", { type: "number", min: "0", class: "frame", title: "Current frame", onchange: () => { studio.setPlaying(false); studio.seek(frame.valueAsNumber || 0); } });
     const of = h("span", { class: "quiet" });
     const undo = h("button", { onclick: () => studio.undo() }, "Undo");
@@ -36,8 +37,8 @@ export class Timeline {
     const speed = h("select", { title: "Speed", onchange: () => { studio.speed = Number(speed.value); } },
       ["0.25", "0.5", "1", "1.5", "2"].map((v) => h("option", { value: v, selected: v === "1" }, `${v}×`)));
     const repeat = h("input", { type: "checkbox", checked: true, onchange: () => { studio.repeat = repeat.checked; } });
-    const key = h("button", { title: "Key the picked joint on this frame (K)", onclick: () => this.keySelected() }, "Key joint");
-    const drop = h("button", { title: "Delete the picked joint's keys on this frame (Delete)", onclick: () => this.dropKeys() }, "Delete key");
+    const key = h("button", { title: tip("key_joint", "Key the picked joint on this frame"), onclick: () => this.keySelected() }, "Key joint");
+    const drop = h("button", { title: tip("delete_key", "Delete the picked joint's keys on this frame"), onclick: () => this.dropKeys() }, "Delete key");
     const ease = h("select", { title: "How the picked joint goes on from this key to the next", onchange: () => studio.easeKeys(studio.selected, Math.round(studio.frame), ease.value as Ease) },
       ([["smooth", "Smooth"], ["linear", "Even"], ["step", "Hold"]] as const).map(([v, name]) => h("option", { value: v }, name)));
     const curves = h("button", { "aria-pressed": "false", title: "Show how the picked joint turns", onclick: () => {
@@ -59,10 +60,12 @@ export class Timeline {
       drop.disabled = key.disabled || !this.hasKey(studio.selected, Math.round(studio.frame));
       ease.hidden = drop.disabled;
       if (!ease.hidden) { const layer = studio.layers[studio.layer]!; ease.value = (layer.rot.get(studio.selected) ?? layer.pos.get(studio.selected))!.find((k) => k.frame === Math.round(studio.frame))?.ease ?? "smooth"; }
-      undo.disabled = !studio.undoLabel;
-      redo.disabled = !studio.redoLabel;
-      undo.title = studio.undoLabel ? `Undo: ${studio.undoLabel} (Ctrl+Z)` : "Nothing to undo";
-      redo.title = studio.redoLabel ? `Redo: ${studio.redoLabel} (Ctrl+Shift+Z)` : "Nothing to redo";
+      const [back, on] = [studio.undoStep, studio.redoStep];
+      const said = (s: Step) => `${s.label}${s.by ? `, by ${s.by}` : ""}`;
+      undo.disabled = !back;
+      redo.disabled = !on;
+      undo.title = back ? tip("undo", `Undo: ${said(back)}`) : "Nothing to undo";
+      redo.title = on ? tip("redo", `Redo: ${said(on)}`) : "Nothing to redo";
       this.redraw();
     };
     studio.on(["frame", "play", "selection", "history"], refresh);
@@ -84,6 +87,17 @@ export class Timeline {
   }
   dropKeys(): void {
     if (this.hasKey(this.studio.selected, Math.round(this.studio.frame))) this.studio.deleteKeys(this.studio.selected);
+  }
+  /** Goes to the next key or the one before: of the picked joint, or of any when none is picked. */
+  goToKey(way: 1 | -1): void {
+    const { studio } = this;
+    const layer = studio.layers[studio.layer]!;
+    const frames = [layer.rot, layer.pos].flatMap((c) => [...c].flatMap(([bone, keys]) => (studio.selected < 0 || bone === studio.selected ? keys.map((k) => k.frame) : [])));
+    const now = Math.round(studio.frame);
+    const next = frames.filter((f) => (way > 0 ? f > now : f < now)).reduce((a, b) => (Math.abs(b - now) < Math.abs(a - now) ? b : a), Infinity);
+    if (next === Infinity) return;
+    studio.setPlaying(false);
+    studio.seek(next);
   }
   private hasKey(bone: number, frame: number): boolean {
     const layer = this.studio.layers[this.studio.layer]!;

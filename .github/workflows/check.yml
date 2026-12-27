@@ -30,3 +30,27 @@ jobs:
       - run: npm run check
       - run: npm test
       - run: npm run build
+
+  # Packs the program for AI apps and uses it as they do, in the browser that each system comes with.
+  ai:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+        node: [26]
+        include:
+          - os: ubuntu-latest
+            node: 22
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: ${{ matrix.node }}
+          cache: npm
+      - run: npm ci
+      - run: npm run pack
+      - run: npm run ai
+        env:
+          LIMBER_LOUD: 1

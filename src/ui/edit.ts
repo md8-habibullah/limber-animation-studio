@@ -1,6 +1,6 @@
-import { playAfter } from "../core/blend";
 import type { Motion } from "../core/motion";
-import { DIRECTIONS, exaggerate, type Look, LOOKS, type Part, type Posture, posture, retime, steer, UPRIGHT } from "../labs/shape";
+import { asItIs, EVEN, joinAll, reshape } from "../labs/recipes";
+import { DIRECTIONS, type Look, LOOKS, type Part, type Posture, steer, UPRIGHT } from "../labs/shape";
 import { check, h, percent, pick, slider } from "./dom";
 import { verdict } from "./panels";
 import type { Studio } from "./studio";
@@ -20,21 +20,24 @@ function previewing(studio: Studio, make: (base: Motion) => Motion | null, reset
   return { base: () => base ?? studio.baked(), soon: () => { clearTimeout(timer); timer = window.setTimeout(run, 80); } };
 }
 
-const EVEN: Record<Part, number> = { arms: 1, back: 1, head: 1, legs: 1 };
+/** Keeps a walk or run that goes forward in all eight directions, and gives back their names. */
+export async function saveDirections(studio: Studio, base: Motion, as = base.name.replace(/ (forward|loop)$/i, "")): Promise<string[]> {
+  const all = DIRECTIONS.map(([degrees, way]) => ({ ...steer(studio.rig, base, degrees), name: `${as} ${way}` }));
+  // They are listed by the time they were kept, the newest first.
+  await studio.keep([...all].reverse());
+  return all.map((m) => m.name);
+}
 
 export function shapePanel(studio: Studio): HTMLElement {
-  const fresh = () => ({ from: 0, to: studio.motion.frames - 1, speed: 1, reverse: false, amounts: { ...EVEN }, posture: { ...UPRIGHT } as { -readonly [K in keyof Posture]: number }, direction: 0 });
+  const fresh = () => ({ ...asItIs(studio.motion), amounts: { ...EVEN }, posture: { ...UPRIGHT } as { -readonly [K in keyof Posture]: number } });
   let now = fresh();
-  const plain = () => JSON.stringify(now) === JSON.stringify({ ...fresh(), to: now.to }) && now.to === tool.base().frames - 1;
-  const shaped = (base: Motion): Motion => {
-    const { rig } = studio;
-    let m = retime(rig, base, now);
-    if (studio.body.fourLegged) return m;
-    m = exaggerate(rig, m, now.amounts);
-    if (Object.values(now.posture).some(Boolean)) m = posture(rig, m, now.posture);
-    return m;
+  const plain = () => {
+    const end = tool.base().frames - 1;
+    // Frames were chosen to be changed, but nothing says how yet.
+    const n = now.rest && now.speed === 1 && !now.hold ? { ...now, rest: false, from: 0, to: end } : now;
+    return n.to === end && JSON.stringify(n) === JSON.stringify({ ...fresh(), to: end });
   };
-  const tool = previewing(studio, (base) => (plain() ? null : steer(studio.rig, shaped(base), studio.body.fourLegged ? 0 : now.direction)), () => { now = fresh(); fill(); });
+  const tool = previewing(studio, (base) => (plain() ? null : reshape(studio.rig, base, now)), () => { now = fresh(); fill(); });
   const box = h("div", { class: "tool-part" });
   const degrees = (v: number) => `${v > 0 ? "+" : ""}${v}°`;
   const cm = (v: number) => `${v > 0 ? "+" : ""}${v} cm`;
@@ -51,7 +54,9 @@ export function shapePanel(studio: Studio): HTMLElement {
       h("h2", {}, "Timing"),
       h("div", { class: "inline" }, number("First frame", "from"), number("Last frame", "to")),
       slider({ label: "Speed", min: 0.25, max: 3, step: 0.01, value: now.speed, show: percent, onmove: (v) => { now.speed = v; tool.soon(); } }),
-      check("Play it backward", now.reverse, (on) => { now.reverse = on; tool.soon(); }));
+      slider({ label: "Hold the last frame", min: 0, max: 5, step: 0.1, value: now.hold, show: (v) => (v ? `${v.toFixed(1)} s` : "No"), onmove: (v) => { now.hold = v; tool.soon(); } }),
+      check("Keep what comes before and after", now.rest, (on) => { now.rest = on; if (on && now.reverse) { now.reverse = false; fill(); } tool.soon(); }, "The speed and the hold change these frames only, and nothing is cut off"),
+      check("Play it backward", now.reverse, (on) => { now.reverse = on; if (on && now.rest) { now.rest = false; fill(); } tool.soon(); }));
     if (studio.body.fourLegged) return;
     box.append(
       h("h2", {}, "Manner"),
@@ -65,12 +70,9 @@ export function shapePanel(studio: Studio): HTMLElement {
       pick("Goes", DIRECTIONS.map(([d, name]) => [String(d), name[0]!.toUpperCase() + name.slice(1)] as const), String(now.direction), (v) => { now.direction = Number(v); tool.soon(); }),
       h("p", { class: "hint" }, "For a walk or run that goes forward. The chest keeps facing ahead."),
       h("div", { class: "buttons" }, h("button", { onclick: () => void studio.attempt(async () => {
-        const base = shaped(tool.base());
-        const name = base.name.replace(/ (forward|loop)$/i, "");
-        for (const [n, [d, way]] of [...DIRECTIONS].reverse().entries())
-          await studio.store.put("motions", { id: crypto.randomUUID(), savedAt: Date.now() + n, motion: { ...steer(studio.rig, base, d), name: `${name} ${way}` }, bones: studio.rig.bones });
-        await studio.loadSaved();
-        studio.say(`Saved ${name} in all eight directions to My animations.`);
+        const base = reshape(studio.rig, tool.base(), { ...now, direction: 0 });
+        const names = await saveDirections(studio, base);
+        studio.say(`Saved ${names.length} directions of ${base.name} to My animations.`);
       }) }, "Save all eight directions")));
   };
   studio.on("character", () => { now = fresh(); fill(); });
@@ -83,12 +85,7 @@ export function joinPanel(studio: Studio): HTMLElement {
   let steps: Step[] = [];
   let own = false;
   const list = h("ol", { class: "layers" });
-  const whole = (): Motion | null => {
-    let made: Motion | null = null;
-    for (const s of steps)
-      for (let n = 0; n < s.times; n++) made = made ? playAfter(studio.rig, made, s.motion, n ? 0 : s.over) : { ...s.motion, loop: false };
-    return made && { ...made, name: steps.length > 1 ? `${steps[0]!.motion.name} to ${steps.at(-1)!.motion.name.toLowerCase()}` : made.name };
-  };
+  const whole = () => joinAll(studio.rig, steps);
   const play = () => void studio.attempt(() => {
     own = true;
     try { studio.setPreview(steps.length ? whole() : null); } finally { own = false; }

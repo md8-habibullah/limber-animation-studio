@@ -1,6 +1,6 @@
 {
   "name": "limber",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "private": true,
   "type": "module",
   "description": "Character animation studio that runs locally in the browser",
@@ -20,6 +20,9 @@
     "check": "tsc --noEmit",
     "test": "vitest run",
     "build": "vite build",
+    "build:ai": "vite build -c vite.bridge.ts",
+    "pack": "node tools/pack.mjs",
+    "ai": "node tools/ai.mjs",
     "library": "node tools/run-library.mjs",
     "look": "node tools/look.mjs",
     "manual": "node tools/manual.mjs"
@@ -34,6 +37,8 @@
     "three": "0.188.0"
   },
   "devDependencies": {
+    "@modelcontextprotocol/client": "2.6.0",
+    "@modelcontextprotocol/server": "2.6.0",
     "@types/node": "26.6.12",
     "@types/three": "0.188.0",
     "typescript": "7.1.2",

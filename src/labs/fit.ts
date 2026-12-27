@@ -22,39 +22,53 @@ export interface Fit {
   readonly doubt: Readonly<Partial<Record<FitPoint, number>>>;
 }
 
-/** The exact distance from every cell to the nearest marked one, in cells. */
+/** The exact distance from every cell to the nearest marked one, in cells. Finding a body calls this dozens of times, so it is written to be fast. */
 export function spread(marked: Uint8Array, [nx, ny, nz]: readonly [number, number, number]): Float32Array {
-  const FAR = 1e10;
-  const out = Float32Array.from(marked, (m) => (m ? 0 : FAR));
-  const most = Math.max(nx, ny, nz);
-  const [f, d] = [new Float64Array(most), new Float64Array(most)];
-  const v = new Int32Array(most);
-  const z = new Float64Array(most + 1);
+  // Whole numbers all the way: the square of a distance in cells is one.
+  const FAR = 1 << 28;
+  const own = new Int32Array(marked.length);
+  // Along x the nearest marked cell is found by going there and back.
+  for (let from = 0; from < own.length; from += nx) {
+    let d = FAR;
+    for (let i = from; i < from + nx; i++) { d = marked[i] ? 0 : d + 1; own[i] = d; }
+    d = FAR;
+    for (let i = from + nx - 1; i >= from; i--) { d = marked[i] ? 0 : d + 1; const w = Math.min(d, own[i]!); own[i] = w < nx ? w * w : FAR; }
+  }
+  // Along y and z each cell starts a curve that rises on both sides, and the lowest curve counts.
+  const most = Math.max(ny, nz);
+  const [height, curve, begins] = [new Int32Array(most), new Int32Array(most), new Int32Array(most + 1)];
   const line = (start: number, step: number, n: number) => {
-    let any = false;
-    for (let q = 0; q < n; q++) { f[q] = out[start + q * step]!; any ||= f[q]! < FAR; }
-    if (!any) return;
-    let k = 0;
-    v[0] = 0;
-    [z[0], z[1]] = [-Infinity, Infinity];
-    for (let q = 1; q < n; q++) {
-      let s = (f[q]! + q * q - (f[v[k]!]! + v[k]! ** 2)) / (2 * q - 2 * v[k]!);
-      while (s <= z[k]!) { k--; s = (f[q]! + q * q - (f[v[k]!]! + v[k]! ** 2)) / (2 * q - 2 * v[k]!); }
-      v[++k] = q;
-      z[k] = s;
-      z[k + 1] = Infinity;
+    let k = -1;
+    let some = 0;
+    for (let q = 0, at = start; q < n; q++, at += step) {
+      const h = own[at]!;
+      height[q] = h;
+      some |= h;
+      if (h >= FAR) continue;
+      let first = 0;
+      for (; k >= 0; k--) {
+        const p = curve[k]!;
+        // The first cell where this curve is lower than the last one that was kept.
+        first = Math.floor((h - height[p]! + q * q - p * p) / (2 * (q - p))) + 1;
+        if (first > begins[k]!) break;
+      }
+      if (k < 0) first = 0;
+      if (first >= n) continue;
+      curve[++k] = q;
+      begins[k] = first;
     }
-    k = 0;
-    for (let q = 0; q < n; q++) {
-      while (z[k + 1]! < q) k++;
-      d[q] = (q - v[k]!) ** 2 + f[v[k]!]!;
+    if (k < 0 || !some) return;
+    begins[k + 1] = n;
+    for (let c = 0; c <= k; c++) {
+      const p = curve[c]!;
+      const h = height[p]!;
+      for (let q = begins[c]!, at = start + q * step; q < begins[c + 1]!; q++, at += step) own[at] = (q - p) * (q - p) + h;
     }
-    for (let q = 0; q < n; q++) out[start + q * step] = Math.min(d[q]!, FAR);
   };
-  for (let k = 0; k < nz; k++) for (let j = 0; j < ny; j++) line(nx * (j + ny * k), 1, nx);
   for (let k = 0; k < nz; k++) for (let i = 0; i < nx; i++) line(i + nx * ny * k, nx, ny);
   for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) line(i + nx * j, nx * ny, nz);
-  for (let i = 0; i < out.length; i++) out[i] = Math.sqrt(out[i]!);
+  const out = new Float32Array(own.length);
+  for (let i = 0; i < out.length; i++) if (own[i]) out[i] = own[i]! < FAR ? Math.sqrt(own[i]!) : 1e5;
   return out;
 }
 
@@ -112,9 +126,11 @@ export class Middle {
   private thin(ridge: Uint8Array, most: number): Float32Array {
     const { nx, ny, cell } = this.solid;
     const v = new Vector3();
+    const cells: number[] = [];
+    for (let i = 0; i < ridge.length; i++) if (ridge[i]) cells.push(i);
     for (let block = Math.max(1, (this.tall * 0.018) / cell); ; block *= 1.2) {
       const found = new Map<number, [number, number, number, number, number]>();
-      for (let i = 0; i < ridge.length; i++) if (ridge[i]) {
+      for (const i of cells) {
         const key = Math.floor((i % nx) / block) + 1024 * (Math.floor((Math.floor(i / nx) % ny) / block) + 1024 * Math.floor(Math.floor(i / (nx * ny)) / block));
         const p = found.get(key) ?? [0, 0, 0, 0, 0];
         this.solid.centre(i, v);

@@ -1,12 +1,34 @@
-import { zipSync } from "fflate";
 import { pdfOf } from "../core/pdf";
 import {
   type Balloon, type BalloonKind, BALLOONS, balloonSize, drawPage, EMPTY, inside, LAYOUTS, type LayoutId, newPage, type Page, pageHeight, type Panel, panelShapes, PAPERS, type PaperId, type Picture, type Point, relayout,
 } from "../labs/comic";
-import { h, percent, pick, slider } from "./dom";
-import { jpegOf, pngOf, saveFile } from "./photo";
-import type { Board } from "./story";
+import { askToDelete, h, percent, pick, slider } from "./dom";
+import { jpegOf, pngOf, saveFile, zipOf } from "./photo";
+import type { Board } from "./scene";
 import type { Studio } from "./studio";
+
+/** Reads the letters and the pictures that pages are drawn with. */
+export async function readPictures(board: Board, into: Map<string, Picture>): Promise<void> {
+  await Promise.all([`700 20px "Comic Neue"`, `italic 700 20px "Comic Neue"`, "400 20px Bangers"].map((f) => document.fonts.load(f)));
+  await Promise.all(board.shots.map(async (s) => { if (!into.has(s.id)) into.set(s.id, { source: await createImageBitmap(s.picture), width: s.width, height: s.height }); }));
+}
+export function renderPage(p: Page, wide: number, pictures: ReadonlyMap<string, Picture>): HTMLCanvasElement {
+  const sheet = h("canvas", { width: Math.round(wide), height: Math.round(wide * pageHeight(p)) });
+  const ink = sheet.getContext("2d")!;
+  ink.imageSmoothingQuality = "high";
+  ink.scale(sheet.width, sheet.width);
+  drawPage(ink, p, pictures);
+  return sheet;
+}
+export async function pagesPdf(pages: readonly Page[], pictures: ReadonlyMap<string, Picture>): Promise<Blob> {
+  const made = [];
+  for (const each of pages) {
+    const { inches } = PAPERS[each.paper];
+    const sheet = renderPage(each, inches * 220, pictures);
+    made.push({ jpeg: await jpegOf(sheet), width: sheet.width, height: sheet.height, inches });
+  }
+  return new Blob([pdfOf(made) as BlobPart], { type: "application/pdf" });
+}
 
 /** The comic page over the stage, and the tools beside it. */
 export function comicPanel(studio: Studio, stage: HTMLElement, board: Board): HTMLElement {
@@ -33,19 +55,9 @@ export function comicPanel(studio: Studio, stage: HTMLElement, board: Board): HT
   const changeBalloon = (to: Partial<Balloon>) => change({ balloons: page().balloons.map((b) => (b.id === balloon ? { ...b, ...to } : b)) });
 
   // Drawing -------------------------------------------------------------------------------------
-  const ready = Promise.all([document.fonts.load(`700 20px "Comic Neue"`), document.fonts.load(`italic 700 20px "Comic Neue"`), document.fonts.load("400 20px Bangers")]);
   const load = async () => {
-    await ready;
-    await Promise.all(board.shots.map(async (s) => { if (!pictures.has(s.id)) pictures.set(s.id, { source: await createImageBitmap(s.picture), width: s.width, height: s.height }); }));
+    await readPictures(board, pictures);
     draw();
-  };
-  const render = (p: Page, wide: number): HTMLCanvasElement => {
-    const sheet = h("canvas", { width: Math.round(wide), height: Math.round(wide * pageHeight(p)) });
-    const ink = sheet.getContext("2d")!;
-    ink.imageSmoothingQuality = "high";
-    ink.scale(sheet.width, sheet.width);
-    drawPage(ink, p, pictures);
-    return sheet;
   };
   let queued = false;
   const draw = () => {
@@ -131,7 +143,7 @@ export function comicPanel(studio: Studio, stage: HTMLElement, board: Board): HT
   addEventListener("keydown", (e) => {
     if (desk.hidden || (e.target as HTMLElement).closest("input, select, textarea, button")) return;
     // The timeline's keys do nothing while the page is in front of it.
-    if (e.ctrlKey || e.metaKey || e.key === "Tab") return;
+    if (e.ctrlKey || e.metaKey || ["Tab", "?", "F1"].includes(e.key)) return;
     e.stopImmediatePropagation();
     if ((e.key === "Delete" || e.key === "Backspace") && balloon) { e.preventDefault(); removeBalloon(); }
     if (e.key === "Escape") { balloon = null; show(); draw(); }
@@ -179,17 +191,15 @@ export function comicPanel(studio: Studio, stage: HTMLElement, board: Board): HT
       h("h2", {}, "Save"),
       h("div", { class: "buttons" },
         h("button", { class: "primary", onclick: () => void studio.attempt(async () => {
-          const made = [];
-          for (const each of pages) { const sheet = render(each, PAPERS[each.paper].inches * 220); made.push({ jpeg: await jpegOf(sheet), width: sheet.width, height: sheet.height, inches: PAPERS[each.paper].inches }); }
-          saveFile(new Blob([pdfOf(made) as BlobPart], { type: "application/pdf" }), "comic.pdf");
+          saveFile(await pagesPdf(pages, pictures), "comic.pdf");
         }) }, "All pages as PDF"),
         h("button", { onclick: () => void studio.attempt(async () => {
-          const files: Record<string, [Uint8Array, { level: 0 }]> = {};
-          for (const [i, each] of pages.entries()) files[`page_${String(i + 1).padStart(2, "0")}.png`] = [new Uint8Array(await (await pngOf(render(each, PAPERS[each.paper].inches * 300))).arrayBuffer()), { level: 0 }];
-          saveFile(new Blob([zipSync(files) as BlobPart]), "comic_pages.zip");
+          const files: Record<string, Blob> = {};
+          for (const [i, each] of pages.entries()) files[`page_${String(i + 1).padStart(2, "0")}.png`] = await pngOf(renderPage(each, PAPERS[each.paper].inches * 300, pictures));
+          saveFile(await zipOf(files), "comic_pages.zip");
         }) }, "All pages as PNG")),
-      pages.length > 1 && h("div", { class: "buttons" }, h("button", { onclick: () => {
-        if (!confirm(`Delete page ${at + 1}? This cannot be undone.`)) return;
+      pages.length > 1 && h("div", { class: "buttons" }, h("button", { onclick: async () => {
+        if (!await askToDelete(`Delete page ${at + 1}?`, "This cannot be undone.")) return;
         const [gone] = pages.splice(at, 1);
         clearTimeout(saving.get(gone!.id));
         void studio.attempt(() => studio.store.remove("pages", gone!.id));

@@ -106,32 +106,45 @@ export function attach(source: RigSource, side: Side, thing: Object3D, offset: O
   bone.add(thing);
 }
 
-/** Closes a hand round its grip on every frame. 0 leaves the fingers as animated, 1 makes a fist. */
-export function closeHand(rig: Rig, motion: Motion, side: Side, amount: number): Motion {
+const FINGERS = ["thumb", "index", "middle", "ring", "pinky"] as const;
+/** How far each finger is closed in a shape: 0 is as the character rests, 1 is a fist. Thumb first. */
+export const HAND_SHAPES = {
+  open: [0, 0, 0, 0, 0], relaxed: [0.2, 0.1, 0.13, 0.17, 0.2], fist: [1, 1, 1, 1, 1],
+  point: [1, 0, 1, 1, 1], thumb_up: [-0.5, 1, 1, 1, 1], peace: [1, 0, 0, 1, 1],
+} as const;
+export type HandShape = keyof typeof HAND_SHAPES;
+
+/** The finger joints of a hand, each with the turn it has when it is closed by some amount. */
+function fingersOf(rig: Rig, side: Side): { finger: number; bone: number; at: (amount: number) => Quaternion }[] {
   const body = new Humanoid(rig);
   const rest = new Pose(rig);
   const hand = body.need(`hand_${side}`);
-  const out = { ...motion, rot: motion.rot.slice() };
   const grip = new Matrix4().compose(rest.getWorldPos(hand), rest.getWorldRot(hand), new Vector3(1, 1, 1)).multiply(gripOf(rig, side));
-  const thumb = new Vector3().setFromMatrixColumn(grip, 1);
-  const across = new Vector3().setFromMatrixColumn(grip, 0);
-  const along = new Vector3().setFromMatrixColumn(grip, 2);
+  const [across, thumb, along] = [0, 1, 2].map((k) => new Vector3().setFromMatrixColumn(grip, k)) as [Vector3, Vector3, Vector3];
   const palm = across.multiplyScalar(across.y > 0 ? -1 : 1);
-  const axis = along.clone().cross(palm).normalize();
-  const bends: [string, number, Vector3][] = [
-    ...["index", "middle", "ring", "pinky"].flatMap((f) => ([[1, 1.25], [2, 1.45], [3, 0.8]] as const).map(([n, a]): [string, number, Vector3] => [`${f}${n}_${side}`, a, axis])),
-    [`thumb2_${side}`, 0.45, thumb.clone().cross(palm).normalize()], [`thumb3_${side}`, 0.5, thumb.clone().cross(palm).normalize()],
-  ];
+  const curl = along.clone().cross(palm).normalize();
+  const fold = thumb.clone().cross(palm).normalize();
+  return FINGERS.flatMap((name, finger) => (name === "thumb" ? [[2, 0.45], [3, 0.5]] : [[1, 1.25], [2, 1.45], [3, 0.8]]).flatMap(([joint, angle]) => {
+    const bone = body.find(`${name}${joint}_${side}`);
+    if (bone < 0) return [];
+    const out = rest.getWorldRot(rig.bones[bone]!.parent).invert();
+    return [{ finger, bone, at: (amount: number) => out.clone().multiply(new Quaternion().setFromAxisAngle(finger ? curl : fold, angle! * amount)).multiply(rest.getWorldRot(bone)).normalize() }];
+  }));
+}
+
+/** The turn of every finger joint, next to the bone it hangs on, for a shape of the hand. */
+export const handShape = (rig: Rig, side: Side, shape: HandShape): [bone: number, turn: Quaternion][] =>
+  fingersOf(rig, side).map(({ finger, bone, at }) => [bone, at(HAND_SHAPES[shape][finger]!)]);
+
+/** Closes a hand round its grip on every frame. 0 leaves the fingers as animated, 1 makes a fist. */
+export function closeHand(rig: Rig, motion: Motion, side: Side, amount: number): Motion {
+  const out = { ...motion, rot: motion.rot.slice() };
   const now = new Quaternion();
-  for (const [part, angle, about] of bends) {
-    const bone = body.find(part);
-    if (bone < 0) continue;
-    const parent = rig.bones[bone]!.parent;
-    const closed = rest.getWorldRot(parent).invert()
-      .multiply(new Quaternion().setFromAxisAngle(about, angle)).multiply(rest.getWorldRot(bone));
+  for (const { bone, at } of fingersOf(rig, side)) {
+    const closed = at(1);
     for (let f = 0; f < motion.frames; f++) {
-      const at = (f * motion.bones + bone) * 4;
-      now.fromArray(motion.rot, at).slerp(closed, amount).normalize().toArray(out.rot, at);
+      const from = (f * motion.bones + bone) * 4;
+      now.fromArray(motion.rot, from).slerp(closed, amount).normalize().toArray(out.rot, from);
     }
   }
   return out;

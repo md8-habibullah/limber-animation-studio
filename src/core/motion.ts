@@ -103,6 +103,26 @@ export function motionFromClip(clip: AnimationClip, source: RigSource, fps = 30,
   return motion;
 }
 
+/** Names of movements that are made to repeat. */
+const REPEATS = /loop|cycle|idle|walk|run|jog|sprint|stride|strafe|sneak|crawl|swim|fly|float|hover|danc|breath|aiming|blocking|cheer|talk|tread|gallop|trot|canter/i;
+/**
+ * Whether an animation from a file is a loop, which files do not say. Its end has to meet its start.
+ * That alone is not enough: a hit or a reload often ends as it began too, so its name has to say it.
+ */
+export function repeats(motion: Motion): boolean {
+  const { bones, frames, pos, rot } = motion;
+  const last = (frames - 1) * bones;
+  if (frames < 6 || !REPEATS.test(motion.name)) return false;
+  let tall = 0;
+  for (let b = 0; b < bones; b++) tall = Math.max(tall, Math.abs(pos[b * 3 + 1]!));
+  for (let b = 0; b < bones; b++) {
+    if (new Quaternion().fromArray(rot, b * 4).angleTo(new Quaternion().fromArray(rot, (last + b) * 4)) > 0.052) return false;
+    // Only the height counts, since a walk ends somewhere else than it began.
+    if (Math.abs(pos[b * 3 + 1]! - pos[(last + b) * 3 + 1]!) > tall * 0.02) return false;
+  }
+  return true;
+}
+
 /** Makes a clip for the loaded model. Only bones that move from their rest place get place keys. */
 export function clipFromMotion(motion: Motion, source: RigSource): AnimationClip {
   const { frames, bones, fps } = motion;
