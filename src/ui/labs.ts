@@ -1,17 +1,17 @@
-import { type Object3D, Vector3 } from "three";
+import { Box3, type Object3D, Vector3 } from "three";
 import { strToU8, zipSync } from "fflate";
-import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { standing } from "../core/blend";
 import type { Side } from "../core/humanoid";
-import { inFileOnly } from "../core/import";
+import { canOpen, pieceOf, sortFiles, stemOf } from "../core/bundle";
+import { has, openModel } from "../core/import";
 import { type Motion, sampleMotion, withFrames } from "../core/motion";
 import { Pose } from "../core/pose";
 import { inPlace } from "../core/retarget";
 import { Director } from "../labs/director";
 import { planSheet, sheetJson } from "../labs/sprites";
 import { attach, closeHand, holdWithBoth, NO_OFFSET, type Offset, PROPS } from "../labs/weapons";
-import { check, h, percent, pick, slider } from "./dom";
-import { fileButton, verdict } from "./panels";
+import { check, filesButton, h, percent, pick, slider } from "./dom";
+import { verdict } from "./panels";
 import { drawSheet, fileName, pngOf, saveFile } from "./photo";
 import type { Studio } from "./studio";
 import type { Viewport } from "./viewport";
@@ -130,12 +130,23 @@ export function weaponPanel(studio: Studio, view: Viewport): HTMLElement {
       h("button", { "aria-selected": String(s === side), onclick: () => { side = s; both = false; show(); soon(); } }, name)));
     choose.replaceChildren(
       pick("Holds", [["none", "Nothing"], ...PROPS.map((p) => [p.id, p.name] as const), ...[...own].map(([id, o]) => [id, o.name] as const)], held.kind, hold),
-      fileButton("Import a prop", ".glb", (file) => void studio.attempt(async () => {
-        const { scene } = await new GLTFLoader(inFileOnly).parseAsync(await file.arrayBuffer(), "");
-        const id = crypto.randomUUID();
-        own.set(id, { name: file.name.replace(/\.glb$/i, ""), make: () => scene.clone(true) });
+      filesButton("Import a prop", (files) => void studio.attempt(async () => {
+        const { models, beside, left } = await sortFiles(files.map((f) => pieceOf(f.name, f)));
+        if (!models.length) throw new Error(left[0] ? `"${left[0].path}" cannot be opened here. ${left[0].why}` : "There is no model in this. Bring in a GLB, FBX or OBJ file, or a ZIP that holds one.");
+        let id = "";
+        for (const piece of models) {
+          const { model, unit, name } = await openModel(piece, beside);
+          if (!has(model, "isMesh")) throw new Error(`"${name}" has no shape to hold.`);
+          const long = new Box3().setFromObject(model).getSize(new Vector3());
+          const most = Math.max(long.x, long.y, long.z);
+          // Many files say metres and mean centimetres. Nothing held in a hand is as long as a house.
+          model.children[0]!.scale.multiplyScalar([unit, 0.01, 0.0254, 0.001].find((s) => most * s > 0.02 && most * s < 5) ?? 1 / most);
+          id = crypto.randomUUID();
+          own.set(id, { name: stemOf(piece.path), make: () => model.clone(true) });
+        }
         hold(id);
-      })));
+        if (models.length > 1) studio.say(`Added ${models.length} things to hold. Choose between them under Holds.`);
+      }), { accept: canOpen, many: true, title: "GLB, FBX, OBJ and others, with their pictures, or a ZIP" }));
     place.hidden = !held.thing;
     if (!held.thing) return;
     const nudge = (what: "move" | "turn", k: number, v: number) => {

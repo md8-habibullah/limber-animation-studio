@@ -2,31 +2,22 @@ import { Euler, Quaternion, Vector3 } from "three";
 import { standing } from "../core/blend";
 import { flatten, type Layer, newLayer } from "../core/layers";
 import { mirrorPose } from "../core/mirror";
-import { type Motion, motionFromClip } from "../core/motion";
+import type { Motion } from "../core/motion";
 import { Pose } from "../core/pose";
 import { closeLoop, fitJumps, followThrough, pinFeet, setWeight, smoothTurns } from "../labs/physics";
 import { getUp, lyingOn, simulateFall } from "../labs/ragdoll";
-import { characterFrom, characters } from "./characters";
-import { check, h, percent, pick, slider } from "./dom";
+import { canOpen } from "../core/bundle";
+import { castPanel } from "./cast";
+import { characters } from "./characters";
+import { check, filesButton, h, percent, pick, slider } from "./dom";
+import type { Importer } from "./importer";
 import type { Studio } from "./studio";
 import type { Viewport } from "./viewport";
-import { has, modelIn, NeedsSkeleton, type ReadModel, readModelFile } from "../core/import";
-import type { SavedCharacter } from "../core/store";
-import { rigCharacter } from "./rigger";
 
 const DEG = 180 / Math.PI;
 
-export function fileButton(label: string, accept: string, onfile: (file: File) => void): HTMLElement {
-  const input = h("input", { type: "file", accept, class: "hidden-input", onchange: () => {
-    const file = input.files?.[0];
-    if (file) onfile(file);
-    input.value = "";
-  } });
-  return h("label", { class: "button" }, label, input);
-}
-
-export function libraryPanel(studio: Studio): HTMLElement {
-  let mine = false;
+export function libraryPanel(studio: Studio, importer: Importer): HTMLElement {
+  let tab: "Library" | "My animations" | "Characters" = "Library";
   let category = "All";
   let current = "";
   const search = h("input", { type: "search", placeholder: "Search animations", "aria-label": "Search animations", oninput: () => list() });
@@ -34,12 +25,20 @@ export function libraryPanel(studio: Studio): HTMLElement {
   const filter = pick("Show", names.map((n) => [n, n] as const), "All", (v) => { category = v; list(); });
   const rows = h("ul", { class: "rows" });
   const tabs = h("div", { class: "tabs", role: "tablist" });
-  const cast = h("div", { class: "cast" });
+  const worn = h("div", { class: "cast" });
+  const cast = castPanel(studio, importer);
+  const filters = h("div", { class: "filters" }, search, filter);
+  const bring = h("div", { class: "door-more" }, filesButton("Import animations", (files) => void importer.bringFiles(files, "motions"), { accept: canOpen, many: true, title: "FBX, GLB, BVH or VRMA files, or a ZIP" }), h("small", {}, "or drop them anywhere"));
 
   const list = () => {
-    tabs.replaceChildren(...([["Library", false], ["My animations", true]] as const).map(([name, on]) =>
-      h("button", { role: "tab", "aria-selected": String(mine === on), onclick: () => { mine = on; list(); } }, name)));
-    filter.hidden = mine;
+    tabs.replaceChildren(...(["Library", "My animations", "Characters"] as const).map((name) =>
+      h("button", { role: "tab", "aria-selected": String(tab === name), onclick: () => { tab = name; list(); } }, name)));
+    const mine = tab === "My animations";
+    filter.hidden = tab !== "Library";
+    bring.hidden = !mine;
+    cast.hidden = tab !== "Characters";
+    rows.hidden = worn.hidden = filters.hidden = tab === "Characters";
+    if (tab === "Characters") return;
     const words = search.value.toLowerCase().split(/\s+/).filter(Boolean);
     const fits = (name: string) => words.every((w) => name.toLowerCase().includes(w));
     if (mine) {
@@ -50,7 +49,7 @@ export function libraryPanel(studio: Studio): HTMLElement {
         h("button", { class: "quiet-button", "aria-label": `Delete ${s.motion.name}`, title: "Delete from this browser", onclick: () => {
           if (confirm(`Delete "${s.motion.name}" from this browser? This cannot be undone.`)) void studio.attempt(() => studio.forget(s));
         } }, "Delete"))));
-      if (!own.length) rows.append(h("li", { class: "empty" }, studio.saved.length ? "No animation of yours has that name." : "Nothing saved yet. Use Save in the top bar to keep what is on the stage."));
+      if (!own.length) rows.append(h("li", { class: "empty" }, studio.saved.length ? "No animation of yours has that name." : "Nothing here yet. Bring in animations, or use Save in the top bar to keep what is on the stage."));
       return;
     }
     const clips = studio.library.index.clips.filter((c) => (category === "All" || c.category === category) && fits(`${c.name} ${c.category}`));
@@ -63,59 +62,16 @@ export function libraryPanel(studio: Studio): HTMLElement {
     if (!clips.length) rows.append(h("li", { class: "empty" }, "No animation matches. Try one word, such as walk or sword."));
   };
 
-  const wearRigged = async (made: SavedCharacter | null) => {
-    if (!made) return;
-    await studio.store.put("characters", made);
-    studio.wear(characterFrom(made.id, await readModelFile(made.file, made.name)));
-    await people();
-    studio.say("It has a skeleton now. Play an animation to see how it moves, or use Move its joints to try again.");
-  };
   const people = async () => {
-    const [all, own] = await Promise.all([characters(studio.store), studio.store.all("characters")]);
-    const again = own.find((c) => c.id === studio.character.id && c.rigged);
-    cast.replaceChildren(
-      pick("Character", [...(all.some((c) => c.id === studio.character.id) ? [] : [[studio.character.id, studio.character.name] as const]), ...all.map((c) => [c.id, c.name] as const)], studio.character.id, (id) =>
-        void studio.attempt(async () => studio.wear(await all.find((c) => c.id === id)!.load()))),
-      h("div", { class: "buttons" },
-        fileButton("Import character", ".glb,.fbx,.obj", (file) => void studio.attempt(async () => {
-          let read: ReadModel;
-          try {
-            read = await readModelFile(file, file.name);
-          } catch (error) {
-            if (!(error instanceof NeedsSkeleton) || !has(error.model, "isMesh")) throw error;
-            const why = has(error.model, "isBone") ? "Some parts of this model's skeleton could not be found, so it gets a new one." : "This model has no skeleton yet.";
-            await wearRigged(await rigCharacter(studio, { name: file.name, file, model: error.model, why }));
-            return;
-          }
-          if (!read.hasMesh) throw new Error(`"${file.name}" has a skeleton but no body to show. Use Import animation for it.`);
-          const id = crypto.randomUUID();
-          await studio.store.put("characters", { id, savedAt: Date.now(), name: file.name, file });
-          studio.wear(characterFrom(id, read));
-          await people();
-        })),
-        again && h("button", { onclick: () => void studio.attempt(async () => {
-          const { name, file } = again.rigged!;
-          await wearRigged(await rigCharacter(studio, { name, file, model: await modelIn(file, name), why: "The dots are where you put them last." }, again));
-        }) }, "Move its joints"),
-        fileButton("Import animation", ".glb,.fbx", (file) => void studio.attempt(async () => {
-          const read = await readModelFile(file, file.name);
-          if (!read.clips.length) throw new Error(`"${file.name}" has no animation in it.`);
-          for (const [n, clip] of read.clips.entries()) {
-            const motion: Motion = { ...motionFromClip(clip, read.source), name: read.clips.length > 1 ? clip.name || `${read.name} ${n + 1}` : read.name };
-            await studio.store.put("motions", { id: crypto.randomUUID(), savedAt: Date.now() - n, motion, bones: read.source.rig.bones });
-          }
-          await studio.loadSaved();
-          mine = true;
-          studio.openSaved(studio.saved[0]!);
-          list();
-          studio.say(`Added ${read.clips.length === 1 ? "1 animation" : `${read.clips.length} animations`} to My animations.`);
-        }))));
+    const all = await characters(studio.store);
+    worn.replaceChildren(pick("Character", [...(all.some((c) => c.id === studio.character.id) ? [] : [[studio.character.id, studio.character.name] as const]), ...all.map((c) => [c.id, c.name] as const)], studio.character.id, (id) =>
+      void studio.attempt(async () => studio.wear(await all.find((c) => c.id === id)!.load()))));
   };
   studio.on("saved", list);
   studio.on(["character", "cast"], () => void people());
   list();
   void people();
-  return h("aside", { class: "panel library", "aria-label": "Library" }, tabs, h("div", { class: "filters" }, search, filter), rows, cast);
+  return h("aside", { class: "panel library", "aria-label": "Library" }, tabs, filters, bring, rows, worn, cast);
 }
 
 const keyCount = (l: Layer) => {

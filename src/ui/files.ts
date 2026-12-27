@@ -4,12 +4,11 @@ import type { Layer } from "../core/layers";
 import type { Motion } from "../core/motion";
 import { packProject, unpackProject } from "../core/project";
 import { inPlace } from "../core/retarget";
-import type { CharacterRef, SavedCharacter, SavedMotion, SavedShot } from "../core/store";
+import { type CharacterRef, type SavedCharacter, type SavedMotion, type SavedShot, type SavedSkeleton, TABLES } from "../core/store";
 import { type VideoFrameData, webmOf } from "../core/webm";
 import type { Page } from "../labs/comic";
 import { characterOf, refOf } from "./characters";
-import { check, h, percent, pick, slider } from "./dom";
-import { fileButton } from "./panels";
+import { check, filesButton, h, percent, pick, slider } from "./dom";
 import { fileName, Photographer, pngOf, saveFile } from "./photo";
 import type { Board } from "./story";
 import type { Studio } from "./studio";
@@ -153,6 +152,21 @@ interface Project {
   characters: SavedCharacter[];
   shots: SavedShot[];
   pages: Page[];
+  /** Missing from projects made before 0.2. */
+  skeletons?: SavedSkeleton[];
+}
+
+/** Puts everything a project file holds into this browser and its stage on the stage. */
+export async function openProject(studio: Studio, board: Board, file: Blob): Promise<void> {
+  const { store } = studio;
+  const p = unpackProject(new Uint8Array(await file.arrayBuffer())) as Project;
+  for (const table of TABLES) for (const row of p[table] ?? []) await store.put(table, row as never);
+  await studio.loadSaved();
+  await board.load();
+  studio.emit("cast", "pages");
+  studio.setPreview(null);
+  studio.wear(await characterOf(store, p.stage.character), p.stage.motion);
+  studio.setLayers("Open project", p.stage.layers, p.stage.layer);
 }
 
 export function projectButton(studio: Studio, board: Board): HTMLElement {
@@ -163,24 +177,17 @@ export function projectButton(studio: Studio, board: Board): HTMLElement {
     h("p", { class: "hint" }, "Everything you made in this browser: the stage with its layers, My animations, imported characters, shots and comic pages. Keep a copy, or carry it to another computer."),
     h("div", { class: "buttons" },
       h("button", { class: "primary", onclick: () => void studio.attempt(async () => {
-        const [motions, characters, shots, pages] = await Promise.all([store.all("motions"), store.all("characters"), store.all("shots"), store.all("pages")]);
-        const project: Project = { stage: { character: refOf(studio.character), motion: studio.motion, layers: studio.layers, layer: studio.layer }, motions, characters, shots, pages };
+        const [motions, characters, shots, pages, skeletons] = await Promise.all([store.all("motions"), store.all("characters"), store.all("shots"), store.all("pages"), store.all("skeletons")]);
+        const project: Project = { stage: { character: refOf(studio.character), motion: studio.motion, layers: studio.layers, layer: studio.layer }, motions, characters, shots, pages, skeletons };
         saveFile(new Blob([(await packProject(project)) as BlobPart]), "project.limber");
         box.hidePopover();
         studio.say("Saved project.limber.");
       }) }, "Save project file"),
-      fileButton("Open project file", ".limber", (file) => void studio.attempt(async () => {
-        const p = unpackProject(new Uint8Array(await file.arrayBuffer())) as Project;
-        for (const table of ["motions", "characters", "shots", "pages"] as const) for (const row of p[table]) await store.put(table, row as never);
-        await studio.loadSaved();
-        await board.load();
-        studio.emit("cast", "pages");
-        studio.setPreview(null);
-        studio.wear(await characterOf(store, p.stage.character), p.stage.motion);
-        studio.setLayers("Open project", p.stage.layers, p.stage.layer);
+      filesButton("Open project file", ([file]) => void studio.attempt(async () => {
+        await openProject(studio, board, file!);
         box.hidePopover();
-        studio.say(`Opened ${file.name}. What was already in this browser is still here too.`);
-      }))));
+        studio.say(`Opened ${file!.name}. What was already in this browser is still here too.`);
+      }), { accept: ".limber" })));
   const button = h("button", {}, "Project");
   button.popoverTargetElement = box;
   return h("div", { class: "holder" }, button, box);

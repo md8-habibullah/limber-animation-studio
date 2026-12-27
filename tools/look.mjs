@@ -1,10 +1,11 @@
-/* Opens the running app, uses it as a person would, and saves pictures. Run: npm run look -- <folder> [part of a name, or several with | between] */
+/* Opens the running app, uses it as a person would, and saves pictures. Run: npm run look -- <folder> [part of a name, or several with | between]. On a slow computer, set LIMBER_AT_ONCE to 2 and LIMBER_SECONDS to 200. */
 import { execFileSync } from "node:child_process";
 import { createServer } from "node:http";
 import { existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { unzipSync } from "fflate";
+import { strToU8, unzipSync, zipSync } from "fflate";
 import { withPages } from "./browser.mjs";
+import { mannequin, nameless, statue, withoutBones } from "./samples.mjs";
 
 const out = resolve(process.argv[2] ?? "look");
 mkdirSync(out, { recursive: true });
@@ -35,6 +36,8 @@ function stick() {
   const number = (...n) => Buffer.from(new Uint32Array(n).buffer);
   return Buffer.concat([Buffer.from("glTF"), number(2, 12 + 8 + json.length + 8 + 72, json.length), Buffer.from("JSON"), json, number(72), Buffer.from("BIN\0"), Buffer.from(points.buffer)]);
 }
+
+const near = (a, b, by = 0.02) => Math.hypot(...a.map((v, i) => v - b[i])) < by;
 
 /** Each part starts from a freshly opened app, so they run side by side. */
 const parts = {
@@ -223,18 +226,22 @@ const parts = {
     const [fbx, glb] = [await kept("fbx"), await kept("glb")];
     expect("export saves an FBX and a GLB", statSync(fbx).size > 1e5 && statSync(glb).size > 1e5, [fbx, glb].map((f) => `${Math.round(statSync(f).size / 1024)} KB`).join(" and "));
     const frames = await page.run("return limber.studio.motion.frames");
-    await page.upload("Import animation", glb);
+    await page.press("My animations", ".library");
+    await page.upload("Import animations", glb);
     await page.until("limber.studio.saved.length === 1", "the imported animation");
     expect("an animation comes back with every frame", (await page.run("return limber.studio.motion.frames")) === frames, `${frames} frames`);
-    await page.upload("Import character", fbx);
+    await page.press("Characters", ".library");
+    await page.upload("Rigged character", fbx);
     await page.until("limber.studio.character.name === 'Jog_forward'", "the imported character");
+    await page.until("document.querySelector('.tile[aria-pressed=true] img')?.naturalWidth", "its picture");
     await page.drawn();
-    const pick = "return document.querySelector('.cast select').selectedOptions[0].textContent";
-    expect("a character comes back from an FBX and is on the stage", (await page.run(pick)) === "Jog_forward.fbx");
+    expect("a character comes back from an FBX and is on the stage", (await page.run("return document.querySelector('.tile[aria-pressed=true]').innerText.replace(/\\s+/g, ' ')")) === "Jog_forward Ready");
+    expect("and its one animation with it", (await page.run("return limber.studio.saved.length")) === 2);
     await page.shot(`${out}/14-imported.png`);
     page.answer = "My own jog";
     await page.press("Save", ".top");
     await page.until("limber.studio.saved.some((s) => s.motion.name === 'My own jog')", "the saved animation");
+    await page.press("Library", ".library");
     await page.choose("Character", "mannequin-f");
     await page.until("limber.studio.character.id === 'mannequin-f'", "the other mannequin");
     expect("changing character keeps the animation", (await page.run("return limber.studio.motion.frames")) === frames);
@@ -243,7 +250,7 @@ const parts = {
     await page.until("window.limber && document.querySelector('.library .tabs')", "the app again");
     await page.press("My animations", ".library");
     const mine = await page.run("return [...document.querySelectorAll('.library .row span')].map((s) => s.textContent)");
-    expect("saved animations are still there after closing", mine.includes("My own jog") && mine.length === 2, mine.join(", "));
+    expect("saved animations are still there after closing", mine.includes("My own jog") && mine.length === 3, mine.join(", "));
     await page.run("document.querySelector('.library .row').click()");
     expect("and open again", (await page.run("return limber.studio.motion.name")) === mine[0]);
   },
@@ -253,29 +260,37 @@ const parts = {
     await page.until("limber.studio.character.id === 'mannequin-f'", "the other mannequin");
     await page.run("limber.studio.setPlaying(false); limber.studio.openClip('A_TPose')");
     await page.drawn();
-    const statue = await page.run(`const lines = []; let first = 1;
-      limber.studio.character.model.traverse((o) => {
-        if (!o.isSkinnedMesh) return;
-        const p = o.geometry.getAttribute("position"), v = o.position.clone(), n = o.geometry.index;
-        for (let i = 0; i < p.count; i++) { o.getVertexPosition(i, v).applyMatrix4(o.matrixWorld); lines.push("v " + [v.z, v.y, -v.x].map((c) => (c * 100).toFixed(3)).join(" ")); }
-        for (let t = 0; t < n.count; t += 3) lines.push("f " + [0, 1, 2].map((k) => n.getX(t + k) + first).join(" "));
-        first += p.count;
-      });
-      return lines.join("\\n");`);
-    writeFileSync(`${saved}/statue.obj`, statue);
-    await page.upload("Import character", `${saved}/statue.obj`);
+    writeFileSync(`${saved}/statue.obj`, await page.run(statue));
+    await page.press("Characters", ".library");
+    await page.upload("Unrigged model", `${saved}/statue.obj`);
     await page.until("document.querySelector('.rigger circle') && !document.querySelector('.rigger .primary').disabled", "the joints to be guessed", 20_000);
+    await page.drawn();
+    expect("what it carries is kept apart from its body", await page.run("return [...document.querySelectorAll('.rigger .check')].find((l) => l.textContent === 'Keep what it carries apart')?.querySelector('input').checked === true"));
     const dot = (name) => page.run(`const r = [...document.querySelectorAll('.rigger circle')].find((c) => c.getAttribute('aria-label') === ${JSON.stringify(name)}).getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2];`);
     const [left, right] = [await dot("Elbow, its left"), await dot("Elbow, its right")];
     await page.drag(left, [left[0] - 14, left[1] + 5]);
     const [left2, right2] = [await dot("Elbow, its left"), await dot("Elbow, its right")];
     expect("dragging a joint moves the one on the other side too", Math.abs(left2[0] - left[0] + 14) < 1.5 && Math.abs(right2[0] - right[0] - 14) < 1.5, [left, left2, right, right2].flat().map(Math.round).join(", "));
     await page.shot(`${out}/19-joints.png`);
+    await page.key("z", "KeyZ", 2);
+    await page.drawn();
+    expect("Ctrl Z puts it back, and does nothing behind the box", Math.hypot(...(await dot("Elbow, its left")).map((v, k) => v - left[k])) < 1.5);
+    await page.drag(left, [left[0] - 14, left[1] + 5]);
+    await page.press("Right hand", ".rigger");
+    await page.drawn();
+    await page.shot(`${out}/19-hand.png`);
+    expect("the hand close up shows its fifteen finger joints", (await page.run("return document.querySelectorAll('.rig-picture:first-child circle').length")) === 17);
     await page.press("Give it a skeleton", ".rigger");
-    await page.until("limber.studio.character.name === 'statue'", "the skeleton", 20_000);
+    await page.until("document.querySelector('.try-stage canvas')", "the skeleton", 20_000);
+    await page.wait(2500);
+    await page.shot(`${out}/20-try.png`);
+    await page.press("Use this character", ".rigger");
+    await page.until("limber.studio.character.name === 'statue'", "the character", 20_000);
     await page.run("limber.studio.openClip('Jog_Fwd_Loop'); limber.studio.seek(6)");
     await page.drawn();
-    expect("the statue has a skeleton and jogs", await page.run("return limber.studio.rig.size") === 29);
+    expect("the statue has a skeleton and jogs", await page.run("return limber.studio.rig.size") === 53);
+    const holds = await page.run(`const all = new Set(); limber.studio.character.model.traverse((o) => { if (!o.isSkinnedMesh || !o.name.startsWith("Stick")) return; const { skinIndex: i, skinWeight: w } = o.geometry.attributes; for (let k = 0; k < i.count; k++) for (const c of [0, 1, 2, 3]) if (w.getComponent(k, c)) all.add(o.skeleton.bones[i.getComponent(k, c)].name + " " + w.getComponent(k, c)); }); return [...all].join()`);
+    expect("the stick stays stiff in its hand", holds === "hand_l 1", holds);
     await page.shot(`${out}/20-statue.png`);
     await page.press("Weapons", ".top");
     await page.choose("Holds", "sword");
@@ -283,17 +298,99 @@ const parts = {
     await page.drawn();
     await page.shot(`${out}/21-statue-sword.png`);
     await page.press("Pose", ".top");
-    await page.press("Move its joints", ".cast");
+    await page.press("Move its joints", ".library");
     await page.until("document.querySelector('.rigger circle') && !document.querySelector('.rigger .primary').disabled", "the joints again", 20_000);
+    await page.drawn();
     const kept = await dot("Elbow, its left");
     expect("its joints can be moved again from where they were put", Math.hypot(kept[0] - left2[0], kept[1] - left2[1]) < 1.5);
     await page.press("Cancel", ".rigger");
     await page.until("!document.querySelector('.rigger')", "the box to close");
   },
+  "a pack in a ZIP": async ({ page, expect }) => {
+    await page.press("Characters", ".library");
+    writeFileSync(`${saved}/pack.zip`, zipSync({
+      "Pack/glb/Hero.glb": mannequin(), "Pack/obj/Hero.obj": strToU8("v 0 0 0"), "Pack/glb/Heroine.glb": mannequin(undefined, "mannequin-f"), "Pack/Statue.glb": mannequin(withoutBones),
+      "Pack/broken.fbx": strToU8("no"), "Pack/Hero.blend": strToU8("BLENDER"), "Pack/licence.txt": strToU8("CC0"),
+    }, { level: 1 }));
+    await page.upload("Rigged character", `${saved}/pack.zip`);
+    await page.until("document.querySelector('.choices')", "the list of what is in it");
+    const ticked = await page.run("return [...document.querySelectorAll('.choices label')].map((l) => l.firstChild.nextSibling.textContent + (l.querySelector('input').checked ? '+' : '-')).join(' ')");
+    expect("a pack is listed, with the poorer copy of a model left out", ticked.split(" ").sort().join(" ") === "Hero.glb+ Hero.obj- Heroine.glb+ Statue.glb+ broken.fbx+", ticked);
+    await page.shot(`${out}/25-pack.png`);
+    await page.press("Bring in 4 files");
+    await page.until("document.querySelector('.report-rows')", "the report", 20_000);
+    const report = await page.run("return document.querySelector('.report').innerText.replace(/\\s+/g, ' ')");
+    expect("the report says what came in, what waits and what could not be read", /^Brought in 2 characters and 1 model without a skeleton/.test(report) && report.includes("broken.fbx") && report.includes("1 file could not be used"), report);
+    await page.shot(`${out}/26-report.png`);
+    await page.press("Done");
+    await page.until("document.querySelectorAll('.tile').length === 5", "five characters");
+    expect("a model without a skeleton waits for one", (await page.run("return [...document.querySelectorAll('.tile.waiting')].map((t) => t.innerText.replace(/\\s+/g, ' ')).join()")) === "Statue Needs a skeleton");
+    await page.run("document.querySelector('.tile.waiting').click()");
+    await page.press("Give it a skeleton", ".library");
+    await page.until("document.querySelector('.rigger circle')", "the joints", 20_000);
+    await page.press("Cancel", ".rigger");
+    await page.run("[...document.querySelectorAll('.tile')].find((t) => t.title === 'Hero').click()");
+    await page.until("limber.studio.character.name === 'Hero'", "the hero on the stage");
+    await page.wait(300);
+    page.answer = "Captain";
+    await page.press("Rename", ".library");
+    await page.until("[...document.querySelectorAll('.tile')].some((t) => t.title === 'Captain')", "its new name");
+    await page.press("Delete", ".library");
+    await page.until("document.querySelectorAll('.tile').length === 4 && limber.studio.character.id === 'mannequin'", "the mannequin in its place");
+    expect("a character can be named again and deleted", true);
+  },
+  "pairing bones by hand": async ({ page, expect }) => {
+    writeFileSync(`${saved}/nameless.glb`, mannequin(nameless));
+    await page.press("Characters", ".library");
+    await page.upload("Rigged character", `${saved}/nameless.glb`);
+    await page.until("document.querySelector('.pairs')", "the pairing screen");
+    await page.drawn();
+    const { json, order } = (() => { let json; mannequin((j) => { json = structuredClone(j); }); return { json, order: json.skins[0].joints.map((b) => json.nodes[b].name) }; })();
+    const open = () => page.run("return document.querySelectorAll('.pair.open').length");
+    expect("every part a body needs is asked for", (await open()) === 14 && json.nodes.length > 0);
+    // The first is clicked in the picture, where nothing else lies over it.
+    const spot = await page.run(`const c = [...document.querySelectorAll('.rig-picture:first-child circle')].find((c) => c.getAttribute('aria-label') === 'piece${order.indexOf("pelvis")}'); const r = c.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2];`);
+    await page.click(...spot);
+    expect("a click on a dot pairs the part that is asked for", (await open()) === 13);
+    for (const [part, bone] of [["Head", "Head"], ["Left upper arm", "upperarm_l"], ["Left lower arm", "lowerarm_l"], ["Left hand", "hand_l"], ["Left upper leg", "thigh_l"], ["Left lower leg", "calf_l"], ["Left foot", "foot_l"]])
+      await page.run(`const s = document.querySelector('select[aria-label="${part}"]'); s.value = 'piece${order.indexOf(bone)}'; s.dispatchEvent(new Event('change'));`);
+    const right = await page.run("return ['upper arm', 'lower arm', 'hand', 'upper leg', 'lower leg'].map((p) => document.querySelector(`select[aria-label=\"Right ${p}\"]`).value).join()");
+    expect("the right side follows the left where it can be found", right === ["upperarm_r", "lowerarm_r", "hand_r", "thigh_r", "calf_r"].map((b) => `piece${order.indexOf(b)}`).join(), right);
+    await page.run(`const s = document.querySelector('select[aria-label="Right foot"]'); s.value = 'piece${order.indexOf("foot_r")}'; s.dispatchEvent(new Event('change'));`);
+    await page.drawn();
+    await page.shot(`${out}/27-pairing.png`);
+    await page.press("Use these bones", ".rigger");
+    await page.until("limber.studio.character.name === 'nameless'", "the character");
+    await page.until("document.querySelector('.report') || !document.querySelector('.note').hidden", "the end");
+    if (await page.run("return Boolean(document.querySelector('.report'))")) await page.press("Done");
+    writeFileSync(`${saved}/again.glb`, mannequin(nameless));
+    await page.upload("Rigged character", `${saved}/again.glb`);
+    await page.until("limber.studio.character.name === 'again' || document.querySelector('.pairs')", "the next one");
+    expect("the next file with this skeleton needs no pairing", await page.run("return limber.studio.character.name") === "again");
+  },
+  "dropping a folder": async ({ page, expect }) => {
+    mkdirSync(`${saved}/folder/deeper`, { recursive: true });
+    writeFileSync(`${saved}/folder/deeper/Hero.glb`, mannequin());
+    // A body with a picture of an old kind, which no browser shows by itself: two by two points, all green.
+    const tga = Buffer.from([0, 0, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2, 0, 2, 0, 24, 0, ...Array.from({ length: 4 }, () => [0, 200, 0]).flat()]);
+    writeFileSync(`${saved}/folder/box.obj`, "mtllib box.mtl\nusemtl skin\nv 0 0 0\nv 1 0 0\nv 0 1 0\nvt 0 0\nvt 1 0\nvt 0 1\nf 1/1 2/2 3/3\n");
+    writeFileSync(`${saved}/folder/box.mtl`, "newmtl skin\nmap_Kd C:\\\\work\\\\Skin.tga\n");
+    writeFileSync(`${saved}/folder/deeper/skin.tga`, tga);
+    await page.drop(`${saved}/folder`, 700, 400);
+    await page.until("document.querySelector('.choices')", "the list");
+    expect("a dropped folder is listed with everything inside it", (await page.run("return document.querySelectorAll('.choices li').length")) === 2);
+    await page.press("Bring in 2 files");
+    await page.until("document.querySelector('.report-rows')", "the report", 20_000);
+    const green = await page.run(`const { openModel } = await import("/src/core/import.ts"); const { pieceOf } = await import("/src/core/bundle.ts");
+      const box = (await limber.studio.store.all("characters")).find((c) => c.name === "box");
+      const { model } = await openModel(pieceOf(box.path, box.file), box.beside.map((b) => pieceOf(b.path, b.file)));
+      let map; model.traverse((o) => { if (o.isMesh) map = o.material.map; });
+      const c = new OffscreenCanvas(2, 2).getContext("2d"); c.drawImage(map.image, 0, 0); return [...c.getImageData(0, 0, 1, 1).data].join();`);
+    expect("a model's colors and pictures are found, whatever folder its maker had them in", near(green.split(",").map(Number), [0, 200, 0, 255], 3), green);
+  },
   "layers, props and pictures": async ({ page, expect }) => {
     /** Where a bone is, from the hips. */
     const from = (bone) => page.run(`await new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(ok))); const { source } = limber.studio.character; const p = (n) => { const o = source.objects[source.rig.need(n)]; return o.getWorldPosition(o.position.clone()); }; return p("${bone}").sub(p("pelvis")).toArray();`);
-    const near = (a, b, by = 0.02) => Math.hypot(...a.map((v, i) => v - b[i])) < by;
     await page.run("limber.studio.setPlaying(false); limber.studio.openClip('Walk_Loop'); limber.studio.seek(2)");
     const right = await from("foot_r");
     await page.press("Copy pose", ".tools");
@@ -362,8 +459,8 @@ const parts = {
     await page.until("limber.studio.body.fourLegged", "the horse");
     page.answer = "My horse";
     await page.press("Save to my characters", ".tools");
-    await page.until("[...document.querySelectorAll('.cast option')].some((o) => o.textContent === 'My horse.glb')", "the saved horse");
-    const id = await page.run("return [...document.querySelectorAll('.cast option')].find((o) => o.textContent === 'My horse.glb').value");
+    await page.until("[...document.querySelectorAll('.cast option')].some((o) => o.textContent === 'My horse')", "the saved horse");
+    const id = await page.run("return [...document.querySelectorAll('.cast option')].find((o) => o.textContent === 'My horse').value");
     await page.choose("Character", "mannequin");
     await page.until("!limber.studio.body.fourLegged", "a person again");
     await page.choose("Character", id);
@@ -469,11 +566,11 @@ const parts = {
   },
 };
 /** These keep things in the browser, so they get an address, and with it storage, of their own. */
-for (const [n, name] of ["comic", "shape and join", "video and project", "files", "skeleton for a statue", "moving the cast and keeping an animal"].entries()) Object.assign(parts[name], { url: `http://${["localhost", "a.localhost", "b.localhost", "c.localhost", "d.localhost", "e.localhost"][n]}:5190/` });
+for (const [n, name] of ["comic", "shape and join", "video and project", "files", "skeleton for a statue", "moving the cast and keeping an animal", "a pack in a ZIP", "pairing bones by hand", "dropping a folder"].entries()) Object.assign(parts[name], { url: `http://${n ? `${"abcdefghi"[n - 1]}.` : ""}localhost:5190/` });
 
 const only = process.argv[3];
 const chosen = Object.entries(parts).filter(([name]) => !only || only.split("|").some((part) => name.includes(part)));
-const reports = await withPages("http://127.0.0.1:5190/", { downloads: saved }, chosen.map(([name, job]) => Object.assign(async (page) => {
+const reports = await withPages("http://127.0.0.1:5190/", { downloads: saved, atOnce: Number(process.env.LIMBER_AT_ONCE ?? 7), limit: Number(process.env.LIMBER_SECONDS ?? 55) * 1000 }, chosen.map(([name, job]) => Object.assign(async (page) => {
   const started = Date.now();
   const results = [];
   const expect = (what, ok, detail = "") => results.push(`${ok ? "ok  " : "FAIL"} ${what}${detail === "" ? "" : ` (${detail})`}`);

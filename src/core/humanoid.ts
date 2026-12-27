@@ -1,43 +1,10 @@
 import { Vector3 } from "three";
 import type { Limb } from "./ik";
+import { FINGERS, NEEDED, partLabel, partsByName } from "./match";
 import { Pose } from "./pose";
 import type { Rig } from "./rig";
 
 export type Side = "l" | "r";
-const FINGERS = ["thumb", "index", "middle", "ring", "pinky"] as const;
-
-/** Names other tools give each part, with side, prefix and separators already removed. */
-const PARTS: Record<string, string> = {
-  root: "root", pelvis: "pelvis", hips: "pelvis", hip: "pelvis",
-  neck: "neck", neck01: "neck", neck1: "neck", necktwist01: "neck", head: "head",
-  clavicle: "clavicle", shoulder: "clavicle", upperarm: "upperarm", arm: "upperarm",
-  lowerarm: "lowerarm", forearm: "lowerarm", hand: "hand",
-  thigh: "thigh", upleg: "thigh", upperleg: "thigh", calf: "calf", leg: "calf", lowerleg: "calf", shin: "calf",
-  foot: "foot", ball: "toe", toebase: "toe", toe: "toe", toes: "toe",
-};
-
-function partOf(boneName: string): string | null {
-  const name = boneName.replace(/^.*[:|]/, "").replace(/^mixamorig\d*/i, "").replace(/^CC_Base_/i, "");
-  let side = "";
-  let rest = name;
-  const front = /^(left|right)(.+)$/i.exec(name) ?? /^([LR])_(.+)$/.exec(name);
-  const back = /^(.+?)[_.\- ](l|r|left|right)$/i.exec(name);
-  if (front) [side, rest] = [front[1]!, front[2]!];
-  else if (back) [rest, side] = [back[1]!, back[2]!];
-  side = side ? `_${side[0]!.toLowerCase()}` : "";
-  rest = rest.toLowerCase().replace(/[_.\- ]/g, "");
-  if (!side && /^(spine\d*|waist|chest|upperchest)$/.test(rest)) return "spine";
-  const finger = /^(?:hand)?(thumb|index|middle|mid|ring|pinky|little)0?([123])$/.exec(rest);
-  if (finger && side) {
-    const which = { mid: "middle", little: "pinky" }[finger[1]!] ?? finger[1]!;
-    return `${which}${finger[2]}${side}`;
-  }
-  const part = PARTS[rest];
-  if (!part) return null;
-  const paired = !["root", "pelvis", "neck", "head"].includes(part);
-  return paired === Boolean(side) ? part + side : null;
-}
-
 /** Which bone of a rig is which part of a person. */
 export class Humanoid {
   private readonly parts = new Map<string, number>();
@@ -45,13 +12,15 @@ export class Humanoid {
   private four: boolean | undefined;
 
   constructor(readonly rig: Rig) {
-    const spine: number[] = [];
-    rig.bones.forEach((bone, i) => {
-      const part = partOf(bone.name);
-      if (part === "spine") spine.push(i);
-      else if (part && !this.parts.has(part)) this.parts.set(part, i);
-    });
-    this.spine = spine;
+    const spine: [number, number][] = [];
+    for (const [part, name] of Object.entries(rig.parts ?? partsByName(rig))) {
+      const bone = rig.find(name);
+      if (bone < 0) continue;
+      const n = /^spine(\d+)$/.exec(part)?.[1];
+      if (n) spine.push([Number(n), bone]);
+      else this.parts.set(part, bone);
+    }
+    this.spine = spine.sort((a, b) => a[0] - b[0]).map(([, bone]) => bone);
   }
 
   find(part: string): number {
@@ -60,14 +29,13 @@ export class Humanoid {
 
   need(part: string): number {
     const i = this.find(part);
-    if (i < 0) throw new Error(`Could not find the ${part.replace("_l", " (left)").replace("_r", " (right)")} in this skeleton.`);
+    if (i < 0) throw new Error(`Could not find this part in the skeleton: ${partLabel(part)}.`);
     return i;
   }
 
   /** The parts a body needs before motion can be moved onto or off it. */
   missing(): string[] {
-    const paired = ["upperarm", "lowerarm", "hand", "thigh", "calf", "foot"];
-    return ["pelvis", "head", ...paired.flatMap((p) => [`${p}_l`, `${p}_r`])].filter((p) => this.find(p) < 0);
+    return NEEDED.filter((p) => this.find(p) < 0);
   }
 
   /** An animal on four legs, whose front legs carry an arm's names. */

@@ -1,4 +1,4 @@
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -119,8 +119,11 @@ describe("project files", () => {
   });
 });
 
+/** Skipped without FFmpeg, except on GitHub's Linux computer, which must always have it. */
+const canCheckVideo = !spawnSync("ffmpeg", ["-version"]).error || (process.env.CI && process.platform === "linux");
+
 describe("video files", () => {
-  it("are read by other programs with the right size, length and count", () => {
+  it.skipIf(!canCheckVideo)("are read by other programs with the right size, length and count", () => {
     const folder = mkdtempSync(join(tmpdir(), "limber-"));
     try {
       const path = join(folder, "a.webm");

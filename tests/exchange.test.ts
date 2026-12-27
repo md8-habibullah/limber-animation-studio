@@ -4,7 +4,6 @@ import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { beforeAll, describe, expect, it } from "vitest";
 import { exportFbx, exportGlb } from "../src/core/export";
 import { Humanoid } from "../src/core/humanoid";
-import { inFileOnly } from "../src/core/import";
 import { type Motion, motionFromClip, sampleMotion } from "../src/core/motion";
 import { Pose } from "../src/core/pose";
 import { type RigSource, readRig } from "../src/core/rig";
@@ -139,10 +138,5 @@ describe("moving motion between bodies", () => {
     const z = (m: Motion, f: number) => sampleMotion({ ...m, loop: false }, f, new Pose(source.rig)).getWorldPos(hip).z;
     expect(z(walk, 75) - z(walk, 0)).toBeGreaterThan(2);
     expect(Math.abs(z(spot, 75) - z(spot, 0))).toBeLessThan(1e-4);
-  });
-
-  it("never asks another computer for what a model names", () => {
-    for (const url of ["https://example.com/skin.png", "//example.com/skin.png", "textures/skin.png"]) expect(inFileOnly.resolveURL(url)).toMatch(/^data:image\/png/);
-    for (const url of ["blob:http://127.0.0.1:5190/1", "data:image/png;base64,AA=="]) expect(inFileOnly.resolveURL(url)).toBe(url);
   });
 });

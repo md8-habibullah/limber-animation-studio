@@ -16,7 +16,10 @@ export interface Character {
   readonly source: RigSource;
   /** Set for an animal that was built here, so it can be built again. */
   readonly shape?: AnimalShape;
+  /** The meshes it is made of, which can be put away one by one. */
+  readonly pieces?: readonly BodyPiece[];
 }
+export interface BodyPiece { readonly name: string; readonly mesh: Object3D; readonly parent: Object3D }
 
 interface Work {
   readonly motion: Motion;
@@ -263,7 +266,7 @@ export class Studio {
   }
   async save(name: string): Promise<void> {
     const motion = this.baked(name);
-    await this.store.put("motions", { id: crypto.randomUUID(), savedAt: Date.now(), motion, bones: this.rig.bones });
+    await this.store.put("motions", { id: crypto.randomUUID(), savedAt: Date.now(), motion, bones: this.rig.bones, ...(this.rig.parts && { parts: this.rig.parts }) });
     await this.loadSaved();
     this.say(`Saved "${name}" to My animations.`);
   }

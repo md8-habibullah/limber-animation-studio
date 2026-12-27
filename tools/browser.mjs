@@ -103,11 +103,16 @@ export async function withPages(url, { width = 1500, height = 900, limit = 55_00
           if (!el) return false; el.value = ${JSON.stringify(value)}; el.dispatchEvent(new Event("change", { bubbles: true })); return el.value === ${JSON.stringify(value)};`);
         if (!ok) throw new Error(`Could not choose "${value}" for ${label}.`);
       },
-      /** Gives a file to the file button with this label. */
-      async upload(label, path) {
-        const { result } = await call("Runtime.evaluate", { expression: `[...document.querySelectorAll("label.button")].find((l) => l.textContent.trim() === ${JSON.stringify(label)})?.querySelector("input")` });
+      /** Gives one file or several to the file button with this label. */
+      async upload(label, paths) {
+        const { result } = await call("Runtime.evaluate", { expression: `[...document.querySelectorAll("label:has(input[type=file])")].find((l) => (l.querySelector("strong") ?? l).textContent.trim() === ${JSON.stringify(label)})?.querySelector("input")` });
         if (!result.objectId) throw new Error(`No file button named "${label}".`);
-        await call("DOM.setFileInputFiles", { files: [path], objectId: result.objectId });
+        await call("DOM.setFileInputFiles", { files: [paths].flat(), objectId: result.objectId });
+      },
+      /** Drops files or folders on the page, as from a file manager. */
+      async drop(paths, x, y) {
+        const data = { items: [], files: [paths].flat(), dragOperationsMask: 1 };
+        for (const type of ["dragEnter", "dragOver", "drop"]) await call("Input.dispatchDragEvent", { type, x, y, data });
       },
       /** What to type when the page asks for a name. Questions are answered yes. */
       answer: "",

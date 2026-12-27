@@ -1,6 +1,6 @@
 {
   "name": "limber",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "type": "module",
   "description": "Character animation studio that runs locally in the browser",
@@ -21,7 +21,8 @@
     "test": "vitest run",
     "build": "vite build",
     "library": "node tools/run-library.mjs",
-    "look": "node tools/look.mjs"
+    "look": "node tools/look.mjs",
+    "manual": "node tools/manual.mjs"
   },
   "dependencies": {
     "@comfyorg/fbx-exporter-three": "1.0.2",

@@ -78,11 +78,12 @@ export function sampleMotion(motion: Motion, frame: number, pose: Pose): Pose {
   return pose.update();
 }
 
-/** Reads a loaded clip onto a rig. Bones the clip leaves out stay at rest. */
-export function motionFromClip(clip: AnimationClip, source: RigSource, fps = 30, loop = false): Motion {
+/** Reads a loaded clip onto a rig. Bones the clip leaves out stay at rest, or as they are in `held`. */
+export function motionFromClip(clip: AnimationClip, source: RigSource, fps = 30, loop = false, held?: Pose): Motion {
   const { rig } = source;
   const frames = Math.max(1, Math.round(clip.duration * fps) + 1);
   const motion = restMotion(rig, clip.name, frames, fps, loop);
+  if (held) for (let f = 0; f < frames; f++) writeFrame(motion, f, held);
   const v = new Vector3();
   const q = new Quaternion();
   for (const track of clip.tracks) {

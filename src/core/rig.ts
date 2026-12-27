@@ -1,4 +1,5 @@
 import { type Bone, Matrix4, type Object3D, Quaternion, Vector3 } from "three";
+import type { Parts } from "./match";
 
 export interface RigBone {
   readonly name: string;
@@ -12,7 +13,8 @@ export interface RigBone {
 export class Rig {
   private readonly byName = new Map<string, number>();
 
-  constructor(readonly bones: readonly RigBone[]) {
+  /** `parts` says which bone is which part of the body, for a skeleton whose names alone do not. */
+  constructor(readonly bones: readonly RigBone[], readonly parts?: Parts) {
     bones.forEach((bone, i) => {
       if (bone.parent >= i) throw new Error(`Bone "${bone.name}" is listed before its parent.`);
       if (this.byName.has(bone.name)) throw new Error(`Two bones are named "${bone.name}".`);
@@ -79,7 +81,7 @@ export class RigSource {
   }
 }
 
-export function readRig(model: Object3D): RigSource {
+export function readRig(model: Object3D, parts?: Parts): RigSource {
   model.updateMatrixWorld(true);
   const objects: Bone[] = [];
   model.traverse((o) => {
@@ -113,5 +115,5 @@ export function readRig(model: Object3D): RigSource {
     base.multiply(rigid[i]!).decompose(p, q, new Vector3());
     return { name: o.name, parent, restPos: [p.x, p.y, p.z], restRot: [q.x, q.y, q.z, q.w] };
   });
-  return new RigSource(new Rig(bones), objects, lead);
+  return new RigSource(new Rig(bones, parts), objects, lead);
 }

@@ -34,6 +34,8 @@ The steps are the same on Windows, macOS and Linux. Only `npm install` needs the
 
 **To update,** run `git pull` and then `npm install`. If you used the ZIP, download it again. Your saved work is in the browser, not in this folder.
 
+**New here?** The [manual](docs/manual/README.md) begins with [your first animation in ten steps](docs/manual/first-animation.md).
+
 ## What each tab does
 
 | Tab | Use it to |
@@ -54,7 +56,14 @@ There are 85 animations to start from, and two characters.
 
 ## Bring in your own character
 
-Press **Import character** and choose a GLB, FBX or OBJ file. If the model has no skeleton, Limber shows it from the front with dots on its joints. Drag any dot that is off, then press **Give it a skeleton**. This works best when the model stands with its arms away from its body. Its fingers will move together, as in a mitten.
+Open the **Characters** tab, or drop files, a folder or a ZIP anywhere on the window.
+
+- **Rigged character** is for a model that has a skeleton, such as one from Mixamo, Unreal, Unity or VRoid. It keeps its skeleton, and every animation works on it.
+- **Unrigged model** is for a plain shape. Limber finds its joints, you check them, and it gets a skeleton with fingers.
+
+![A statue that was given a skeleton walks with its stick](docs/manual/images/unrigged-walk.webp)
+
+It reads GLB, glTF, FBX, OBJ, DAE, VRM and USDZ models, and FBX, GLB, BVH and VRMA animations. The manual shows each step with pictures: [with a skeleton](docs/manual/rigged-character.md), [without one](docs/manual/unrigged-model.md), and [files, folders and ZIPs](docs/manual/files.md).
 
 ## Save your work
 
@@ -74,6 +83,8 @@ Press **Import character** and choose a GLB, FBX or OBJ file. If the model has n
 | Escape | Let go of the joint |
 | Ctrl+Z, Ctrl+Shift+Z | Undo, redo |
 
+All of them, with the mouse moves, are on [one page](docs/manual/keys.md).
+
 ## If something goes wrong
 
 | You see | Do this |
@@ -85,23 +96,26 @@ Press **Import character** and choose a GLB, FBX or OBJ file. If the model has n
 | An error about a missing `win32` or `linux` package | Delete the `node_modules` folder and run `npm install` again. That folder cannot be copied between systems. |
 | Your saved animations are gone | Use the same browser and the same address as before. `localhost:5190` and `127.0.0.1:5190` keep separate work. |
 
-For anything else, [open an issue](https://github.com/md8-habibullah/limber-animation-studio/issues/new/choose).
+More is in [the manual](docs/manual/trouble.md). For anything else, [open an issue](https://github.com/md8-habibullah/limber-animation-studio/issues/new/choose).
 
 ## Known limits
 
 - It has been used in Brave on Linux. Chrome and Edge are built on the same engine. Firefox and Safari have not been tried.
 - Exported files have been read back and compared, but not yet opened in Unreal, Unity, Blender or Maya. Reports are welcome.
-- Making a skeleton works for bodies with two arms and two legs, not for animals.
-- GLB files compressed with Draco or KTX2 cannot be imported.
+- Making a skeleton works for bodies with two arms and two legs, not for animals. It is least sure of figures with a very large head, a cape, or arms pressed to the body.
+- Blender's own `.blend` files cannot be read. Export a GLB from Blender instead.
 - There is no sound on the timeline.
 
 ## Host it
 
 Run `npm run build` and put the contents of the `dist` folder on any web host, at the top of a site or in a folder. It must be served over HTTPS. Each visitor's work stays in their own browser.
 
+On GitHub Pages, `.github/workflows/pages.yml` does this after every change to `main`. In the repository's settings, under Pages, the source must be **GitHub Actions**. In a copy of this repository, first remove the line in that file that names the owner.
+
 ## More
 
-- [Changes in each version](CHANGELOG.md)
+- [The manual](docs/manual/README.md)
+- [Changes in each version](CHANGELOG.md), and [what comes next](docs/PLAN.md)
 - [Working on Limber](CONTRIBUTING.md), and [how it is built](docs/ai/ARCHITECTURE.md)
 - [Privacy](PRIVACY.md) and [security](SECURITY.md)
 - [How we treat each other](CODE_OF_CONDUCT.md)

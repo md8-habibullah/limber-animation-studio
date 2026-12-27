@@ -13,6 +13,7 @@ import { animalPanel } from "./ui/animals";
 import { comicPanel } from "./ui/comic";
 import { directorPanel, spritePanel, weaponPanel } from "./ui/labs";
 import { exportButton, projectButton } from "./ui/files";
+import { acceptDrops, Importer } from "./ui/importer";
 import { joinPanel, shapePanel } from "./ui/edit";
 import { fallPanel, libraryPanel, posePanel, weightPanel } from "./ui/panels";
 import { Board, storyPanel } from "./ui/story";
@@ -26,6 +27,8 @@ async function start(): Promise<void> {
   const [library, store, character] = await Promise.all([Library.load(LIBRARY), Store.open(), builtIn("mannequin", "Mannequin"),
     ...[400, 500, 600].map((weight) => document.fonts.load(`${weight} 13px Barlow`))]);
   const studio = new Studio(library, store, character, "Walk_Loop");
+  const board = new Board(studio);
+  const importer = new Importer(studio, board);
   const stage = h("main", { class: "stage", "aria-label": "Character view" });
   const note = h("p", { class: "note", role: "status", hidden: true });
   const tools = h("aside", { class: "panel tools", "aria-label": "Tools" });
@@ -38,13 +41,12 @@ async function start(): Promise<void> {
         const as = prompt("Name for this animation", studio.shown.name)?.trim();
         if (as) void studio.attempt(() => studio.save(as));
       } }, "Save"), header),
-    libraryPanel(studio), stage, tools);
+    libraryPanel(studio, importer), stage, tools);
   const view = new Viewport(stage, studio);
   stage.append(note, viewButton(view));
   const timeline = new Timeline(studio);
   app.append(timeline.element);
 
-  const board = new Board(studio);
   header.replaceWith(projectButton(studio, board), exportButton(studio, view));
   const panels = { Pose: posePanel(studio, view), Shape: shapePanel(studio), Weight: weightPanel(studio), Join: joinPanel(studio), Fall: fallPanel(studio, view), Weapons: weaponPanel(studio, view), Direct: directorPanel(studio, view), Sprites: spritePanel(studio, view), Animals: animalPanel(studio), Story: storyPanel(studio, view, board), Comic: comicPanel(studio, stage, board) };
   // These work with a person's arms and get-up animations.
@@ -83,6 +85,7 @@ async function start(): Promise<void> {
     hide = window.setTimeout(() => { note.hidden = true; }, studio.message!.bad ? 9000 : 4500);
   });
   await studio.attempt(async () => { await studio.loadSaved(); await board.load(); });
+  acceptDrops(importer, studio);
 
   addEventListener("keydown", (e) => {
     const typing = (e.target as HTMLElement).closest("input:not([type=checkbox]):not([type=range]), select, textarea");
@@ -113,7 +116,7 @@ async function start(): Promise<void> {
     e.preventDefault();
     run();
   });
-  if (import.meta.env.DEV) Object.assign(window, { limber: { studio, view, board } });
+  if (import.meta.env.DEV) Object.assign(window, { limber: { studio, view, board, importer } });
 }
 
 start().catch((error: unknown) => {

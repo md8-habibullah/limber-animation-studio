@@ -3,6 +3,7 @@ import { readRig } from "../core/rig";
 import { type AnimalShape, ANIMALS, buildAnimal, GAITS, type GaitId, gaitMotion, type GaitSettings, NATURAL } from "../labs/animals";
 import { check, h, percent, pick, slider } from "./dom";
 import { verdict } from "./panels";
+import { portraitOf } from "./portrait";
 import type { Character, Studio } from "./studio";
 
 type Build = { [K in keyof AnimalShape as AnimalShape[K] extends number ? K : never]: string };
@@ -92,7 +93,8 @@ export function animalPanel(studio: Studio): HTMLElement {
         const name = prompt("Name for this animal", shape.name)?.trim();
         if (!name) return;
         const { model, source } = mine!;
-        await studio.store.put("characters", { id: crypto.randomUUID(), savedAt: Date.now(), name: `${name}.glb`, file: new Blob([(await exportGlb(model, source, [], { mesh: true })) as BlobPart]) });
+        const picture = await portraitOf(buildAnimal(shape));
+        await studio.store.put("characters", { id: crypto.randomUUID(), savedAt: Date.now(), name, path: `${name}.glb`, ...(picture && { picture }), file: new Blob([(await exportGlb(model, source, [], { mesh: true })) as BlobPart]) });
         studio.emit("cast");
         studio.say(`Saved ${name} to the characters.`);
       }) }, "Save to my characters")));

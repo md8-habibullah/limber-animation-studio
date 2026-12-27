@@ -57,3 +57,33 @@ export function pick<T extends string>(label: string, options: readonly (readonl
 }
 
 export const percent = (v: number) => `${Math.round(v * 100)}%`;
+
+export interface FilesOptions { accept?: string; many?: boolean; folder?: boolean; class?: string; title?: string }
+/** A button that asks for files. Each keeps the path it had in the folder it came from. */
+export function filesButton(label: Child | Child[], onfiles: (files: File[]) => void, o: FilesOptions = {}): HTMLLabelElement {
+  const input = h("input", { type: "file", accept: o.folder ? undefined : o.accept, multiple: Boolean(o.many), webkitdirectory: o.folder || undefined, class: "hidden-input", onchange: () => {
+    const files = [...(input.files ?? [])];
+    input.value = "";
+    if (files.length) onfiles(files);
+  } });
+  return h("label", { class: o.class ?? "button", title: o.title }, ...[label].flat(), input);
+}
+
+/** Shows a box over the page until it is closed. The keys of the page behind it rest meanwhile. */
+export function showBox(props: Props, ...children: (Child | Child[])[]): HTMLDialogElement {
+  const box = h("dialog", props, ...children);
+  box.addEventListener("keydown", (e) => e.stopPropagation());
+  box.addEventListener("close", () => box.remove());
+  document.body.append(box);
+  box.showModal();
+  return box;
+}
+
+/** Asks one question with a few answers. Gives back null when it is closed without one. */
+export function ask<T extends string>(title: string, text: string, answers: readonly (readonly [T, string])[]): Promise<T | null> {
+  return new Promise((ok) => {
+    let said: T | null = null;
+    const box = showBox({ class: "box", "aria-label": title, onclose: () => ok(said) }, h("h2", {}, title), h("p", {}, text),
+      h("div", { class: "buttons end" }, ...answers.map(([id, label], n) => h("button", { class: n ? "" : "primary", onclick: () => { said = id; box.close(); } }, label)), h("button", { class: "quiet-button", onclick: () => box.close() }, "Cancel")));
+  });
+}

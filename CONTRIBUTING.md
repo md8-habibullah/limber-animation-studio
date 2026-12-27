@@ -25,16 +25,17 @@ Read [docs/ai/ARCHITECTURE.md](docs/ai/ARCHITECTURE.md) before a first change. I
 | `npm test` | Runs the tests |
 | `npm run build` | Makes the files to host, in `dist` |
 | `npm run look -- look` | Uses the running app in a hidden browser and saves pictures to the folder `look` |
+| `npm run manual` | Takes the numbered pictures of the manual again. Needs `ffmpeg` for the moving ones. |
 
 GitHub runs the first three on Linux and Windows for every push to `main` and every pull request.
 
-`npm run look` needs `npm run dev` running in another terminal, and the path of a Chrome, Edge or Brave program:
+`npm run look` and `npm run manual` need `npm run dev` running in another terminal, and the path of a Chrome, Edge or Brave program:
 
 ```bash
 LIMBER_BROWSER=/usr/bin/google-chrome npm run look -- look
 ```
 
-Add part of a name to run less, such as `npm run look -- look "story|comic"`. It has only been run on Linux.
+Add part of a name to run less, such as `npm run look -- look "story|comic"`. On a slow computer, set `LIMBER_AT_ONCE=2` and `LIMBER_SECONDS=200`. It has only been run on Linux.
 
 ## Rules
 
@@ -52,12 +53,14 @@ Add part of a name to run less, such as `npm run look -- look "story|comic"`. It
 | Add, remove or update a package | Versions in `docs/ai/ARCHITECTURE.md`, and `public/licenses.txt` |
 | Add a character or animation | `public/library/CREDITS.md` |
 | Store something new in the browser | `PRIVACY.md`, and the version number in `src/core/store.ts` |
-| Change how a screen looks | The pictures in `docs/images` |
+| Change how a screen looks or works | Its page in `docs/manual`, the manual's pictures (`npm run manual`), and the pictures in `docs/images` |
+| Read a new kind of file | The tables in `docs/manual/files.md`, and `src/core/bundle.ts` |
 | Finish anything a user would notice | `CHANGELOG.md` |
+| Finish a stage, or decide something new | `docs/PLAN.md` |
 
 ## Make a release
 
 1. Move the notes under "Not released yet" in `CHANGELOG.md` to a new version with today's date.
-2. Set the same version with `npm version 0.2.0 --no-git-tag-version`.
+2. Set the same version with `npm version 0.3.0 --no-git-tag-version`.
 3. Commit, push, and wait for the checks to pass.
-4. Run `gh release create v0.2.0 --title "Limber 0.2.0" --notes "What changed"`.
+4. Run `gh release create v0.3.0 --title "Limber 0.3.0" --notes "What changed"`.

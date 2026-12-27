@@ -131,8 +131,11 @@ export class Solid {
     }
   }
 
-  /** The way through the body from the nearest seed to every cell, in metres. Cells outside are Infinity. */
-  distances(seeds: Iterable<number>): Float32Array {
+  /**
+   * The way through the body from the nearest seed to every cell, in metres. Cells outside are Infinity.
+   * `through` can close the step between two cells that touch.
+   */
+  distances(seeds: Iterable<number>, through?: (from: number, to: number) => boolean): Float32Array {
     const { inside } = this;
     const far = new Int32Array(inside.length).fill(0x7fffffff);
     // Steps cost 17 at most, so 18 waiting lists, one for each distance ahead, are enough.
@@ -145,7 +148,7 @@ export class Solid {
         if (far[i] !== now) continue;
         for (const { by, cost } of this.around) {
           const next = i + by;
-          if (inside[next] && now + cost < far[next]!) { far[next] = now + cost; lists[(now + cost) % 18]!.push(next); waiting++; }
+          if (inside[next] && now + cost < far[next]! && (!through || through(i, next))) { far[next] = now + cost; lists[(now + cost) % 18]!.push(next); waiting++; }
         }
       }
       waiting -= list.length;
@@ -156,8 +159,8 @@ export class Solid {
     return out;
   }
 
-  /** Reads a distance between cells, so it changes smoothly. */
-  blend(way: Float32Array, x: number, y: number, z: number): number {
+  /** Reads a distance between cells, so it changes smoothly. `only` can leave out some of the cells about it. */
+  blend(way: Float32Array, x: number, y: number, z: number, only?: (cell: number) => boolean): number {
     const { nx, ny, cell, from } = this;
     const [gx, gy, gz] = [(x - from.x) / cell - 0.5, (y - from.y) / cell - 0.5, (z - from.z) / cell - 0.5];
     const [i, j, k] = [Math.floor(gx), Math.floor(gy), Math.floor(gz)];
@@ -165,8 +168,9 @@ export class Solid {
     let part = 0;
     for (let c = 0; c < 8; c++) {
       const [a, b, d] = [c & 1, (c >> 1) & 1, c >> 2];
-      const v = way[i + a + nx * (j + b + ny * (k + d))]!;
-      if (!Number.isFinite(v)) continue;
+      const at = i + a + nx * (j + b + ny * (k + d));
+      const v = way[at]!;
+      if (!Number.isFinite(v) || (only && !only(at))) continue;
       const w = Math.abs(1 - a - (gx - i)) * Math.abs(1 - b - (gy - j)) * Math.abs(1 - d - (gz - k));
       sum += v * w;
       part += w;

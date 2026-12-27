@@ -1,5 +1,5 @@
 import {
-  ArrowHelper, Box3, Color, DirectionalLight, GridHelper, Group, HemisphereLight, type Material, Mesh, MeshBasicMaterial, MeshStandardMaterial, Object3D,
+  ArrowHelper, Box3, Color, DirectionalLight, GridHelper, Group, HemisphereLight, Mesh, MeshBasicMaterial, Object3D,
   PerspectiveCamera, PlaneGeometry, Raycaster, Scene, ShadowMaterial, type SkinnedMesh, type Texture, Vector2, Vector3, WebGLRenderer,
 } from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
@@ -300,10 +300,6 @@ export class Viewport {
       if (!mesh.isMesh) return;
       mesh.castShadow = true;
       mesh.frustumCulled = false;
-      if (character.id.startsWith("mannequin")) {
-        const joints = (mesh.material as Material).name === "M_Joints";
-        mesh.material = new MeshStandardMaterial({ name: (mesh.material as Material).name, color: joints ? "#5d8fae" : "#d9ddd9", roughness: 0.72 });
-      }
     });
     this.scene.add(character.model);
     this.setGhosts(this.ghostGap);
@@ -311,7 +307,11 @@ export class Viewport {
     this.start = new Pose(rig);
     const joints = rig.bones.map((_, i) => this.pose.getWorldPos(i));
     const long = Math.max(...joints.map((j) => j.z)) - Math.min(...joints.map((j) => j.z));
-    const size = Math.max(0.15, Math.max(...joints.map((j) => j.y), long * 0.8) / 1.6);
+    const high = Math.max(...joints.map((j) => j.y));
+    const box = new Box3().setFromObject(character.model);
+    // Some have a head as big as their body, which no joint tells.
+    const top = box.isEmpty() ? high : Math.min(Math.max(high, box.max.y * 0.9), high * 2.5);
+    const size = Math.max(0.15, Math.max(top, long * 0.8) / 1.6);
     if (Math.abs(size / this.size - 1) > 0.25 && this.cameraMode === "free") {
       this.size = size;
       this.stepBack();

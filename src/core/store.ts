@@ -1,6 +1,8 @@
 import type { AnimalShape } from "../labs/animals";
-import type { Marks, Stand } from "../labs/autorig";
+import type { Marks, Moved } from "../labs/joints";
+import type { Stand } from "../labs/skins";
 import type { Page } from "../labs/comic";
+import type { Parts } from "./match";
 import type { Motion } from "./motion";
 import { Rig, type RigBone } from "./rig";
 
@@ -10,14 +12,35 @@ export interface SavedMotion {
   readonly savedAt: number;
   readonly motion: Motion;
   readonly bones: readonly RigBone[];
+  /** Which bone is which part of the body, when the names alone do not say. */
+  readonly parts?: Parts;
 }
+/** A file as it was brought in, by its name or its path in the folder or ZIP it came in. */
+export interface SavedFile { readonly path: string; readonly file: Blob }
 export interface SavedCharacter {
   readonly id: string;
   readonly savedAt: number;
   readonly name: string;
   readonly file: Blob;
-  /** Set when its skeleton was made here: the file it came from and where the joints were put. */
-  readonly rigged?: { readonly name: string; readonly file: Blob; readonly stand: Stand; readonly marks: Marks };
+  /** The file's own name and folder, when they differ from `name`. */
+  readonly path?: string;
+  /** Pictures and data the file points to. */
+  readonly beside?: readonly SavedFile[];
+  /** Which bone is which part of the body, when a person said so. */
+  readonly parts?: Parts;
+  readonly picture?: Blob;
+  /** Pieces that are put away, such as the other weapons of a pack's knight. */
+  readonly hidden?: readonly string[];
+  /** Set while it has no skeleton to move by: what is missing, for showing. */
+  readonly waiting?: string;
+  /** Set when its skeleton was made here: the files it came from and where the joints were put. */
+  readonly rigged?: { readonly name: string; readonly file: Blob; readonly beside?: readonly SavedFile[]; readonly stand: Stand; readonly marks: Marks; readonly moved?: Moved };
+}
+/** What someone said about a kind of skeleton, so the same one is understood next time. `id` is its bones. */
+export interface SavedSkeleton {
+  readonly id: string;
+  readonly savedAt: number;
+  readonly parts: Parts;
 }
 /** Enough to find or rebuild a character later. */
 export interface CharacterRef {
@@ -59,7 +82,9 @@ interface Tables {
   characters: SavedCharacter;
   shots: SavedShot;
   pages: Page;
+  skeletons: SavedSkeleton;
 }
+export const TABLES = ["motions", "characters", "shots", "pages", "skeletons"] as const satisfies readonly (keyof Tables)[];
 
 const done = <T>(request: IDBRequest<T>): Promise<T> =>
   new Promise((ok, fail) => {
@@ -72,13 +97,16 @@ export class Store {
   private constructor(private readonly db: IDBDatabase) {}
 
   static async open(): Promise<Store> {
-    const request = indexedDB.open("limber", 2);
+    const request = indexedDB.open("limber", 3);
     request.onupgradeneeded = () => {
-      for (const name of ["motions", "characters", "shots", "pages"] satisfies (keyof Tables)[]) if (!request.result.objectStoreNames.contains(name)) request.result.createObjectStore(name, { keyPath: "id" });
+      for (const name of TABLES) if (!request.result.objectStoreNames.contains(name)) request.result.createObjectStore(name, { keyPath: "id" });
     };
     return new Store(await done(request));
   }
 
+  async one<K extends keyof Tables>(table: K, id: string): Promise<Tables[K] | undefined> {
+    return done(this.db.transaction(table).objectStore(table).get(id) as IDBRequest<Tables[K] | undefined>);
+  }
   async all<K extends keyof Tables>(table: K): Promise<Tables[K][]> {
     const rows = await done(this.db.transaction(table).objectStore(table).getAll() as IDBRequest<Tables[K][]>);
     return rows.sort((a, b) => b.savedAt - a.savedAt);
@@ -102,4 +130,4 @@ export class Store {
   }
 }
 
-export const rigOf = (saved: SavedMotion): Rig => new Rig(saved.bones);
+export const rigOf = (saved: SavedMotion): Rig => new Rig(saved.bones, saved.parts);
