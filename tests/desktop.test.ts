@@ -7,7 +7,8 @@ import { blenders, glbName } from "../bridge/blender";
 import { Folders } from "../bridge/folders";
 import { Home, writeWhole } from "../bridge/home";
 import { pageFile, rules } from "../bridge/pages";
-import { fetchInstaller, findNewer, later } from "../desktop/update";
+import { appImage } from "../bridge/engine";
+import { fetchInstaller, fileFor, findNewer, later } from "../desktop/update";
 import { type Piece, sortFiles } from "../src/core/bundle";
 
 const made: string[] = [];
@@ -25,18 +26,25 @@ describe("a newer version", () => {
     expect([later("0.4.0", "0.3.9"), later("v1.0.0", "0.9.9"), later("0.10.0", "0.9.0"), later("0.4.0", "0.4.0"), later("0.3.9", "0.4.0"), later("0.4", "0.4.0")]).toEqual([true, true, true, false, false, false]);
   });
   it("finds it on the project's page, and nothing when this one is the newest", async () => {
-    expect(await findNewer("0.4.0", says(release()))).toMatchObject({ version: "9.1.0", size: installer.length, from: page });
-    expect(await findNewer("9.1.0", says(release()))).toBeNull();
-    expect(await findNewer("0.4.0", says({}, 404))).toBeNull();
-    expect(await findNewer("0.4.0", says({ ...release(), assets: [] }))).toBeNull();
+    expect(await findNewer("0.4.0", "Limber-Setup.exe", says(release()))).toMatchObject({ version: "9.1.0", size: installer.length, from: page });
+    expect(await findNewer("9.1.0", "Limber-Setup.exe", says(release()))).toBeNull();
+    expect(await findNewer("0.4.0", "Limber-Setup.exe", says({}, 404))).toBeNull();
+    expect(await findNewer("0.4.0", "Limber-Setup.exe", says({ ...release(), assets: [] }))).toBeNull();
+  });
+  it("offers each computer the file that fits it, and the pages that people download from name them all", async () => {
+    const all = [["win32", "x64"], ["darwin", "arm64"], ["darwin", "x64"], ["linux", "x64"], ["linux", "arm64"], ["linux", "x64", true], ["linux", "arm64", true]] as const;
+    const names = all.map(([system, arch, image]) => fileFor(system, arch, image));
+    expect(names).toEqual(["Limber-Setup.exe", "Limber-mac-apple-silicon.dmg", "Limber-mac-intel.dmg", "Limber-linux-x64.deb", "Limber-linux-arm64.deb", "Limber-linux-x64.AppImage", "Limber-linux-arm64.AppImage"]);
+    for (const page of ["README.md", "site/about/index.html", "docs/manual/start.md"]) for (const name of names) expect(readFileSync(page, "utf8"), page).toContain(`/releases/latest/download/${name}`);
+    expect(await findNewer("0.4.0", "Limber-mac-intel.dmg", says(release()))).toBeNull();
   });
   it("trusts no file from elsewhere, and none without a checksum", async () => {
-    await expect(findNewer("0.4.0", says(release({ browser_download_url: "https://example.com/Limber-Setup.exe" })))).rejects.toThrow(/cannot be checked/);
-    await expect(findNewer("0.4.0", says(release({ digest: null })))).rejects.toThrow(/cannot be checked/);
-    await expect(findNewer("0.4.0", async () => { throw new TypeError("fetch failed"); })).rejects.toThrow(/could not be reached/);
+    await expect(findNewer("0.4.0", "Limber-Setup.exe", says(release({ browser_download_url: "https://example.com/Limber-Setup.exe" })))).rejects.toThrow(/cannot be checked/);
+    await expect(findNewer("0.4.0", "Limber-Setup.exe", says(release({ digest: null })))).rejects.toThrow(/cannot be checked/);
+    await expect(findNewer("0.4.0", "Limber-Setup.exe", async () => { throw new TypeError("fetch failed"); })).rejects.toThrow(/could not be reached/);
   });
   it("hands over the installer only when it arrived whole", async () => {
-    const found = (await findNewer("0.4.0", says(release())))!;
+    const found = (await findNewer("0.4.0", "Limber-Setup.exe", says(release())))!;
     const into = join(folder(), "update");
     const seen: number[] = [];
     const at = await fetchInstaller(found, into, async () => new Response(installer), (d) => seen.push(d));
@@ -46,6 +54,15 @@ describe("a newer version", () => {
       await expect(fetchInstaller(found, into, async () => new Response(wrong), () => {})).rejects.toThrow(/damaged/);
       expect(readdirSync(into).filter((n) => n.endsWith(".exe"))).toEqual([]);
     }
+  });
+});
+
+describe("a Linux AppImage", () => {
+  it("is started again by its file, and never by that of an AI app which is one too", () => {
+    const env = { APPIMAGE: "/home/me/Limber.AppImage", APPDIR: "/tmp/.mount_LimberAb" };
+    expect(appImage(env, "/tmp/.mount_LimberAb/limber")).toBe("/home/me/Limber.AppImage");
+    expect(appImage({ APPIMAGE: "/home/me/Cursor.AppImage", APPDIR: "/tmp/.mount_CursorXy" }, "/opt/Limber/limber")).toBeNull();
+    expect(appImage({}, "/opt/Limber/limber")).toBeNull();
   });
 });
 

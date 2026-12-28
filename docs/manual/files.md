@@ -45,7 +45,7 @@ Compressed GLB files (Draco, Meshopt) work too. Very old FBX files, from before 
 
 | File | Do this |
 |---|---|
-| Blender (`.blend`) | The Windows app opens it, when Blender is installed on the same computer. In a browser: in Blender, choose **File, Export, glTF 2.0** and bring in the `.glb`. |
+| Blender (`.blend`) | The installed app opens it, when Blender is on the same computer. In a browser: in Blender, choose **File, Export, glTF 2.0** and bring in the `.glb`. |
 | Maya (`.ma`, `.mb`), 3ds Max (`.max`), Cinema 4D (`.c4d`) | Export it there as FBX |
 | Unreal (`.uasset`) | In Unreal, right-click the asset and choose **Asset Actions, Export**, then FBX |
 | Unity (`.unitypackage`) | Import it in Unity, then bring in the FBX file it holds |
@@ -53,7 +53,7 @@ Compressed GLB files (Draco, Meshopt) work too. Very old FBX files, from before 
 
 ## Files from Blender
 
-The Windows app starts your own Blender out of sight and takes over the characters that are visible in the file, with their animations.
+The installed app starts your own Blender out of sight and takes over the characters that are visible in the file, with their animations.
 
 - Rigs for animators, such as those made with Rigify, have hundreds of bones that only steer others. Limber leaves those out and keeps the bones that move the body.
 - Every action in the file becomes an animation in My animations.

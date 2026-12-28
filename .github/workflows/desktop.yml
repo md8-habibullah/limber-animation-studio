@@ -1,13 +1,16 @@
-# Builds the Windows app, installs it, uses it, updates it to a made-up newer version, and removes it again.
-name: Windows app
+# Builds the apps for Windows, Mac and Linux, and uses each one as a person would: install, use, remove. On Windows also an update to a made-up newer version.
+# To try a change before it is on main, push it to a branch whose name begins with "try/".
+name: Desktop apps
 
 on:
   push:
-    branches: [main]
-    paths: ["desktop/**", "bridge/**", "src/**", "tools/*desktop*", "tools/try-installer.mjs", "tools/pack.mjs", "vite.desktop.ts", "package-lock.json", ".github/workflows/desktop.yml"]
+    branches: [main, "try/**"]
+    paths: ["desktop/**", "bridge/**", "src/**", "tools/*desktop*", "tools/try-*.mjs", "tools/pack.mjs", "vite.desktop.ts", "package-lock.json", ".github/workflows/desktop.yml"]
   pull_request:
-    paths: ["desktop/**", "tools/*desktop*", "vite.desktop.ts", ".github/workflows/desktop.yml"]
+    paths: ["desktop/**", "tools/*desktop*", "tools/try-*.mjs", "vite.desktop.ts", ".github/workflows/desktop.yml"]
   workflow_dispatch:
+  # The release makes its files here too, so what people download went through the same tests.
+  workflow_call:
 
 permissions:
   contents: read
@@ -41,30 +44,51 @@ jobs:
       - uses: actions/upload-artifact@v7
         if: always()
         with:
-          name: Limber-Setup
+          name: app-windows
           path: release/Limber-Setup.exe
           if-no-files-found: ignore
           retention-days: 14
 
-  # The same walk through the app, started from its files.
-  linux:
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
+  # Each on a computer of its own kind.
+  others:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: linux, on: ubuntu-latest }
+          - { name: linux-arm, on: ubuntu-24.04-arm }
+          - { name: mac, on: macos-latest }
+          - { name: mac-intel, on: macos-15-intel }
+    name: ${{ matrix.name }}
+    runs-on: ${{ matrix.on }}
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
         with:
           node-version: 26
           cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            desktop/package-lock.json
       - run: npm ci
-      - run: npm ci && npx install-electron --no
+      - run: npm ci
         working-directory: desktop
-      # Chromium keeps its pages apart with a feature that Ubuntu switches off for programs it does not know.
-      - run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
       # A page is made to crash on purpose, and Ubuntu would take minutes to write down all of its memory.
-      - run: sudo sysctl -w kernel.core_pattern=core && sudo systemctl stop apport.service || true
+      - if: runner.os == 'Linux'
+        run: sudo sysctl -w kernel.core_pattern=core && sudo systemctl stop apport.service || true
       - run: npm run pack
-      - run: npm run desktop
-      - run: ulimit -c 0 && npm run try-desktop
+      - run: npm run desktop -- installer
+      - run: ulimit -c 0 && npm run try-package
         env:
           LIMBER_LOUD: 1
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: app-${{ matrix.name }}
+          path: |
+            release/Limber-mac-*.dmg
+            release/Limber-linux-*.AppImage
+            release/Limber-linux-*.deb
+          if-no-files-found: ignore
+          retention-days: 14

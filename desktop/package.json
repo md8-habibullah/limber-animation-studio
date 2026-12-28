@@ -1,7 +1,7 @@
 {
   "name": "limber-desktop",
   "private": true,
-  "description": "What it takes to make the Windows app of Limber. It is kept apart, so working on Limber itself needs none of it.",
+  "description": "What it takes to make the app of Limber for Windows, Mac and Linux. It is kept apart, so working on Limber itself needs none of it.",
   "license": "MIT",
   "devDependencies": {
     "electron": "45.8.2",

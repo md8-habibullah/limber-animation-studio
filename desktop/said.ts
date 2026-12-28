@@ -12,7 +12,7 @@ export interface About {
 }
 /** A file that was opened from outside, such as by a double-click. */
 export interface Opened { readonly name: string; readonly data: Uint8Array; /** Where it is, for saving to it again. */ readonly place: string }
-export interface Newer { readonly version: string; readonly size: number; readonly notes: string }
+export interface Newer { readonly version: string; readonly size: number; readonly notes: string; /** Where its file is. */ readonly from: string; /** Limber installs it by itself. Otherwise the person does. */ readonly itself: boolean }
 
 /** What the page can ask for. Every answer is what was asked for, or an error in plain words. */
 export interface Asks {
@@ -27,7 +27,7 @@ export interface Asks {
   /** Everything is stored, so the window can close. */
   stored(set: null): void;
   newer(set: null): Newer | null;
-  /** Fetches the new version, starts its installer and closes the app. */
+  /** Fetches the new version, starts its installer and closes the app. Only on Windows. */
   update(set: null): void;
   /** Folders AI apps may use. Asks the person for another one if `add` is set. */
   folders(set: { add: boolean }): readonly string[];

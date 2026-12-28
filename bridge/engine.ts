@@ -25,8 +25,13 @@ export function browsers(env: NodeJS.ProcessEnv = process.env, platform: string 
 }
 const runs = (path: string) => { try { accessSync(path, process.platform === "win32" ? constants.F_OK : constants.X_OK); return true; } catch { return false; } };
 
+/**
+ * The file of a Linux AppImage, if this runs from one. Its inside lies in a new place at every start, so only the file can be
+ * started again. An AI app may be an AppImage too, and what it says about its own file must not be taken for ours.
+ */
+export const appImage = (env: NodeJS.ProcessEnv = process.env, program: string = process.execPath): string | null => env.APPIMAGE && env.APPDIR && program.startsWith(`${env.APPDIR}/`) ? env.APPIMAGE : null;
 /** The desktop app brings its own browser: itself. AI apps start it as plain Node, and this starts it as the app again. */
-const OWN = process.versions.electron && process.env.ELECTRON_RUN_AS_NODE && !process.env.LIMBER_BROWSER ? process.execPath : null;
+const OWN = process.versions.electron && process.env.ELECTRON_RUN_AS_NODE && !process.env.LIMBER_BROWSER ? appImage() ?? process.execPath : null;
 /** On Linux even a hidden window asks for a screen, and ends at once where there is none, such as on a server. */
 export const noScreen = (env: NodeJS.ProcessEnv = process.env, platform: string = process.platform): string[] => platform === "linux" && !env.DISPLAY && !env.WAYLAND_DISPLAY ? ["--ozone-platform=headless", "--use-angle=swiftshader"] : [];
 const ownArgs = (address: string) => [...(process.env.LIMBER_DESKTOP ? [process.env.LIMBER_DESKTOP] : []), ...noScreen(), `--hidden-page=${address}`];

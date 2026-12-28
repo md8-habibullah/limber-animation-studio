@@ -1,6 +1,6 @@
 {
   "name": "limber",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "private": true,
   "type": "module",
   "description": "Free 3D character animation studio for the browser and Windows: posing, auto-rigging, animation from video, and export to Blender, Godot, Unity and Unreal",
@@ -30,6 +30,7 @@
     "desktop": "node tools/desktop.mjs",
     "try-desktop": "node tools/try-desktop.mjs",
     "try-installer": "node tools/try-installer.mjs",
+    "try-package": "node tools/try-package.mjs",
     "engines": "node tools/engines/make.mjs",
     "library": "node tools/run-library.mjs",
     "look": "node tools/look.mjs",

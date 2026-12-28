@@ -5,6 +5,7 @@ import { basename, dirname, extname, join, relative, resolve, sep } from "node:p
 import { app, BrowserWindow, dialog, ipcMain, type IpcMainInvokeEvent, Menu, nativeTheme, net, protocol, screen, session, shell } from "electron";
 import { zipSync } from "fflate";
 import { readBlend } from "../bridge/blender";
+import { appImage } from "../bridge/engine";
 import { Folders } from "../bridge/folders";
 import { Guide } from "../bridge/guide";
 import { Home, homeOf, writeWhole } from "../bridge/home";
@@ -15,7 +16,7 @@ import { makeProgram } from "../bridge/program";
 import { DESKTOP } from "../bridge/wire";
 import { canOpen } from "../src/core/bundle";
 import { type About, type AskName, type Asks, CHANNEL, type Opened, type Start } from "./said";
-import { fetchInstaller, findNewer, type Found } from "./update";
+import { fetchInstaller, fileFor, findNewer, type Found } from "./update";
 
 /*
  * Limber as a program of its own. The window shows the same app as a browser would. This side adds what
@@ -29,21 +30,34 @@ protocol.registerSchemesAsPrivileged([{ scheme: SCHEME, privileges: { standard: 
 const given = (name: string) => { const found = process.argv.find((a) => a === name || a.startsWith(`${name}=`)); return found === undefined ? null : found.slice(name.length + 1); };
 /** Set when an AI app works while nobody has Limber open: the address of the page to run out of sight. */
 const HIDDEN = given("--hidden-page");
+/** Set when an AI app starts an AppImage, which only passes it on. */
+const FOR_AI = given("--for-ai") !== null;
 const home = new Home(homeOf());
 // Chromium keeps its own files here, beside Limber's and not among them. A hidden Limber must not share them with an open one.
-app.setPath("userData", join(home.folder, HIDDEN === null ? "app" : "app-hidden"));
+app.setPath("userData", join(home.folder, FOR_AI ? "app-ai" : HIDDEN === null ? "app" : "app-hidden"));
 app.setAppUserModelId("dev.habibullah.limber");
 const say = (text: string) => { process.stderr.write(`Limber: ${text}\n`); };
 
 /** The folder with the program for AI apps. The app's page lies in it too. */
 const AI = [join(process.resourcesPath, "ai"), join(import.meta.dirname, "../release/desktop/ai")].find((p) => existsSync(join(p, "limber.mjs")))!;
 const PAGE = join(AI, "app");
-/** AI apps start this very program as plain Node, so nobody has to install Node. */
-const START: Start = { command: process.execPath, args: [join(AI, "limber.mjs")], env: { ELECTRON_RUN_AS_NODE: "1", ...(!app.isPackaged && { LIMBER_DESKTOP: import.meta.dirname }) } };
+const IMAGE = appImage();
+/** AI apps start this very program as plain Node, so nobody has to install Node. An AppImage can be started only as a whole. */
+const START: Start = IMAGE ? { command: IMAGE, args: ["--for-ai"], env: {} } : { command: process.execPath, args: [join(AI, "limber.mjs")], env: { ELECTRON_RUN_AS_NODE: "1", ...(!app.isPackaged && { LIMBER_DESKTOP: import.meta.dirname }) } };
 
-if (HIDDEN !== null) runHidden(HIDDEN);
+if (FOR_AI) passOn();
+else if (HIDDEN !== null) runHidden(HIDDEN);
 else if (!app.requestSingleInstanceLock()) app.quit();
 else run();
+
+/** Starts the program for AI apps from inside an AppImage, and stays as long as it runs, because the files go when this ends. */
+function passOn(): void {
+  app.disableHardwareAcceleration();
+  const child = spawn(process.execPath, [join(AI, "limber.mjs"), ...process.argv.slice(process.argv.indexOf("--for-ai") + 1)], { stdio: "inherit", env: { ...process.env, ELECTRON_RUN_AS_NODE: "1" } });
+  child.once("error", () => app.exit(1));
+  child.once("exit", (code) => app.exit(code ?? 1));
+  app.on("will-quit", () => child.kill());
+}
 
 // Hidden, for an AI ---------------------------------------------------------------------------------
 function runHidden(address: string): void {
@@ -124,7 +138,7 @@ function run(): void {
       if (!known.has(place)) throw new Error("Limber writes only where you said.");
       try { writeWhole(place, data, 0o666); } catch (error) {
         const { code } = error as NodeJS.ErrnoException;
-        throw new Error(code === "ENOSPC" ? "The disk is full." : code === "EPERM" || code === "EACCES" || code === "EBUSY" ? `Windows did not let Limber write ${basename(place)}. It may be open in another program, or in a folder you may not write in.` : `${basename(place)} could not be written. ${(error as Error).message}`);
+        throw new Error(code === "ENOSPC" ? "The disk is full." : code === "EPERM" || code === "EACCES" || code === "EBUSY" ? `${process.platform === "win32" ? "Windows" : "This computer"} did not let Limber write ${basename(place)}. It may be open in another program, or in a folder you may not write in.` : `${basename(place)} could not be written. ${(error as Error).message}`);
       }
     },
     show: ({ place }) => { if (known.has(place)) shell.showItemInFolder(place); },
@@ -134,7 +148,7 @@ function run(): void {
     },
     ready: () => { up = true; const files = waiting; waiting = []; return files; },
     stored: () => { stored?.(); },
-    newer: async () => { newer = await findNewer(version, (url, set) => net.fetch(url, set), test()); return newer && { version: newer.version, size: newer.size, notes: newer.notes }; },
+    newer: async () => { newer = await findNewer(version, fileFor(process.platform, process.arch, Boolean(IMAGE)), (url, set) => net.fetch(url, set), test()); return newer && { version: newer.version, size: newer.size, notes: newer.notes, from: newer.from, itself: process.platform === "win32" }; },
     update: async () => {
       if (!newer) throw new Error("There is no newer version.");
       if (process.platform !== "win32" || !app.isPackaged) throw new Error("This copy was not installed with the Windows installer, so it is not updated from here. Get the new version from the project's page.");
@@ -167,7 +181,7 @@ function run(): void {
     const before = line;
     line = null;
     void (before?.close() ?? Promise.resolve()).then(() => {
-      line = makeProgram({ home, folders: aiFolders(), guide: new Guide(join(AI, "skills/limber")), version, program: START.args[0]!, app: PAGE, quiet: true, say }).line;
+      line = makeProgram({ home, folders: aiFolders(), guide: new Guide(join(AI, "skills/limber")), version, program: join(AI, "limber.mjs"), app: PAGE, quiet: true, say }).line;
       return line.open();
     }).catch((e: Error) => say(e.message));
   };
@@ -259,7 +273,8 @@ function run(): void {
   });
 
   void app.whenReady().then(async () => {
-    Menu.setApplicationMenu(null);
+    // A Mac gives copy, paste and quit their keys through this menu. The page hears a key first, and keeps those it uses.
+    Menu.setApplicationMenu(process.platform !== "darwin" ? null : Menu.buildFromTemplate([{ role: "appMenu" }, { role: "fileMenu" }, { label: "Edit", submenu: [{ role: "cut" }, { role: "copy" }, { role: "paste" }, { role: "selectAll" }] }, { role: "windowMenu" }]));
     nativeTheme.themeSource = "dark";
     protocol.handle(SCHEME, async (q) => {
       const url = new URL(q.url);

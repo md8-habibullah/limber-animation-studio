@@ -4,7 +4,7 @@
 
 <p align="center">
   <a href="https://md8-habibullah.github.io/limber-animation-studio/"><b>Open it in your browser</b></a> &nbsp;|&nbsp;
-  <a href="https://github.com/md8-habibullah/limber-animation-studio/releases/latest/download/Limber-Setup.exe"><b>Download for Windows</b></a> &nbsp;|&nbsp;
+  <a href="https://github.com/md8-habibullah/limber-animation-studio/releases/latest/download/Limber-Setup.exe"><b>Windows</b></a>, <a href="#on-a-mac"><b>Mac</b></a>, <a href="#on-linux"><b>Linux</b></a> &nbsp;|&nbsp;
   <a href="https://md8-habibullah.github.io/limber-animation-studio/about/"><b>Watch the film</b></a> &nbsp;|&nbsp;
   <a href="docs/manual/README.md"><b>Manual</b></a>
 </p>
@@ -37,6 +37,20 @@
 1. Download [Limber-Setup.exe](https://github.com/md8-habibullah/limber-animation-studio/releases/latest/download/Limber-Setup.exe) and open it.
 2. Windows may warn about an unknown publisher, because the installer is not signed. Choose **More info**, then **Run anyway**.
 3. Limber starts. Nothing else has to be installed, and it works without internet.
+
+### On a Mac
+
+You need macOS 13 (Ventura) or newer. **About This Mac**, in the Apple menu, says which chip yours has.
+
+1. Download Limber for a Mac with an [Apple chip (M1 or newer)](https://github.com/md8-habibullah/limber-animation-studio/releases/latest/download/Limber-mac-apple-silicon.dmg) or an [Intel chip](https://github.com/md8-habibullah/limber-animation-studio/releases/latest/download/Limber-mac-intel.dmg).
+2. Open the file and drag Limber to Applications. Then open Limber there.
+3. The first time, macOS says it cannot check Limber, because the app is not registered with Apple. Close that message, open **System Settings**, **Privacy & Security**, scroll down and press **Open Anyway**.
+
+### On Linux
+
+- **Ubuntu, Debian, Mint:** download the [.deb](https://github.com/md8-habibullah/limber-animation-studio/releases/latest/download/Limber-linux-x64.deb), then open it, or run `sudo apt install ./Limber-linux-x64.deb` in its folder.
+- **Fedora, Arch, openSUSE and others:** download the [AppImage](https://github.com/md8-habibullah/limber-animation-studio/releases/latest/download/Limber-linux-x64.AppImage), allow it to run (`chmod +x Limber-linux-x64.AppImage`, or in the file's properties), and open it. Nothing is installed.
+- **ARM computers:** [.deb](https://github.com/md8-habibullah/limber-animation-studio/releases/latest/download/Limber-linux-arm64.deb) and [AppImage](https://github.com/md8-habibullah/limber-animation-studio/releases/latest/download/Limber-linux-arm64.AppImage).
 
 ### In a browser
 
@@ -152,7 +166,7 @@ More is in [the manual](docs/manual/trouble.md). For anything else, [open an iss
 - Exported files are read back and compared, and opened in Blender and Godot by [automatic checks](docs/ENGINE-CHECKS.md). Unity, Unreal and Maya still need people to look. Reports are welcome.
 - Making a skeleton works for bodies with two arms and two legs, and for animals on four legs. It is least sure of figures with a very large head, a cape, or arms pressed to the body.
 - An AI can misjudge a movement. Look at the result before you use it. Working with an AI has been tried with Claude Code. The other AI apps use the same standard and were set up from their own documentation.
-- Blender's own `.blend` files open in the Windows app when Blender is installed. In a browser, export a GLB from Blender instead.
+- Blender's own `.blend` files open in the installed app when Blender is on the same computer. In a browser, export a GLB from Blender instead.
 
 ## Host it
 

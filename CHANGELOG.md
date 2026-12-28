@@ -1,5 +1,22 @@
 # Changes
 
+## 1.1.0, 2026-12-28
+
+Limber for Mac and Linux. It is the same app as on Windows, and works without internet.
+
+| Your computer | Download |
+|---|---|
+| Windows 10 or 11 | [Limber-Setup.exe](https://github.com/md8-habibullah/limber-animation-studio/releases/latest/download/Limber-Setup.exe) |
+| Mac with an Apple chip, M1 or newer | [Limber-mac-apple-silicon.dmg](https://github.com/md8-habibullah/limber-animation-studio/releases/latest/download/Limber-mac-apple-silicon.dmg) |
+| Mac with an Intel chip | [Limber-mac-intel.dmg](https://github.com/md8-habibullah/limber-animation-studio/releases/latest/download/Limber-mac-intel.dmg) |
+| Ubuntu, Debian, Mint | [Limber-linux-x64.deb](https://github.com/md8-habibullah/limber-animation-studio/releases/latest/download/Limber-linux-x64.deb) |
+| Fedora, Arch and other Linux | [Limber-linux-x64.AppImage](https://github.com/md8-habibullah/limber-animation-studio/releases/latest/download/Limber-linux-x64.AppImage) |
+| Linux on ARM | [.deb](https://github.com/md8-habibullah/limber-animation-studio/releases/latest/download/Limber-linux-arm64.deb) or [AppImage](https://github.com/md8-habibullah/limber-animation-studio/releases/latest/download/Limber-linux-arm64.AppImage) |
+| Anything with Chrome, Edge or Brave | [Open it in the browser](https://md8-habibullah.github.io/limber-animation-studio/) |
+
+- The apps are not signed, so Windows and macOS warn at the first start. The [manual](https://github.com/md8-habibullah/limber-animation-studio/blob/main/docs/manual/start.md) shows what to press.
+- On a Mac and Linux, **Look for a new version** gives the link to the file that fits the computer. On Windows it installs the new version by itself, as before.
+
 ## 1.0.0, 2026-12-28
 
 The first full release. The app works as in 0.4.3, so projects, saved animations and settings stay as they are.

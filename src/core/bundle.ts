@@ -16,7 +16,7 @@ const PARTS = ["bin", "mtl"];
 
 /** What to do about well-known files that cannot be read here. */
 const ELSEWHERE: Record<string, string> = {
-  blend: "Open it in Blender and use File, Export, glTF 2.0. The Windows app opens it directly when Blender is installed.",
+  blend: "Open it in Blender and use File, Export, glTF 2.0. The installed app opens it directly when Blender is on the computer.",
   max: "Open it in 3ds Max and export it as FBX.",
   ma: "Open it in Maya and export it as FBX.",
   mb: "Open it in Maya and export it as FBX.",

@@ -34,37 +34,36 @@ jobs:
         run: |
           awk -v v="${TAG#v}" '/^## /{on = index($2, v ",") == 1} on && !/^## /' CHANGELOG.md > notes.md
           test -s notes.md
-      # It stays a draft until the Windows app is in it, so nobody finds a release without its installer.
+      # It stays a draft until all the apps are in it, so nobody finds a release without them.
       - name: Make the release, or add the files to the one that is there
         run: |
           gh release view "$TAG" > /dev/null 2>&1 || gh release create "$TAG" --title "Limber ${TAG#v}" --notes-file notes.md --verify-tag --draft
           gh release upload "$TAG" release/limber.mcpb release/limber-ai.zip release/limber-skill.zip --clobber
 
-  # The Windows app, built and tried on a Windows computer, then added to the same release, which everyone sees from then on.
-  windows:
-    needs: release
-    runs-on: windows-latest
-    timeout-minutes: 25
+  # The apps for Windows, Mac and Linux, each built and tried on a computer of its kind.
+  apps:
+    if: github.repository == 'md8-habibullah/limber-animation-studio'
+    uses: ./.github/workflows/desktop.yml
+    permissions:
+      contents: read
+
+  # Only when every one of them works, all are added to the release, and everyone sees it from then on.
+  publish:
+    needs: [release, apps]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
     env:
       GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
       TAG: ${{ github.ref_name }}
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
+      - uses: actions/download-artifact@v8
         with:
-          node-version: 26
-          cache: npm
-      - run: npm ci
-      - run: npm ci
-        working-directory: desktop
-      - run: npm run pack
-      - name: The installer, and one of a version that does not exist yet
-        shell: bash
+          pattern: app-*
+          path: apps
+          merge-multiple: true
+      - name: All of them have to be there
         run: |
-          mkdir try
-          LIMBER_VERSION=99.0.0 npm run desktop -- installer
-          mv release/Limber-Setup.exe try/newer.exe
-          npm run desktop -- installer
-      - run: npm run try-installer -- release/Limber-Setup.exe try/newer.exe 99.0.0
-      - run: gh release upload "$TAG" release/Limber-Setup.exe --clobber && gh release edit "$TAG" --draft=false
-        shell: bash
+          cd apps && ls -l
+          for f in Limber-Setup.exe Limber-mac-apple-silicon.dmg Limber-mac-intel.dmg Limber-linux-{x64,arm64}.{AppImage,deb}; do test -s "$f"; done
+      - run: gh release upload "$TAG" apps/* --clobber && gh release edit "$TAG" --draft=false
