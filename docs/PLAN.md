@@ -2,7 +2,7 @@
 
 What gets built after version 0.1.0, in what order, and how we know each part is finished. Agreed points are under "Decided". Points that need an answer are under "Still open".
 
-**Where we are:** all stages are built, except the level "Better" of stage 6. Stages 0 and 1 came with version 0.2.0, stage 2 with 0.3.0, and stages 3 to 8 with 0.4.0. Version 0.4.1 adds animals that bring their own skeleton, 0.4.2 repairs the way the Windows app is published, 0.4.3 adds help for newcomers inside the app, 1.0.0 is the same app as the first full release, and 1.1.0 adds the app for Mac and Linux.
+**Where we are:** all stages are built, except the level "Better" of stage 6. Stages 0 and 1 came with version 0.2.0, stage 2 with 0.3.0, and stages 3 to 8 with 0.4.0. Version 0.4.1 adds animals that bring their own skeleton, 0.4.2 repairs the way the Windows app is published, 0.4.3 adds help for newcomers inside the app, 1.0.0 is the same app as the first full release, and 1.1.1 adds the app for Mac and Linux.
 
 ## Decided
 

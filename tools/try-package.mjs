@@ -19,11 +19,11 @@ const began = Date.now();
 let wrong = 0;
 const check = (what, good, seen = "") => { if (!good) wrong++; console.log(`${((Date.now() - began) / 1000).toFixed(1).padStart(6)} s  ${good ? "ok   " : "WRONG"} ${what}${good ? "" : `\n          ${String(seen).slice(0, 1500)}`}`); return good; };
 const run = (program, ...args) => { const r = spawnSync(program, args, { encoding: "utf8", timeout: 240_000 }); return { good: r.status === 0, said: `${r.stdout ?? ""}${r.stderr ?? ""}${r.error ?? ""}`.trim() }; };
-const use = (what, program, more = {}) => { const r = spawnSync(process.execPath, [join(root, "tools/try-desktop.mjs"), program], { stdio: "inherit", timeout: 420_000, env: { ...process.env, ...more } }); check(what, r.status === 0, r.status ?? r.signal); };
+const use = (what, program, more = {}) => { const r = spawnSync(process.execPath, [join(root, "tools/try-desktop.mjs"), program], { stdio: "inherit", timeout: 420_000 * (Number(process.env.LIMBER_PATIENCE) || 1), env: { ...process.env, ...more } }); check(what, r.status === 0, r.status ?? r.signal); };
 
 if (process.platform === "linux") {
   const name = join(root, `release/Limber-linux-${process.arch}`);
-  let r = run("sudo", "apt-get", "install", "-y", "--no-install-recommends", `${name}.deb`);
+  let r = run("sudo", "apt-get", "-o", "Acquire::Retries=3", "-o", "Acquire::http::Timeout=15", "install", "-y", "--no-install-recommends", `${name}.deb`);
   if (check("the .deb installs, with what it needs", r.good && existsSync("/opt/Limber/limber"), r.said.slice(-1500))) {
     check("it can be started by its name", run("which", "limber").good);
     const entry = readFileSync("/usr/share/applications/limber.desktop", "utf8");

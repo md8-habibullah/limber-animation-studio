@@ -8,6 +8,8 @@ import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
 
 const wait = (ms) => new Promise((ok) => setTimeout(ok, ms));
+/** How many times longer than usual to wait for things, on a computer that is known to be slow. */
+export const PATIENCE = Number(process.env.LIMBER_PATIENCE) || 1;
 
 /** Talks to a browser, or to a program built on one, over its debugging address. */
 export async function drive(address, { width = 1500, height = 900, guided = false } = {}) {
@@ -74,7 +76,7 @@ export async function drive(address, { width = 1500, height = 900, guided = fals
     /** Waits until the page has drawn what was last asked of it. */
     async drawn() { await wait(110); await page.run("for (let n = 0; n < 3; n++) await new Promise((ok) => requestAnimationFrame(ok));"); },
     async until(test, what = test, ms = 15_000) {
-      for (const end = Date.now() + ms; Date.now() < end; await wait(80)) if (await page.run(`return Boolean(${test})`)) return;
+      for (const end = Date.now() + ms * PATIENCE; Date.now() < end; await wait(80)) if (await page.run(`return Boolean(${test})`)) return;
       throw new Error(`Waited too long for: ${what}`);
     },
     async mouse(type, x, y, more = {}) { await call("Input.dispatchMouseEvent", { type, x, y, button: "left", buttons: type === "mouseReleased" ? 0 : 1, clickCount: 1, ...more }); },
@@ -142,7 +144,7 @@ export async function drive(address, { width = 1500, height = 900, guided = fals
   };
   /** The window that is there already. */
   const first = async (ms = 20_000) => {
-    for (const end = Date.now() + ms; Date.now() < end; await wait(100)) {
+    for (const end = Date.now() + ms * PATIENCE; Date.now() < end; await wait(100)) {
       const found = (await send("Target.getTargets")).targetInfos.find((t) => t.type === "page");
       if (!found) continue;
       const page = await attach(found.targetId);

@@ -24,7 +24,7 @@ jobs:
           cache: npm
       - name: The tag must be the version in package.json
         run: test "$TAG" = "v$(node -p 'require("./package.json").version')"
-      - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg
+      - run: .github/apt.sh ffmpeg
       - run: npm ci
       - run: npm run check
       - run: npm test
@@ -43,7 +43,7 @@ jobs:
   # The apps for Windows, Mac and Linux, each built and tried on a computer of its kind.
   apps:
     if: github.repository == 'md8-habibullah/limber-animation-studio'
-    uses: ./.github/workflows/desktop.yml
+    uses: ./.github/workflows/apps.yml
     permissions:
       contents: read
 

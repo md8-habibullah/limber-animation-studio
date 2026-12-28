@@ -5,6 +5,7 @@
  * On Linux it runs without a screen. LIMBER_LOUD=1 shows what the app itself says.
  * LIMBER_FLAT=1 is for a computer that has no 3D at all, such as GitHub's Intel Macs: the app has to say so
  * and do the rest. Should there be 3D after all, everything is tried. On Linux it makes the app go without.
+ * LIMBER_PATIENCE=6 waits six times as long for everything. LIMBER_SHOTS=<folder> keeps pictures of the window.
  */
 import { spawn } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -15,7 +16,7 @@ import { fileURLToPath } from "node:url";
 import { Client } from "@modelcontextprotocol/client";
 import { StdioClientTransport } from "@modelcontextprotocol/client/stdio";
 import { unzipSync } from "fflate";
-import { drive } from "./browser.mjs";
+import { drive, PATIENCE } from "./browser.mjs";
 import { mannequin } from "./samples.mjs";
 
 const root = resolve(fileURLToPath(import.meta.url), "../..");
@@ -32,7 +33,7 @@ const files = join(place, "files ü 動");
 mkdirSync(files);
 const env = { ...process.env, LIMBER_HOME: join(place, "own"), LIMBER_TRY: files };
 delete env.ELECTRON_RUN_AS_NODE;
-const wait = (ms) => new Promise((ok) => setTimeout(ok, ms));
+const wait = (ms) => new Promise((ok) => setTimeout(ok, ms * PATIENCE));
 const began = Date.now();
 let wrong = 0;
 const check = (what, good, seen = "") => { if (!good) wrong++; console.log(`${((Date.now() - began) / 1000).toFixed(1).padStart(5)} s  ${good ? "ok   " : "WRONG"} ${what}${good ? "" : `\n         ${String(seen).slice(0, 900)}`}`); };
@@ -47,10 +48,10 @@ async function start(...words) {
   const address = await new Promise((ok, fail) => {
     app.stderr.on("data", (d) => { said += d; if (process.env.LIMBER_LOUD) process.stderr.write(d); const found = /DevTools listening on (ws:\S+)/.exec(said); if (found) ok(found[1]); });
     void gone.then((code) => fail(new Error(`The app ended with ${code}. ${said.slice(-600)}`)));
-    setTimeout(() => fail(new Error(`The app did not start. ${said.slice(-600)}`)), 40_000).unref();
+    setTimeout(() => fail(new Error(`The app did not start. ${said.slice(-600)}`)), 40_000 * PATIENCE).unref();
   });
-  const driver = await drive(address);
-  const page = await driver.first(40_000);
+  const driver = await drive(address, { guided: true });
+  const page = now = await driver.first(40_000);
   await page.until("document.querySelector('.fatal') || document.body.dataset.ready && document.title.includes('in Limber')", "the studio to be there", 40_000);
   const fatal = await page.run("return document.querySelector('.fatal')?.textContent ?? null");
   if (fatal !== null && !flat) throw new Error(fatal);
@@ -59,7 +60,7 @@ async function start(...words) {
 async function asAi(name) {
   const client = new Client({ name, version: "1" });
   await client.connect(new StdioClientTransport({ command: forAi.command, args: [...(forAi.args[0] === "--for-ai" ? headless : []), ...forAi.args, "--folder", files], env: { ...env, ...forAi.env }, stderr: process.env.LIMBER_LOUD ? "inherit" : "ignore" }));
-  return { client, call: async (tool, args = {}) => { const { content, isError } = await client.callTool({ name: tool, arguments: args }, { timeout: 300_000 }); return { text: content.filter((c) => c.type === "text").map((c) => c.text).join("\n"), pictures: content.filter((c) => c.type === "image").length, failed: Boolean(isError) }; } };
+  return { client, call: async (tool, args = {}) => { const { content, isError } = await client.callTool({ name: tool, arguments: args }, { timeout: 300_000 * PATIENCE }); return { text: content.filter((c) => c.type === "text").map((c) => c.text).join("\n"), pictures: content.filter((c) => c.type === "image").length, failed: Boolean(isError) }; } };
 }
 /** The window in use, for a picture of it when something goes wrong. */
 let now = null;
@@ -68,7 +69,6 @@ const title = (page) => page.run("return document.title");
 use: try {
   writeFileSync(join(files, "Hero.glb"), mannequin());
   let { page, quit, app, gone, driver, fatal } = await start();
-  now = () => page;
   check("starts, with the page in its own place", (await page.run("return location.href")).startsWith("limber://app/"));
   forAi = await page.run("return limberDesktop.about.start");
   check("tells AI apps to start a file that stays where it is", existsSync(forAi.command) && !forAi.command.includes("/.mount_") && (!installed || resolve(forAi.command) === program), JSON.stringify(forAi));
@@ -116,7 +116,7 @@ use: try {
   page.call("Page.crash").catch(() => {});
   // It is the same window before and after, and before it goes it still answers.
   await page.until("!document.body.dataset.crashing", "the crash", 60_000).catch(() => {});
-  page = await driver.first();
+  page = now = await driver.first();
   await page.until("document.body.dataset.ready && document.title.includes('in Limber')", "the page to come back", 30_000);
   check("comes back after a crash, with what was on the stage", (await title(page)).includes("Jog") && await page.run("return document.querySelector('.note')?.textContent.includes('start again')"), `${was} / ${await title(page)}`);
 
@@ -164,7 +164,12 @@ use: try {
   check("closes again", (await quit()) !== "late");
 } catch (error) {
   check("no surprise", false, error.stack);
-  if (process.env.LIMBER_SHOTS) await now?.().shot(join(process.env.LIMBER_SHOTS, "desktop-wrong.png")).catch(() => {});
+  // What the window was at, unless it is too busy to say.
+  const asked = now?.run(`const g = document.createElement("canvas").getContext("webgl2"), i = g?.getExtension("WEBGL_debug_renderer_info"), parts = performance.getEntriesByType("resource");
+    return { title: document.title, state: document.readyState, ready: document.body?.dataset.ready ?? "no", text: document.body?.innerText.slice(0, 200), "3D": g ? String(g.getParameter(i ? i.UNMASKED_RENDERER_WEBGL : g.RENDERER)) : "none",
+      seconds: Math.round(performance.now() / 1000), parts: parts.length, "last part": parts.at(-1)?.name.split("/").at(-1), "came at": Math.round((parts.at(-1)?.responseEnd ?? 0) / 1000) };`);
+  console.log("         The window:", await Promise.race([asked, new Promise((ok) => setTimeout(ok, 20_000, "no answer for 20 s"))]).catch((e) => e.message), now?.problems ?? []);
+  if (process.env.LIMBER_SHOTS) await Promise.race([now?.shot(join(process.env.LIMBER_SHOTS, "desktop-wrong.png")), new Promise((ok) => setTimeout(ok, 20_000))]).catch(() => {});
 } finally {
   for (const app of running) app.kill();
   await wait(700);

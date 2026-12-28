@@ -1,8 +1,8 @@
 # Changes
 
-## 1.1.0, 2026-12-28
+## 1.1.1, 2026-12-28
 
-Limber for Mac and Linux, and a welcome for everyone who is new.
+Limber for Mac and Linux, and a welcome for everyone who is new. Version 1.1.0 was held back by a test, so all of it comes with this one.
 
 | Your computer | Download |
 |---|---|
@@ -18,6 +18,7 @@ Limber for Mac and Linux, and a welcome for everyone who is new.
 - When the page is loaded again in the middle, the look around and the first animation go on at the same step.
 - Limber starts in a browser that blocks storage. Before, it did not start there.
 - The app starts on a computer without a working graphics driver too: the processor draws instead, which is slower. If there is no 3D at all, it says so and tells what to do.
+- On an Intel Mac, a test installed and started the app and used its program for AI apps. The computer for that test has no 3D graphics, so the studio itself has not been seen on a real Intel Mac yet.
 - The apps are not signed, so Windows and macOS warn at the first start. The [manual](https://github.com/md8-habibullah/limber-animation-studio/blob/main/docs/manual/start.md) shows what to press.
 - On a Mac and Linux, **Look for a new version** gives the link to the file that fits the computer. On Windows it installs the new version by itself, as before.
 

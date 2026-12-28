@@ -1,0 +1,87 @@
+# Builds the apps for Windows, Mac and Linux, and uses each one as a person would: install, use, remove. On Windows also an update to a made-up newer version.
+# The release makes its files here, and so does every change to the app, so what people download went through the same tests.
+name: Apps, for other workflows
+
+on:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            desktop/package-lock.json
+      - run: npm ci
+      - run: npm ci
+        working-directory: desktop
+      - run: npx tsc -p desktop
+      - run: npm run pack
+      - name: The installer, and one of a version that does not exist yet
+        shell: bash
+        run: |
+          mkdir try
+          LIMBER_VERSION=99.0.0 npm run desktop -- installer
+          mv release/Limber-Setup.exe try/newer.exe
+          npm run desktop -- installer
+      - run: npm run try-installer -- release/Limber-Setup.exe try/newer.exe 99.0.0
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: app-windows
+          path: release/Limber-Setup.exe
+          if-no-files-found: ignore
+          retention-days: 14
+
+  # Each on a computer of its own kind.
+  others:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: linux, on: ubuntu-latest }
+          - { name: linux-arm, on: ubuntu-24.04-arm }
+          - { name: mac, on: macos-latest }
+          - { name: mac-intel, on: macos-15-intel }
+    name: ${{ matrix.name }}
+    runs-on: ${{ matrix.on }}
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            desktop/package-lock.json
+      - run: npm ci
+      - run: npm ci
+        working-directory: desktop
+      # A page is made to crash on purpose, and Ubuntu would take minutes to write down all of its memory.
+      - if: runner.os == 'Linux'
+        run: sudo sysctl -w kernel.core_pattern=core && sudo systemctl stop apport.service || true
+      - run: npm run pack
+      - run: npm run desktop -- installer
+      - run: ulimit -c 0 && npm run try-package
+        env:
+          LIMBER_LOUD: 1
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: app-${{ matrix.name }}
+          path: |
+            release/Limber-mac-*.dmg
+            release/Limber-linux-*.AppImage
+            release/Limber-linux-*.deb
+          if-no-files-found: ignore
+          retention-days: 14
