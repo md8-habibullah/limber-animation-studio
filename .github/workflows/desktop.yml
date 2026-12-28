@@ -1,4 +1,5 @@
 # Builds the apps for Windows, Mac and Linux, and uses each one as a person would: install, use, remove. On Windows also an update to a made-up newer version.
+# GitHub's Intel Macs have no 3D, so that app is used in full on a Mac with an Apple chip, which can run it too.
 # To try a change before it is on main, push it to a branch whose name begins with "try/".
 name: Desktop apps
 
@@ -92,3 +93,23 @@ jobs:
             release/Limber-linux-*.deb
           if-no-files-found: ignore
           retention-days: 14
+
+  # The very file that people download for Intel Macs.
+  mac-intel-in-use:
+    needs: others
+    runs-on: macos-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+          cache: npm
+      - run: npm ci
+      - uses: actions/download-artifact@v8
+        with:
+          name: app-mac-intel
+          path: release
+      - run: ulimit -c 0 && npm run try-package -- intel
+        env:
+          LIMBER_LOUD: 1

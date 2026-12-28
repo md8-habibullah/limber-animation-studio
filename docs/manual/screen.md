@@ -21,7 +21,7 @@
 
 - **Point at anything** for a moment to read what it does and which key does the same.
 - **How to**, on the head of each panel, opens a card with the steps. The same red numbers lie on the real buttons, and a step gets a tick when you have done it. The card goes along when you change the tool. Drag it by its head if it is in the way, and press **How to** again to close it.
-- **Help**, at the top, holds the guide to your first animation, this manual and the list of all keys.
+- **Help**, at the top, holds the welcome with its ways to begin, a look around, the guide to your first animation, this manual and the list of all keys.
 - **F1** opens this manual on the page about whatever is under the pointer.
 
 ![The steps of How to beside the character, and the same numbers on the buttons](images/screen-how-to.webp)

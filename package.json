@@ -34,6 +34,7 @@
     "engines": "node tools/engines/make.mjs",
     "library": "node tools/run-library.mjs",
     "look": "node tools/look.mjs",
+    "look-welcome": "node tools/look-welcome.mjs",
     "manual": "node tools/manual.mjs",
     "media": "node tools/media.mjs"
   },

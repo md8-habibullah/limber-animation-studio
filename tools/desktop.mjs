@@ -46,6 +46,8 @@ if (what === "installer") {
   const { build, Platform, Arch } = need("electron-builder");
   const { platform, arch } = process;
   const [name, to, kinds] = platform === "win32" ? ["Limber-Setup", Platform.WINDOWS, ["nsis"]] : platform === "darwin" ? [`Limber-mac-${arch === "arm64" ? "apple-silicon" : "intel"}`, Platform.MAC, ["dmg"]] : [`Limber-linux-${arch}`, Platform.LINUX, ["AppImage", "deb"]];
+  // The maker leaves the signature out for a pull request, to guard a certificate. Ours needs none, and an app without it would fail its tests.
+  process.env.CSC_FOR_PULL_REQUEST = "true";
   const artifactName = `${name}.\${ext}`;
   const files = await build({
     targets: to.createTarget(kinds, Arch[arch]), projectDir: at("desktop"), publish: "never",

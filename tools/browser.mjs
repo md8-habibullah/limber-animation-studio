@@ -94,6 +94,12 @@ export async function drive(address, { width = 1500, height = 900, guided = fals
       if (!at) throw new Error(`There is no "${text}" to press.`);
       await page.click(...at);
     },
+    /** Puts away what welcomes somebody new, as they would. */
+    async skipWelcome() {
+      await page.until("document.querySelector('.welcome[open]')", "the welcome of a first start");
+      await page.press("Skip", ".welcome");
+      await page.until("!document.querySelector('.welcome[open]')", "the welcome to go");
+    },
     async key(key, code = key, modifiers = 0) {
       for (const type of ["keyDown", "keyUp"]) await call("Input.dispatchKeyEvent", { type, key, code, modifiers, ...(key === "Escape" && { windowsVirtualKeyCode: 27 }), ...(key === "Enter" && { windowsVirtualKeyCode: 13, ...(type === "keyDown" && { text: "\r" }) }) });
     },

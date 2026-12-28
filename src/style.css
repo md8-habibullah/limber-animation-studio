@@ -10,6 +10,10 @@
   --blue: #7fb8da;
   --red: #e0523f;
   --red-deep: #c23d2b;
+  /* What floats over the work: soft, and the work shines through. Dark enough to be read even over the white timeline. */
+  --glass: rgb(50 55 61 / 0.58);
+  --glass-edge: rgb(255 255 255 / 0.16);
+  --glass-up: rgb(255 255 255 / 0.09);
   color-scheme: dark;
   font: 500 14px/1.4 Barlow, sans-serif;
   font-variant-numeric: tabular-nums;
@@ -385,7 +389,7 @@ button.tile[aria-pressed="true"] { color: var(--text); background: var(--well); 
 .popover:popover-open { display: grid; gap: 14px; }
 .note { position: absolute; left: 50%; bottom: 16px; translate: -50%; max-width: min(520px, 90%); padding: 9px 14px; background: var(--paper); color: var(--ink); border-radius: 5px; }
 .note.bad { box-shadow: inset 4px 0 var(--red); }
-.fatal { padding: 40px; }
+.fatal { grid-area: 1 / 1 / -1 / -1; place-self: center; max-width: 52ch; padding: 24px; font-size: 15px; line-height: 1.6; }
 
 .ai-button { flex: none; gap: 8px; }
 .ai-button i, .lamp { width: 9px; height: 9px; flex: none; border-radius: 50%; border: 1.5px solid var(--soft); }
@@ -488,32 +492,70 @@ progress { width: 100%; height: 8px; accent-color: var(--blue); }
 /* Steps on a card, with their numbers on the real controls. */
 .dock-head .how { opacity: 1; min-height: 20px; padding: 0 8px; font-size: 13px; line-height: 1.2; color: var(--blue); }
 .dock-head .how:is(:hover, [aria-pressed="true"]) { color: var(--ink); background: var(--paper); }
-.guide { position: fixed; inset: auto; margin: 0; width: 296px; max-height: calc(100dvh - 20px); overflow: auto; padding: 12px 14px 12px; color: var(--ink); background: var(--paper); border: 0; border-radius: 7px; box-shadow: 0 12px 30px rgb(0 0 0 / 0.4); }
+.guide, .welcome { color: var(--text); background: var(--glass); border: 1px solid var(--glass-edge); border-radius: 16px; box-shadow: 0 18px 50px rgb(0 0 0 / 0.35), inset 0 1px rgb(255 255 255 / 0.08); backdrop-filter: blur(22px) saturate(1.5) brightness(0.8); }
+@media (prefers-reduced-transparency: reduce) { .guide, .welcome { background: var(--desk); backdrop-filter: none; } }
+.guide { position: fixed; inset: auto; margin: 0; width: 304px; max-height: calc(100dvh - 20px); overflow: auto; padding: 14px 16px; }
 .guide:popover-open { display: grid; gap: 10px; }
 .guide header { display: flex; align-items: center; justify-content: space-between; min-height: 24px; cursor: grab; touch-action: none; }
 .guide header button { min-height: 24px; padding: 0 3px; margin-right: -5px; }
 .guide header .icon { width: 16px; height: 16px; }
-.guide .quiet-button { color: #3f4a52; }
-.guide .quiet-button:hover { color: var(--ink); background: #d3d9d8; }
+.guide .quiet-button { color: var(--soft); }
+.guide .quiet-button:hover { color: var(--text); background: var(--glass-up); }
 .guide ol { display: grid; gap: 1px; margin: 0 -6px; }
 .guide li button { display: grid; grid-template-columns: 24px 1fr; gap: 8px; align-items: start; justify-content: start; width: 100%; min-height: 0; padding: 5px 6px; color: inherit; text-align: left; background: none; border-color: transparent; }
-.guide li button:hover { background: #d9dedd; }
+.guide li button { border-radius: 8px; }
+.guide li button:hover { background: var(--glass-up); }
 .guide b { font-weight: 600; }
-.guide li.done { color: #59636a; }
-.guide small { margin-left: auto; padding-right: 8px; font-size: 13px; color: #4b555c; }
+.guide li.done { color: var(--soft); }
+.guide small { margin-left: auto; padding-right: 8px; font-size: 13px; color: var(--soft); }
 .track { display: flex; gap: 4px; }
-.track span { flex: 1; height: 4px; background: #c5cccb; border-radius: 2px; }
-.track .done { background: var(--red-deep); }
+.track span { flex: 1; height: 4px; background: rgb(255 255 255 / 0.2); border-radius: 2px; transition: background 0.25s; }
+.track .done { background: var(--red); }
 .guide i, .guide-marks i { display: grid; place-items: center; width: 24px; height: 24px; font: 600 14px/1 Barlow, sans-serif; color: #fff; background: var(--red-deep); border-radius: 50%; }
 .guide i { width: 21px; height: 21px; font-size: 13px; }
-.guide li.done i { background: #6d7980; }
-.guide .good { padding-top: 9px; border-top: 1px solid #c5cccb; }
-.guide .hint { color: #4b555c; }
+.guide li.done i { background: rgb(255 255 255 / 0.22); }
+.guide .good { padding-top: 9px; border-top: 1px solid var(--glass-edge); }
 .guide > .buttons > .quiet-button { margin-left: -8px; }
-.guide > .buttons > button:not(.primary, .quiet-button) { color: var(--ink); background: #d3d9d8; border-color: #b4bdbc; }
+.guide > .buttons > button { border-radius: 9px; }
+.guide > .buttons > button:not(.primary, .quiet-button) { background: var(--glass-up); border-color: var(--glass-edge); }
+.guide > .buttons > button:not(.primary, .quiet-button):hover { background: rgb(255 255 255 / 0.18); }
 .guide-marks { position: fixed; inset: 0; width: auto; height: auto; margin: 0; padding: 0; overflow: hidden; background: none; border: 0; pointer-events: none; }
+.guide > .buttons:has(.next-stop) { flex-wrap: nowrap; }
+/* The place that is shown stays bright, and all the rest steps back. */
+.guide-marks .frame { position: absolute; border: 2px solid var(--red); border-radius: 12px; box-shadow: 0 0 0 200vmax rgb(20 23 26 / 0.42), 0 0 24px 4px rgb(224 82 63 / 0.35); }
+/* The pointer may rest on the library meanwhile. */
+body:has(.guide-marks:popover-open > .frame:not([hidden])) .moving { display: none; }
 .guide-marks i { position: absolute; border: 2px solid #fff; box-shadow: 0 1px 5px rgb(0 0 0 / 0.5); }
 @media (prefers-reduced-motion: no-preference) {
+  .guide-marks .frame { transition: 0.25s ease-out; transition-property: left, top, width, height; }
   .guide-marks .next { animation: nudge 1.6s ease-in-out infinite; }
   @keyframes nudge { 50% { box-shadow: 0 0 0 7px rgb(224 82 63 / 0.35); } }
+}
+
+/* The first thing a person sees. It stands beside the character, which walks meanwhile. */
+.welcome { width: min(450px, calc(100vw - 24px)); max-height: calc(100dvh - 16px); margin: auto auto auto max(24px, 4vw); padding: 26px 26px 18px; overflow: auto; border-radius: 22px; }
+.welcome[open] { display: grid; gap: 14px; }
+.welcome::backdrop { background: rgb(20 23 26 / 0.3); }
+.welcome h1 { margin: 0; font-size: 32px; font-weight: 600; line-height: 1.1; letter-spacing: -0.012em; }
+.welcome > p { font-size: 16px; line-height: 1.45; }
+.welcome h2 { margin-top: 4px; }
+.welcome ul { display: grid; gap: 8px; }
+.welcome li button { display: grid; grid-template-columns: 26px 1fr; gap: 14px; align-items: center; justify-content: start; width: 100%; padding: 10px 14px; text-align: left; border-radius: 13px; }
+.welcome li button:not(.primary) { background: var(--glass-up); border-color: rgb(255 255 255 / 0.1); }
+.welcome li button:not(.primary):hover { background: rgb(255 255 255 / 0.17); border-color: rgb(255 255 255 / 0.24); }
+.welcome li .icon { width: 26px; height: 26px; }
+.welcome li span { display: grid; gap: 1px; }
+.welcome li b { font-size: 16px; font-weight: 600; }
+.welcome li small { font-size: 14px; font-weight: 500; color: #d3d9dc; white-space: normal; }
+.welcome li .primary small { color: #fff; }
+.welcome footer { display: flex; align-items: center; justify-content: space-between; gap: 12px; color: #d3d9dc; }
+.welcome .skip { background: none; border-color: rgb(255 255 255 / 0.3); border-radius: 10px; }
+.welcome .skip:hover { background: var(--glass-up); }
+.welcome :focus-visible { outline: 2px solid rgb(255 255 255 / 0.75); outline-offset: 2px; }
+/* Where there is no room beside the character, it stands in the middle. */
+@media (max-width: 1240px) { .welcome { margin: auto; } }
+@media (max-height: 640px) { .welcome { padding: 18px 22px 14px; } .welcome[open] { gap: 9px; } .welcome h1 { font-size: 27px; } .welcome li button { padding-block: 6px; } }
+@media (prefers-reduced-motion: no-preference) {
+  .guide, .welcome, .welcome::backdrop { transition: opacity 0.25s ease-out, translate 0.25s ease-out; }
+  @starting-style { .guide:popover-open, .welcome[open] { opacity: 0; translate: 0 10px; } .welcome[open]::backdrop { opacity: 0; } }
 }

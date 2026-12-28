@@ -3,6 +3,8 @@
  *   node tools/try-desktop.mjs                    the app as `node tools/desktop.mjs` built it
  *   node tools/try-desktop.mjs <its program>      an installed one, or a Linux AppImage
  * On Linux it runs without a screen. LIMBER_LOUD=1 shows what the app itself says.
+ * LIMBER_FLAT=1 is for a computer that has no 3D at all, such as GitHub's Intel Macs: the app has to say so
+ * and do the rest. Should there be 3D after all, everything is tried. On Linux it makes the app go without.
  */
 import { spawn } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -21,7 +23,8 @@ const installed = process.argv[2] ? resolve(process.argv[2]) : null;
 const program = installed ?? createRequire(join(root, "desktop/package.json"))("electron");
 const own = installed ? [] : [join(root, "dist-desktop")];
 /** On a computer without a screen. */
-const headless = process.platform === "linux" ? ["--ozone-platform=headless", "--use-angle=swiftshader"] : [];
+const flat = Boolean(process.env.LIMBER_FLAT);
+const headless = process.platform === "linux" ? ["--ozone-platform=headless", ...(flat ? ["--disable-gpu", "--disable-software-rasterizer"] : ["--use-angle=swiftshader"])] : [];
 /** How AI apps start it, as the app itself tells them. */
 let forAi = null;
 const place = mkdtempSync(join(tmpdir(), "limber-desktop-"));
@@ -37,7 +40,7 @@ const check = (what, good, seen = "") => { if (!good) wrong++; console.log(`${((
 const running = new Set();
 /** Starts the app and gives back its window. */
 async function start(...words) {
-  const app = spawn(program, [...own, ...headless, "--enable-unsafe-swiftshader", "--remote-debugging-port=0", ...words], { env, stdio: ["ignore", "ignore", "pipe"] });
+  const app = spawn(program, [...own, ...headless, "--remote-debugging-port=0", ...words], { env, stdio: ["ignore", "ignore", "pipe"] });
   running.add(app);
   const gone = new Promise((ok) => app.once("exit", (code) => { running.delete(app); ok(code); }));
   let said = "";
@@ -48,8 +51,10 @@ async function start(...words) {
   });
   const driver = await drive(address);
   const page = await driver.first(40_000);
-  await page.until("document.body.dataset.ready && document.title.includes('in Limber')", "the studio to be there", 40_000);
-  return { app, page, gone, driver, quit: async () => { await page.call("Page.close").catch(() => {}); return Promise.race([gone, wait(9000).then(() => "late")]); } };
+  await page.until("document.querySelector('.fatal') || document.body.dataset.ready && document.title.includes('in Limber')", "the studio to be there", 40_000);
+  const fatal = await page.run("return document.querySelector('.fatal')?.textContent ?? null");
+  if (fatal !== null && !flat) throw new Error(fatal);
+  return { fatal, app, page, gone, driver, quit: async () => { await page.call("Page.close").catch(() => {}); return Promise.race([gone, wait(9000).then(() => "late")]); } };
 }
 async function asAi(name) {
   const client = new Client({ name, version: "1" });
@@ -60,9 +65,9 @@ async function asAi(name) {
 let now = null;
 const title = (page) => page.run("return document.title");
 
-try {
+use: try {
   writeFileSync(join(files, "Hero.glb"), mannequin());
-  let { page, quit, app, gone, driver } = await start();
+  let { page, quit, app, gone, driver, fatal } = await start();
   now = () => page;
   check("starts, with the page in its own place", (await page.run("return location.href")).startsWith("limber://app/"));
   forAi = await page.run("return limberDesktop.about.start");
@@ -71,6 +76,23 @@ try {
   check("does not let the page choose where to write", await page.run(`try { await limberDesktop.ask("write", { place: ${JSON.stringify(join(files, "no.txt"))}, data: new Uint8Array(3) }); return false; } catch { return true; }`) && await page.run("try { await limberDesktop.ask('known', { place: 'x' }); return false; } catch { return true; }") && !existsSync(join(files, "no.txt")));
   check("lets nothing through to the internet", await page.run("return fetch('https://example.com').then(() => false, () => true)"));
   check("can make H.264 video", await page.run("return VideoEncoder.isConfigSupported({ codec: 'avc1.42e01f', width: 640, height: 360, bitrate: 1e6, framerate: 30, avc: { format: 'avc' } }).then((r) => r.supported)"));
+
+  // Without 3D there is no studio. The person is told why, and the rest is as it should be.
+  if (fatal !== null) {
+    check("says plainly that there is no 3D here", /no 3D graphics on this computer/.test(fatal) && !/browser|WebGL/i.test(fatal), fatal);
+    const ai = await asAi("claude-code");
+    const { tools } = await ai.client.listTools();
+    check("the program for AI apps starts and shows its tools", tools.length > 20, tools.length);
+    await ai.client.close();
+    if (process.env.LIMBER_SHOTS) await page.shot(join(process.env.LIMBER_SHOTS, "desktop-flat.png"));
+    check("closes when it is told to", (await quit()) !== "late");
+    console.log("         This computer has no 3D, so the studio itself was not tried here.");
+    break use;
+  }
+
+  await page.skipWelcome();
+  await page.until("document.querySelector('.note')?.textContent.includes('Help')", "the word on where to find the welcome again");
+  check("welcomes somebody new, and lets them skip it", true);
 
   // Work, saved to a file and changed after that.
   await page.key("k", "KeyK", 2);

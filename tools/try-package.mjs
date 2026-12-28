@@ -1,7 +1,9 @@
 /*
  * Installs what people download for Linux and Mac, as a person would, uses it and removes it again.
  * Only for a computer that is thrown away afterwards, such as GitHub's.
- *   node tools/try-package.mjs        the files that `node tools/desktop.mjs installer` made
+ *   node tools/try-package.mjs           the files that `node tools/desktop.mjs installer` made
+ *   node tools/try-package.mjs intel     the Intel app on a Mac with an Apple chip, which can run it too. GitHub's
+ *                                        Intel Macs have no 3D at all, not even drawn by the processor.
  * The Windows installer has a test of its own, try-installer.mjs.
  */
 import { spawnSync } from "node:child_process";
@@ -17,7 +19,7 @@ const began = Date.now();
 let wrong = 0;
 const check = (what, good, seen = "") => { if (!good) wrong++; console.log(`${((Date.now() - began) / 1000).toFixed(1).padStart(6)} s  ${good ? "ok   " : "WRONG"} ${what}${good ? "" : `\n          ${String(seen).slice(0, 1500)}`}`); return good; };
 const run = (program, ...args) => { const r = spawnSync(program, args, { encoding: "utf8", timeout: 240_000 }); return { good: r.status === 0, said: `${r.stdout ?? ""}${r.stderr ?? ""}${r.error ?? ""}`.trim() }; };
-const use = (what, program) => { const r = spawnSync(process.execPath, [join(root, "tools/try-desktop.mjs"), program], { stdio: "inherit", timeout: 420_000 }); check(what, r.status === 0, r.status ?? r.signal); };
+const use = (what, program, more = {}) => { const r = spawnSync(process.execPath, [join(root, "tools/try-desktop.mjs"), program], { stdio: "inherit", timeout: 420_000, env: { ...process.env, ...more } }); check(what, r.status === 0, r.status ?? r.signal); };
 
 if (process.platform === "linux") {
   const name = join(root, `release/Limber-linux-${process.arch}`);
@@ -35,7 +37,8 @@ if (process.platform === "linux") {
   chmodSync(`${name}.AppImage`, 0o755);
   use("the AppImage works without being installed", `${name}.AppImage`);
 } else {
-  const image = join(root, `release/Limber-mac-${process.arch === "arm64" ? "apple-silicon" : "intel"}.dmg`);
+  const kind = process.argv[2] ?? (process.arch === "arm64" ? "apple-silicon" : "intel");
+  const image = join(root, `release/Limber-mac-${kind}.dmg`);
   const at = join(place, "image");
   const own = "/Applications/Limber.app";
   let r = run("hdiutil", "attach", image, "-nobrowse", "-readonly", "-mountpoint", at);
@@ -46,7 +49,7 @@ if (process.platform === "linux") {
     r = run("codesign", "--verify", "--deep", "--strict", "--verbose=2", own);
     check("a Mac sees that nothing in it was changed", r.good, r.said);
     r = run("lipo", "-archs", join(own, "Contents/MacOS/Limber"));
-    check("it is made for this kind of Mac", r.said === (process.arch === "arm64" ? "arm64" : "x86_64"), r.said);
+    check(`it is made for a Mac with an ${kind === "intel" ? "Intel" : "Apple"} chip`, r.said === (kind === "intel" ? "x86_64" : "arm64"), r.said);
     r = run("plutil", "-convert", "json", "-o", "-", join(own, "Contents/Info.plist"));
     check("it opens .limber files", /"limber"/.test(r.said), r.said);
     // What a Mac thinks of an app without a paid certificate. It says no at first, and must not call it damaged.
@@ -55,7 +58,11 @@ if (process.platform === "linux") {
     check("a Mac does not call it damaged", !/damaged|invalid signature|modified|sealed resource/i.test(r.said), r.said);
     console.log(`          ${r.said.split("\n").join(" | ")}`);
     run("xattr", "-dr", "com.apple.quarantine", own);
-    use("works as installed", join(own, "Contents/MacOS/Limber"));
+    const program = join(own, "Contents/MacOS/Limber");
+    // The first start of an Intel app on an Apple chip takes a while, because the Mac translates all of it.
+    r = spawnSync(program, ["-p", "process.arch"], { encoding: "utf8", timeout: 240_000, env: { ...process.env, ELECTRON_RUN_AS_NODE: "1" } });
+    check("its program for AI apps can run", r.stdout?.trim() === (kind === "intel" ? "x64" : "arm64"), `${r.stdout}${r.stderr}${r.error ?? ""}`);
+    use("works as installed", program, process.arch === "x64" ? { LIMBER_FLAT: "1" } : {});
     r = run("rm", "-r", own);
     check("it is removed", r.good && !existsSync(own), r.said);
   }

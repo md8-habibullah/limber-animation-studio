@@ -12,6 +12,7 @@ import { type Motion, sampleMotion } from "../core/motion";
 import { Pose } from "../core/pose";
 import { readRig, type RigSource } from "../core/rig";
 import { keyStyle } from "../commands/keys";
+import { desktop } from "./computer";
 import { h } from "./dom";
 import { posable } from "./picking";
 import { settings } from "./settings";
@@ -107,7 +108,7 @@ export class Viewport {
     try {
       this.renderer = new WebGLRenderer({ antialias: true, powerPreference: "low-power" });
     } catch (cause) {
-      throw new Error("This browser has 3D graphics turned off. Turn on hardware acceleration in its settings, then reload this page.", { cause });
+      throw new Error(desktop ? "It found no 3D graphics on this computer. Install the newest driver of the graphics card, restart the computer, and open Limber again. A virtual or remote computer may have none at all." : "This browser has 3D graphics turned off. Turn on hardware acceleration in its settings, then reload this page.", { cause });
     }
     this.renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
     this.renderer.setClearColor("#4b5259"); // Seen while pictures without a background are drawn.

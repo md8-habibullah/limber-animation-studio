@@ -6,6 +6,7 @@ import { anchorOf } from "../src/core/markdown";
 import { Humanoid } from "../src/core/humanoid";
 import { CARDS } from "../src/ui/guide";
 import { split } from "../src/ui/hints";
+import { readWay } from "../src/ui/welcome";
 import { HINTS, wordsFor } from "../src/ui/hintwords";
 import { ANIMALS, buildAnimal } from "../src/labs/animals";
 import { readRig } from "../src/core/rig";
@@ -27,6 +28,16 @@ describe("help inside the app", () => {
       expect(existsSync(file), `${name}: ${card.page}`).toBe(true);
       if (part) expect([...readFileSync(file, "utf8").matchAll(/^#{1,4}\s+(.*)$/gm)].map((m) => anchorOf(m[1]!)), `${name}: ${card.page}`).toContain(part);
     }
+  });
+  it("goes on with the welcome where somebody was, whatever is in the browser's storage", () => {
+    const start = { part: "welcome", step: 0 };
+    expect(readWay(null)).toBeNull();
+    expect(readWay('{"part":"first","step":4}')).toEqual({ part: "first", step: 4 });
+    expect(readWay('{"part":"tour","step":0}')).toEqual({ part: "tour", step: 0 });
+    // What versions before 1.1 wrote: finished, asked three times, asked once.
+    expect([readWay("yes")!.part, readWay("3")!.part, readWay("1")!.part]).toEqual(["done", "done", "welcome"]);
+    for (const damaged of ["", "{", "null", "[]", "12", '"tour"', '{"part":"other","step":2}', '{"step":2}']) expect(readWay(damaged), damaged).toEqual(start);
+    for (const step of ["-1", "2.5", '"3"', "1e9", "null"]) expect(readWay(`{"part":"tour","step":${step}}`), step).toEqual({ part: "tour", step: 0 });
   });
   it("tells the key from the words", () => {
     expect(split("Play or pause (Space)")).toEqual({ text: "Play or pause", key: "Space" });

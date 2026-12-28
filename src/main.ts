@@ -27,14 +27,15 @@ import { joinPanel, shapePanel } from "./ui/edit";
 import { listenForKeys, searchAll, showKeys, tip } from "./ui/keys";
 import { fallPanel, posePanel, weightPanel } from "./ui/panels";
 import { libraryPanel } from "./ui/library";
-import { Bridge, isHidden } from "./ui/bridge";
+import { Bridge, fromAi, isHidden } from "./ui/bridge";
 import { aiButton, showConnect, workBar } from "./ui/connect";
 import { Desk } from "./ui/desk";
 import { arrangePanels, BUILT_IN_SPACES, Dock, dropSpace, isShown, movePanel, newSpace, openSpace, spaces, toolHere } from "./ui/dock";
 import { Hands } from "./ui/hands";
 import { blinkBySelf, facePanel, speakWith } from "./ui/faces";
-import { type Card, CARDS, firstSteps, Guide, stillNew } from "./ui/guide";
+import { type Card, CARDS, firstSteps, Guide, tour } from "./ui/guide";
 import { helpHere, openHelp } from "./ui/help";
+import { keepWay, showWelcome, wayNow } from "./ui/welcome";
 import { showHints } from "./ui/hints";
 import { type Icon, icon } from "./ui/icons";
 import { jointsPanel, maskSign } from "./ui/joints";
@@ -183,17 +184,38 @@ async function start(): Promise<void> {
   dock.onchange = () => { showSpaces(); view.redraw(); if (how && !isShown(how)) guide.close(); else goAlong(); };
   dock.onhow = (id) => { if (how === id) guide.close(); else { how = id; guide.open(cardFor(id)); } };
   guide.onchange = () => {
-    if (!guide.shown || guide.shown.lead) how = null;
+    if (!guide.shown || guide.shown.way) how = null;
     for (const frame of app.querySelectorAll<HTMLElement>("[data-panel]")) frame.querySelector(".how")!.setAttribute("aria-pressed", String(frame.dataset.panel === how));
   };
   // A tab is made anew when it is pressed, so this asks where the click came through.
   app.addEventListener("click", (e) => { if (e.composedPath().some((p) => p instanceof Element && p.matches(".library, .timeline"))) goAlong(); });
-  const beginner = () => { how = null; if (studio.body.fourLegged || now === "Comic") open("Pose"); guide.open(firstSteps(studio, view)); };
+  const showAround = (at = 0) => { how = null; guide.open(tour(beginner), at); };
+  const beginner = (at = 0) => { how = null; if (now !== "Pose" || !isShown("tools")) open("Pose"); guide.open(firstSteps(studio, view), at); };
+  const howTo = (id: PanelId) => { how = id; guide.open(cardFor(id)); };
+  /** The welcome. For somebody new, the character walks beside it. */
+  const welcome = (fresh = false) => {
+    guide.close();
+    const moves = fresh && !studio.playing && !matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (fresh) keepWay("welcome");
+    if (moves) studio.setPlaying(true);
+    showWelcome([
+      { icon: "eye", name: "Show me around", about: "Six short stops", run: showAround },
+      { icon: "pose", name: "Make my first animation", about: "Limber shows you where to click. It takes about a minute.", run: beginner },
+      { icon: "person", name: "Bring in my character", about: "From Mixamo, Blender, VRoid or a ZIP, with or without a skeleton", run: () => { openSpace("Setup"); howTo("library"); } },
+      { icon: "video", name: "Start from a video", about: "Limber reads the movement of a person in it", run: () => { open("Video"); howTo("tools"); } },
+    ], (skipped) => {
+      keepWay("done");
+      if (moves) { studio.setPlaying(false); studio.seek(0); }
+      if (skipped && fresh) studio.say("You find the welcome and all steps under Help, at the top.");
+    });
+  };
   help.onclick = () => {
     const { left, bottom } = help.getBoundingClientRect();
     showMenu({ clientX: left, clientY: bottom + 6 }, [
-      { name: "Your first animation, step by step", run: beginner },
-      { name: `How to use ${now}`, run: () => { if (!isShown("tools")) movePanel("tools", "right"); how = "tools"; guide.open(cardFor("tools")); } },
+      { name: "Welcome: ways to begin", run: () => welcome() },
+      { name: "A look around", run: () => showAround() },
+      { name: "Your first animation, step by step", run: () => beginner() },
+      { name: `How to use ${now}`, run: () => { if (!isShown("tools")) movePanel("tools", "right"); howTo("tools"); } },
       "line",
       { name: "The manual", run: () => void openHelp() },
       { name: "Help for what is under the pointer", key: "open_manual", run: helpHere },
@@ -351,6 +373,7 @@ async function start(): Promise<void> {
     show_keys: showKeys,
     search_commands: () => searchAll(desk, studio, (n) => TAB[n] ?? null),
     about_limber: () => showAbout(studio),
+    welcome: () => welcome(),
     preferences: showPreferences,
     simple: () => set({ simple: !settings().simple }),
     connect_ai: () => showConnect(bridge, studio),
@@ -374,13 +397,20 @@ async function start(): Promise<void> {
   bridge.begin();
   document.body.dataset.ready = "yes";
   if (!isHidden) showHints();
-  if ((newcomer || stillNew()) && !isHidden) guide.invite(firstSteps(studio, view));
+  let opened = false;
   if (desktop) {
     const bring = ({ name, data, place }: Opened) => importer.bringFiles([fileAt(name, data, place)], null);
     desktop.onopen((file) => void bring(file));
     desktop.onclose(() => void (keeper?.now() ?? Promise.resolve()).finally(() => desktop!.ask("stored", null)));
-    for (const file of await desktop.ask("ready", null)) await bring(file);
+    for (const file of await desktop.ask("ready", null)) { opened = true; await bring(file); }
   }
+  // Somebody new is welcomed, and goes on at the same step after the page was loaded again. Whoever comes with a file, or whose AI app opened Limber, is asked the next time.
+  const way = wayNow() ?? (newcomer ? { part: "welcome", step: 0 } as const : null);
+  if (way && !isHidden && !fromAi && !opened) {
+    if (way.part === "welcome") welcome(true);
+    else if (way.part === "tour") showAround(way.step);
+    else if (way.part === "first") beginner(way.step);
+  } else if (way?.part === "welcome" && !isHidden) keepWay("welcome");
   if (import.meta.env.DEV) Object.assign(window, { limber: { studio, view, board, importer, scene, hands, desk, bridge, media, timeline, settings, set, open } });
 }
 

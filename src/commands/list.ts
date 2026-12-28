@@ -446,6 +446,7 @@ export const COMMANDS = {
   search_commands: command({ title: "Search all commands", effect: "looks", screen: true, keys: ["Ctrl+K"], about: "Finds a command by typing part of its name", settings: {} }),
   show_keys: command({ title: "Show all keys", effect: "looks", screen: true, quick: true, keys: ["?"], about: "Lists every key", settings: {} }),
   open_manual: command({ title: "Help for what is under the pointer", effect: "looks", screen: true, quick: true, keys: ["F1"], about: "Opens the manual on the page about it", settings: {} }),
+  welcome: command({ title: "Welcome and first steps", effect: "looks", screen: true, quick: true, about: "Shows the ways to begin: a look around, a first animation, your own character or a video", settings: {} }),
   about_limber: command({ title: "About Limber and new versions", effect: "looks", screen: true, quick: true, about: "Shows which version this is, and looks for a newer one", settings: {} }),
   preferences: command({ title: "Preferences", effect: "looks", screen: true, quick: true, keys: ["Ctrl+,"], about: "Keys, panels, steps and how the view behaves", settings: {} }),
   simple: command({ title: "Simple or everything", effect: "looks", screen: true, quick: true, about: "Hides what a beginner does not need, or shows it", settings: {} }),

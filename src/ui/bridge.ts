@@ -15,6 +15,10 @@ import { openStage, stageFile } from "./give";
  */
 
 const NOTE = "limber-ai";
+/** For a browser that blocks its storage. It lasts until the page closes. */
+let unkept: Note | null = null;
+const noted = (): Note | null => { try { return JSON.parse(localStorage.getItem(NOTE) ?? "null") as Note | null ?? unkept; } catch { return unkept; } };
+const keepNote = (what: Note | null) => { unkept = what; try { if (what) localStorage.setItem(NOTE, JSON.stringify(what)); else localStorage.removeItem(NOTE); } catch { /* It is asked for again the next time. */ } };
 interface Note { readonly key: string; readonly port: number }
 type Run = Extract<News, { type: "run" }>;
 type Hello = Extract<News, { type: "hello" }>;
@@ -69,7 +73,7 @@ export class Bridge {
   /** Goes on with a connection from before. The page that the program serves needs no asking. */
   begin(): void {
     if (fromAi) history.replaceState(null, "", location.pathname + location.search);
-    if (served || desktop || localStorage.getItem(NOTE)) void this.stay();
+    if (served || desktop || noted()) void this.stay();
   }
   /** A person pressed Connect. */
   async connect(): Promise<void> {
@@ -80,12 +84,12 @@ export class Bridge {
     if (!served) {
       const key = await this.askToAllow(port);
       if (!key) return;
-      localStorage.setItem(NOTE, JSON.stringify({ key, port } satisfies Note));
+      keepNote({ key, port });
     }
     void this.stay();
   }
   disconnect(): void {
-    localStorage.removeItem(NOTE);
+    keepNote(null);
     this.now?.stop();
     this.line?.abort();
     this.line = null;
@@ -144,7 +148,7 @@ export class Bridge {
   }
   /** One connection, from beginning to end. */
   private async once(signal: AbortSignal): Promise<boolean> {
-    const note = served ? null : desktop ? { key: desktop.about.key, port: PORTS[0] } : JSON.parse(localStorage.getItem(NOTE) ?? "null") as Note | null;
+    const note = served ? null : desktop ? { key: desktop.about.key, port: PORTS[0] } : noted();
     const port = await this.find(note?.port, note?.key);
     if (port === null || (!served && !note)) return false;
     this.base = served ? "" : `http://127.0.0.1:${port}`;

@@ -36,6 +36,8 @@ const home = new Home(homeOf());
 // Chromium keeps its own files here, beside Limber's and not among them. A hidden Limber must not share them with an open one.
 app.setPath("userData", join(home.folder, FOR_AI ? "app-ai" : HIDDEN === null ? "app" : "app-hidden"));
 app.setAppUserModelId("dev.habibullah.limber");
+// Without a graphics card or its driver, the processor draws. Chromium wants to be told that this is meant, because of foreign pages, and only our own page ever runs here.
+app.commandLine.appendSwitch("enable-unsafe-swiftshader");
 const say = (text: string) => { process.stderr.write(`Limber: ${text}\n`); };
 
 /** The folder with the program for AI apps. The app's page lies in it too. */
@@ -63,7 +65,6 @@ function passOn(): void {
 function runHidden(address: string): void {
   if (!/^http:\/\/127\.0\.0\.1:\d+\/#hidden=\w+$/.test(address)) { app.exit(2); return; }
   app.commandLine.appendSwitch("mute-audio");
-  app.commandLine.appendSwitch("enable-unsafe-swiftshader");
   void app.whenReady().then(async () => {
     const window = new BrowserWindow({ show: false, width: 1280, height: 800, paintWhenInitiallyHidden: true, webPreferences: { sandbox: true, contextIsolation: true, backgroundThrottling: false } });
     guard(window, new URL(address).origin);

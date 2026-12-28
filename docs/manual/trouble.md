@@ -9,7 +9,7 @@
 | `npm` is not recognized | Install [Node.js](https://nodejs.org), then open a new terminal |
 | PowerShell says running scripts is disabled | Use Command Prompt (`cmd`) instead |
 | Port 5190 is already in use | Limber is already running in another terminal. Use that one, or close it first. |
-| "Limber could not start", with a mention of WebGL | Turn on hardware acceleration in the browser's settings, then restart the browser |
+| "Limber could not start", with a mention of 3D graphics | In a browser: turn on hardware acceleration in its settings, then restart it. In the Limber app: install the newest driver of the graphics card, then restart the computer. A virtual or remote computer may have no 3D graphics at all |
 | An error about a missing `win32` or `linux` package | Delete the `node_modules` folder and run `npm install` again. That folder can't be copied between systems. |
 
 ## Bringing in files

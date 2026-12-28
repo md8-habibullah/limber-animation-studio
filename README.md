@@ -71,7 +71,7 @@ npm run dev
 
 Then open http://127.0.0.1:5190. Only `npm install` needs the internet. To update, run `git pull` and then `npm install`. Your saved work is in the browser, not in this folder.
 
-**New here?** Limber leads you through your first animation when you open it, and **How to** on each panel shows where to click. The [manual](docs/manual/README.md) explains everything with pictures, beginning with [your first animation in ten steps](docs/manual/first-animation.md).
+**New here?** Limber welcomes you with four ways to begin, such as a look around or your first animation, and you can skip all of it. **How to** on each panel shows where to click. The [manual](docs/manual/README.md) explains everything with pictures, beginning with [your first animation in ten steps](docs/manual/first-animation.md).
 
 ## What each tool does
 
@@ -154,7 +154,7 @@ Press **?** in Limber for all of them, or see [the page with every key and mouse
 | PowerShell says running scripts is disabled | Use Command Prompt (`cmd`) instead |
 | `npm` is not recognized | Install Node.js, then open a new terminal |
 | Port 5190 is already in use | Limber is already running in another terminal. Use that one, or close it first. |
-| "Limber could not start", with a mention of WebGL | Turn on hardware acceleration in the browser's settings, then restart the browser |
+| "Limber could not start", with a mention of 3D graphics | In a browser: turn on hardware acceleration in its settings, then restart it. In the Limber app: install the newest driver of the graphics card, then restart the computer. A virtual or remote computer may have no 3D graphics at all |
 | An error about a missing `win32` or `linux` package | Delete the `node_modules` folder and run `npm install` again. That folder cannot be copied between systems. |
 | Your saved animations are gone | Use the same browser and the same address as before. `localhost:5190` and `127.0.0.1:5190` keep separate work. |
 

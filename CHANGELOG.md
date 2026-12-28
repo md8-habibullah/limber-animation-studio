@@ -2,7 +2,7 @@
 
 ## 1.1.0, 2026-12-28
 
-Limber for Mac and Linux. It is the same app as on Windows, and works without internet.
+Limber for Mac and Linux, and a welcome for everyone who is new.
 
 | Your computer | Download |
 |---|---|
@@ -14,6 +14,10 @@ Limber for Mac and Linux. It is the same app as on Windows, and works without in
 | Linux on ARM | [.deb](https://github.com/md8-habibullah/limber-animation-studio/releases/latest/download/Limber-linux-arm64.deb) or [AppImage](https://github.com/md8-habibullah/limber-animation-studio/releases/latest/download/Limber-linux-arm64.AppImage) |
 | Anything with Chrome, Edge or Brave | [Open it in the browser](https://md8-habibullah.github.io/limber-animation-studio/) |
 
+- The first start welcomes you with four ways to begin: a look around, a first animation, your own character, or a video. **Skip** puts it away for good, and **Help** brings it back.
+- When the page is loaded again in the middle, the look around and the first animation go on at the same step.
+- Limber starts in a browser that blocks storage. Before, it did not start there.
+- The app starts on a computer without a working graphics driver too: the processor draws instead, which is slower. If there is no 3D at all, it says so and tells what to do.
 - The apps are not signed, so Windows and macOS warn at the first start. The [manual](https://github.com/md8-habibullah/limber-animation-studio/blob/main/docs/manual/start.md) shows what to press.
 - On a Mac and Linux, **Look for a new version** gives the link to the file that fits the computer. On Windows it installs the new version by itself, as before.
 

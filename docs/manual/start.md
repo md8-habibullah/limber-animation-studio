@@ -87,6 +87,20 @@ Each time:
 
 Leave the terminal open while you work. To stop Limber, press Ctrl+C in it.
 
+## The first start
+
+![The welcome, with four ways to begin](images/welcome.webp)
+
+| Choose | And you get |
+|---|---|
+| **Show me around** | The parts of the screen, one after another. **Next** and **Back** go through them. |
+| **Make my first animation** | Seven steps, with a red mark on the button to press |
+| **Bring in my character** | The place to import a character, with its steps |
+| **Start from a video** | The tool that reads a movement from a film, with its steps |
+| **Skip** | Nothing in your way. It isn't shown again. |
+
+Limber remembers the step you are at. If you load the page again or close Limber in the middle, it goes on there. **Help**, at the top, brings all of it back whenever you like.
+
 ## What you see
 
 ![The whole window, with six numbers](images/start.webp)

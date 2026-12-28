@@ -4,10 +4,11 @@ import { exported } from "./computer";
 import { draggable, h } from "./dom";
 import { openHelp } from "./help";
 import { icon } from "./icons";
+import { keepWay } from "./welcome";
 
 /*
  * A card with a few steps, and the same red numbers on the real controls, as in the pictures of the
- * manual. Every panel has one behind "How to", and a newcomer is led through a first animation.
+ * manual. Every panel has one behind "How to". A newcomer is shown around, and led through a first animation.
  */
 type Where = string | (() => DOMRect | null);
 export interface Step {
@@ -17,15 +18,13 @@ export interface Step {
   readonly at?: Where;
   /** Whether it is done. Without it, a click on the place counts. */
   readonly done?: () => boolean;
+  /** Is only read: the whole place gets a frame, and "Next" goes on. */
+  readonly stop?: true;
+  /** The step to go back to when the page was loaded again, because what this one builds on is gone by then. */
+  readonly from?: number;
 }
-export interface Card { readonly title: string; readonly steps: readonly Step[]; readonly good?: string; /** Its page of the manual. */ readonly page: string; /** Shows one number at a time. */ readonly lead?: true }
+export interface Card { readonly title: string; readonly steps: readonly Step[]; readonly good?: string; /** Its page of the manual. */ readonly page: string; /** Shows one step at a time, and goes on there after the page was loaded again. */ readonly way?: "tour" | "first"; readonly end?: { readonly say: string; readonly next?: string; readonly run?: () => void } }
 
-const PLACE = "limber.guided";
-/** How often a newcomer was asked, or "yes" once that is settled. A browser that keeps nothing never asks. */
-const kept = (): string | null => { try { return localStorage.getItem(PLACE); } catch { return "yes"; } };
-/** Whether a newcomer was asked and has not gone through the guide or put it away, such as after a reload in the middle. */
-export const stillNew = (): boolean => Number(kept() ?? NaN) < 3;
-const keep = (what: string) => { try { localStorage.setItem(PLACE, what); } catch { /* Then it is asked again next time. */ } };
 const bold = (text: string): (Node | string)[] => text.split(/\*\*(.+?)\*\*/).map((part, i) => (i % 2 ? h("b", {}, part) : part));
 
 function rectOf(at: Where | undefined): DOMRect | null {
@@ -52,6 +51,11 @@ export function elementAt(at: string): HTMLElement | null {
 export class Guide {
   private readonly card = h("section", { class: "guide", "aria-label": "How to" });
   private readonly marks = h("div", { class: "guide-marks", "aria-hidden": "true" });
+  /** Lies around the place that is being shown. It stays one element, so it glides to the next. */
+  private readonly frame = h("div", { class: "frame" });
+  private readonly numbers = h("div", {});
+  /** What the numbers looked like last. They are drawn again only when that changes. */
+  private drawn = "";
   private now: Card | null = null;
   private ticked = new Set<number>();
   private clock = 0;
@@ -61,6 +65,7 @@ export class Guide {
   constructor(private readonly stage: HTMLElement) {
     this.card.popover = "manual";
     this.marks.popover = "manual";
+    this.marks.append(this.frame, this.numbers);
     document.body.append(this.marks, this.card);
     draggable(this.card, "header");
     this.card.addEventListener("keydown", (e) => { if (e.key === "Escape") { e.stopPropagation(); this.close(); } });
@@ -69,7 +74,7 @@ export class Guide {
       const target = e.target as Element;
       const n = this.next;
       this.now.steps.forEach((s, i) => {
-        if (s.done || typeof s.at !== "string" || (this.now!.lead && i !== n) || !elementAt(s.at)?.contains(target)) return;
+        if (s.done || s.stop || typeof s.at !== "string" || (this.now!.way && i !== n) || !elementAt(s.at)?.contains(target)) return;
         // The click does its own work first, which may change what is there.
         setTimeout(() => { if (this.now?.steps[i] === s) { this.ticked.add(i); this.draw(); } });
       });
@@ -79,14 +84,17 @@ export class Guide {
   get shown(): Card | null { return this.now; }
   private get next(): number { const { now } = this; return now ? now.steps.findIndex((_, i) => !this.ticked.has(i)) : -1; }
 
-  open(card: Card): void {
+  /** Opens a card, at step `at` when the page was loaded again in the middle. */
+  open(card: Card, at = 0): void {
     if (this.now === card) return;
     this.now = card;
-    this.ticked = new Set();
+    const begin = Math.min(at, card.steps.length - 1);
+    this.ticked = new Set(Array.from({ length: card.steps[begin]?.from ?? begin }, (_, i) => i));
     this.draw();
     // The marks first, so the card lies over them.
     for (const el of [this.marks, this.card]) if (!el.matches(":popover-open")) el.showPopover();
     this.place();
+    this.card.querySelector<HTMLElement>(".next-stop")?.focus();
     clearInterval(this.clock);
     this.clock = window.setInterval(() => this.look(), 120);
     this.look();
@@ -94,38 +102,43 @@ export class Guide {
   }
   close(): void {
     if (!this.now) return;
-    if (this.now.lead) keep("yes");
+    if (this.now.way) keepWay("done");
     this.now = null;
     clearInterval(this.clock);
     for (const el of [this.marks, this.card]) if (el.matches(":popover-open")) el.hidePopover();
     this.onchange();
   }
-  /** Asks a newcomer, up to three times, until the guide was closed or gone through to its end. */
-  invite(card: Card): void {
-    const times = Number(kept() ?? 0);
-    if (!(times < 3)) return;
-    keep(String(times + 1));
-    this.card.replaceChildren(h("header", {}, h("h2", {}, "New here?")),
-      h("p", {}, "Make your first animation. It takes about a minute, and Limber shows you where to click."),
-      h("div", { class: "buttons" }, h("button", { class: "primary", onclick: () => this.open(card) }, "Show me"), h("button", { onclick: () => { keep("yes"); this.card.hidePopover(); } }, "Not now")),
-      h("p", { class: "hint" }, "Later you find it under Help, at the top."));
-    this.card.showPopover();
+  /** Goes one stop on or back. */
+  private walk(by: 1 | -1): void {
+    const { next, now } = this;
+    if (!now || next < 0) return;
+    if (by > 0) this.ticked.add(next); else this.ticked.delete(next - 1);
+    this.draw();
+    this.look();
     this.place();
+    this.card.querySelector<HTMLElement>(".next-stop, .primary")?.focus();
   }
 
   private draw(): void {
     const { now, next } = this;
     if (!now) return;
     const over = next < 0, all = now.steps.length;
-    if (over && now.lead) keep("yes");
+    if (now.way) keepWay(over ? "done" : now.way, Math.max(0, next));
     const more = (text: string) => h("div", { class: "buttons" }, h("button", { class: "quiet-button", onclick: () => void openHelp(now.page) }, text));
     const step = (s: Step, i: number) => h("li", { class: this.ticked.has(i) ? "done" : "" }, h("button", { onclick: () => this.point(s) }, h("i", {}, this.ticked.has(i) ? "✓" : String(i + 1)), h("span", {}, ...bold(s.say))));
-    const head = h("header", {}, h("h2", {}, now.title), now.lead && !over && h("small", {}, `${next + 1} of ${all}`), h("button", { class: "quiet-button", "aria-label": "Close", onclick: () => this.close() }, icon("close")));
+    const head = h("header", {}, h("h2", {}, now.title), now.way && !over && h("small", {}, `${next + 1} of ${all}`), h("button", { class: "quiet-button", "aria-label": "Close", onclick: () => this.close() }, icon("close")));
     // A newcomer sees one step at a time, so the card stays small beside the character.
-    if (now.lead) this.card.replaceChildren(head, over ? h("p", {}, "Done. That is how everything here works: choose, change, keep, export. Each panel has its own steps under ", h("b", {}, "How to"), ".") : h("ol", {}, step(now.steps[next]!, next)),
-      over ? more("What next? Open the manual") : h("div", { class: "track", "aria-hidden": "true" }, ...now.steps.map((_, i) => h("span", { class: i < next ? "done" : "" }))));
+    if (now.way && over) {
+      const { say, next: name, run } = now.end!;
+      this.card.replaceChildren(head, h("p", {}, ...bold(say)), run ? h("div", { class: "buttons" }, h("button", { class: "primary", onclick: () => { this.close(); run(); } }, name!), h("button", { onclick: () => this.close() }, "Not now")) : more("What next? Open the manual"));
+    } else if (now.way) {
+      const s = now.steps[next]!;
+      this.card.replaceChildren(head, s.stop ? h("p", {}, ...bold(s.say)) : h("ol", {}, step(s, next)),
+        h("div", { class: "track", "aria-hidden": "true" }, ...now.steps.map((_, i) => h("span", { class: i < next ? "done" : "" }))),
+        h("div", { class: "buttons" }, h("button", { class: "quiet-button", onclick: () => this.close() }, "Skip"), s.stop && h("span", { class: "gap" }), s.stop && next > 0 && h("button", { onclick: () => this.walk(-1) }, "Back"), s.stop && h("button", { class: "primary next-stop", onclick: () => this.walk(1) }, "Next")));
+    }
     else this.card.replaceChildren(head, h("ol", {}, ...now.steps.map(step)), now.good ? h("p", { class: "good" }, ...bold(now.good)) : "", more("Read more in the manual"));
-    this.card.setAttribute("aria-live", now.lead ? "polite" : "off");
+    this.card.setAttribute("aria-live", now.way ? "polite" : "off");
   }
   /** Brings the place of a step into sight and lets its number jump. */
   private point(step: Step): void {
@@ -138,27 +151,56 @@ export class Guide {
     const { now } = this;
     if (!now) return;
     const before = this.ticked.size;
-    for (let i = 0; i < now.steps.length; i++) if (!this.ticked.has(i) && now.steps[i]!.done?.() && (!now.lead || i === this.next)) this.ticked.add(i);
+    for (let i = 0; i < now.steps.length; i++) if (!this.ticked.has(i) && now.steps[i]!.done?.() && (!now.way || i === this.next)) this.ticked.add(i);
     if (this.ticked.size !== before) this.draw();
     const { next } = this;
     const used = new Map<string, number>();
-    this.marks.replaceChildren(...now.steps.flatMap((s, i) => {
-      const r = this.ticked.has(i) || (now.lead && i !== next) ? null : rectOf(s.at);
+    const stop = now.steps[next]?.stop ? rectOf(now.steps[next].at) : null;
+    this.frame.hidden = !stop;
+    if (stop) Object.assign(this.frame.style, { left: `${Math.max(2, stop.left)}px`, top: `${Math.max(2, stop.top)}px`, width: `${Math.min(stop.right, innerWidth - 2) - Math.max(2, stop.left)}px`, height: `${Math.min(stop.bottom, innerHeight - 2) - Math.max(2, stop.top)}px` });
+    const numbers = now.steps.flatMap((s, i) => {
+      const r = s.stop || this.ticked.has(i) || (now.way && i !== next) ? null : rectOf(s.at);
       if (!r) return [];
       const at = `${Math.round(r.left)} ${Math.round(r.top)}`, beside = used.get(at) ?? 0;
       used.set(at, beside + 1);
       // On the middle of a button's edge, so the number cannot be taken for the button beside it.
       const small = r.width > 1 && r.width < 200, x = small ? r.left + r.width / 2 - 12 : r.left - 9;
       const y = !small ? r.top - 9 : r.top > 40 ? r.top - 17 : r.bottom - 7;
-      return [h("i", { "data-n": i + 1, class: now.lead ? "next" : "", style: `left:${Math.max(2, Math.min(x + beside * 27, innerWidth - 26))}px;top:${Math.max(2, Math.min(y, innerHeight - 26))}px` }, String(i + 1))];
-    }));
+      return [{ n: i + 1, style: `left:${Math.max(2, Math.min(x + beside * 27, innerWidth - 26))}px;top:${Math.max(2, Math.min(y, innerHeight - 26))}px` }];
+    });
+    const drawn = JSON.stringify(numbers);
+    if (drawn === this.drawn) return;
+    this.drawn = drawn;
+    this.numbers.replaceChildren(...numbers.map(({ n, style }) => h("i", { "data-n": n, class: now.way ? "next" : "", style }, String(n))));
   }
   private place(): void {
     if (!this.card.matches(":popover-open")) return;
+    const at = this.now?.steps[this.next], shown = at?.stop ? rectOf(at.at) : null, { offsetWidth: wide, offsetHeight: high } = this.card;
+    if (shown) {
+      // Beside what is shown, on the side with room. The stage has room inside.
+      const middle = Math.max(8, Math.min(shown.top + 14, innerHeight - high - 8)), across = Math.max(8, Math.min(shown.left + shown.width / 2 - wide / 2, innerWidth - wide - 8));
+      const [x, y] = shown.right + wide + 20 < innerWidth && shown.width < innerWidth / 3 && shown.height > high ? [shown.right + 14, middle] : shown.left - wide - 20 > 0 && shown.width < innerWidth / 3 && shown.height > high ? [shown.left - wide - 14, middle]
+        : shown.bottom + high + 20 < innerHeight ? [across, shown.bottom + 14] : shown.top - high - 20 > 0 && shown.height < innerHeight / 2 ? [across, shown.top - high - 14] : [shown.left + 14, shown.top + 14];
+      Object.assign(this.card.style, { left: `${x}px`, top: `${y}px` });
+      return;
+    }
     const r = this.stage.getBoundingClientRect(), sign = this.stage.querySelector(".mask-sign")?.getBoundingClientRect();
     this.card.style.left = `${r.left + 14}px`;
-    this.card.style.top = `${Math.min((sign?.height ? sign.bottom : r.top + 38) + 8, innerHeight - this.card.offsetHeight - 8)}px`;
+    this.card.style.top = `${Math.min((sign?.height ? sign.bottom : r.top + 38) + 8, innerHeight - high - 8)}px`;
   }
+}
+
+/** The parts of the screen, one after another. Only what is in sight is shown. */
+export function tour(first: () => void): Card {
+  const stops: readonly Step[] = [
+    { say: "**The library.** Click a name, and your character does it. Your own animations, poses and characters are in the tabs beside it.", at: ".library" },
+    { say: "**The stage.** Drag beside the character to look around it, and turn the wheel to come closer.", at: ".stage" },
+    { say: "**The tools.** Pose by hand, read a movement from a video, let it fall, draw sprites, and more.", at: ".tools" },
+    { say: "**The timeline.** The red line is the frame you see. The **Space** key plays and stops.", at: ".timeline" },
+    { say: "**Export** writes a file for Blender, Unity, Unreal, Godot or a video. **Save**, also at the top, keeps your work here.", at: ".top button :: Export" },
+    { say: "**Help** is always here. **How to**, on every panel, shows its steps, and every button says what it does when you point at it.", at: ".top button :: Help" },
+  ].map((s) => ({ ...s, stop: true as const }));
+  return { title: "A look around", way: "tour", page: "screen", steps: stops.filter((s) => elementAt(s.at as string)), end: { say: "That is all you need to know. The best way to learn the rest is to make something.", next: "Make my first animation", run: first } };
 }
 
 /** The way through a first animation, with what is already on the stage. */
@@ -173,11 +215,11 @@ export function firstSteps(studio: Studio, view: Viewport): Card {
     return p && new DOMRect(p.x + 4 + (up && 26), p.y + 4 - up, 1, 1);
   };
   const saved = studio.saved.length, { files } = exported;
-  return { title: "Your first animation", lead: true, page: "first-animation", steps: [
+  return { title: "Your first animation", way: "first", page: "first-animation", end: { say: "Done. That is how everything here works: choose, change, keep, export. Each panel has its own steps under **How to**." }, steps: [
     { say: "Press **Play**. Press it again to stop.", at: ".bar .play", done: () => played && !studio.playing },
     { say: "Choose **Move**.", at: ".tools button :: Move", done: () => view.moves },
-    { say: "Click the circle on the hand.", at: onHand(), done: () => studio.selected >= 0 && [hand(), studio.body.find("hand_r")].includes(studio.selected) },
-    { say: "Drag the **green arrow** up. The arm follows.", at: onHand(44), done: edited },
+    { say: "Click the circle on the hand.", at: onHand(), from: 1, done: () => studio.selected >= 0 && [hand(), studio.body.find("hand_r")].includes(studio.selected) },
+    { say: "Drag the **green arrow** up. The arm follows.", at: onHand(44), from: 1, done: edited },
     { say: "Press **Play** and look at it.", at: ".bar .play", done: () => again || studio.playing },
     { say: "Press **Save** and give it a name.", at: ".top button :: Save", done: () => studio.saved.length > saved },
     { say: "Press **Export**, choose where it is going, then press **Export file**.", at: ".top button :: Export", done: () => exported.files > files },

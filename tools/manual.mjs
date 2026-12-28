@@ -151,6 +151,12 @@ const parts = {
   "help on the screen": async (page) => {
     await page.run("limber.studio.openClip('Walk_Loop'); limber.studio.seek(10); limber.studio.select(limber.studio.body.need('hand_l'))");
     await page.press("Help", ".top");
+    await page.press("Welcome: ways to begin", ".menu");
+    await page.hover(1400, 850);
+    await page.wait(300);
+    await snap(page, "welcome", ["body"]);
+    await page.press("Skip", ".welcome");
+    await page.press("Help", ".top");
     await page.press("Your first animation, step by step", ".menu");
     await page.wait(300);
     await snap(page, "first-guide", [".stage", ".bar"]);
