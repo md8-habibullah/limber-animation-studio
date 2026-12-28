@@ -51,13 +51,29 @@ jobs:
   publish:
     needs: [release, apps]
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
     env:
       GH_TOKEN: ${{ github.token }}
       GH_REPO: ${{ github.repository }}
       TAG: ${{ github.ref_name }}
     steps:
+      # For some seconds GitHub may not find what was just uploaded, so this waits, and looks once more if something is missing.
+      - run: sleep 20
       - uses: actions/download-artifact@v8
+        continue-on-error: true
+        with:
+          pattern: app-*
+          path: apps
+          merge-multiple: true
+      - id: there
+        continue-on-error: true
+        run: |
+          cd apps && ls -l
+          for f in Limber-Setup.exe Limber-mac-apple-silicon.dmg Limber-mac-intel.dmg Limber-linux-{x64,arm64}.{AppImage,deb}; do test -s "$f"; done
+      - if: steps.there.outcome == 'failure'
+        run: sleep 90
+      - if: steps.there.outcome == 'failure'
+        uses: actions/download-artifact@v8
         with:
           pattern: app-*
           path: apps

@@ -1,9 +1,22 @@
 # Changes
 
-## Next, not released yet
+## 1.1.2, 2026-12-29
+
+A small update for slow computers. Limber for Windows installs it by itself when you choose **Look for a new version**.
+
+| Your computer | Download |
+|---|---|
+| Windows 10 or 11 | [Limber-Setup.exe](https://github.com/md8-habibullah/limber-animation-studio/releases/latest/download/Limber-Setup.exe) |
+| Mac with an Apple chip, M1 or newer | [Limber-mac-apple-silicon.dmg](https://github.com/md8-habibullah/limber-animation-studio/releases/latest/download/Limber-mac-apple-silicon.dmg) |
+| Mac with an Intel chip | [Limber-mac-intel.dmg](https://github.com/md8-habibullah/limber-animation-studio/releases/latest/download/Limber-mac-intel.dmg) |
+| Ubuntu, Debian, Mint | [Limber-linux-x64.deb](https://github.com/md8-habibullah/limber-animation-studio/releases/latest/download/Limber-linux-x64.deb) |
+| Fedora, Arch and other Linux | [Limber-linux-x64.AppImage](https://github.com/md8-habibullah/limber-animation-studio/releases/latest/download/Limber-linux-x64.AppImage) |
+| Linux on ARM | [.deb](https://github.com/md8-habibullah/limber-animation-studio/releases/latest/download/Limber-linux-arm64.deb) or [AppImage](https://github.com/md8-habibullah/limber-animation-studio/releases/latest/download/Limber-linux-arm64.AppImage) |
+| Anything with Chrome, Edge or Brave | [Open it in the browser](https://md8-habibullah.github.io/limber-animation-studio/) |
 
 - On a very slow computer, an AI app that works while Limber is closed no longer stops the start after a minute and a half. Limber goes on starting and tells the AI app to ask again.
 - The app for Intel Macs was used in full on a Mac with an Apple chip, which translates it. All of the studio worked there. A real Intel Mac has still not been tried.
+- The apps are not signed, so Windows and macOS warn at the first start. The [manual](https://github.com/md8-habibullah/limber-animation-studio/blob/main/docs/manual/start.md) shows what to press.
 
 ## 1.1.1, 2026-12-28
 

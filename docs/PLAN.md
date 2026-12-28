@@ -2,7 +2,7 @@
 
 What gets built after version 0.1.0, in what order, and how we know each part is finished. Agreed points are under "Decided". Points that need an answer are under "Still open".
 
-**Where we are:** all stages are built, except the level "Better" of stage 6. Stages 0 and 1 came with version 0.2.0, stage 2 with 0.3.0, and stages 3 to 8 with 0.4.0. Version 0.4.1 adds animals that bring their own skeleton, 0.4.2 repairs the way the Windows app is published, 0.4.3 adds help for newcomers inside the app, 1.0.0 is the same app as the first full release, and 1.1.1 adds the app for Mac and Linux.
+**Where we are:** all stages are built, except the level "Better" of stage 6. Stages 0 and 1 came with version 0.2.0, stage 2 with 0.3.0, and stages 3 to 8 with 0.4.0. Version 0.4.1 adds animals that bring their own skeleton, 0.4.2 repairs the way the Windows app is published, 0.4.3 adds help for newcomers inside the app, 1.0.0 is the same app as the first full release, 1.1.1 adds the app for Mac and Linux, and 1.1.2 helps slow computers.
 
 ## Decided
 
@@ -15,7 +15,7 @@ What gets built after version 0.1.0, in what order, and how we know each part is
 | AI apps | Claude Desktop, Claude Code, the ChatGPT desktop app, Cursor, Gemini and Antigravity (`agy`), and local models through Ollama. |
 | Where animations go | Unity, Unreal Engine, Godot, the web, Blender and Maya. |
 | Money | Results may be used in sold work. Every model, animation and library we use must allow that. |
-| How it starts | A Windows app with an installer. The browser version stays, for Linux, Mac and hosting. |
+| How it starts | An app for Windows, and since 1.1.1 for Mac and Linux too. The browser version stays, for everything else and for hosting. |
 | Game controller | None. |
 | Order | AI control, import and export come first. |
 | Heavy testing | On GitHub's computers, not on ours. See "Where the heavy testing runs". |

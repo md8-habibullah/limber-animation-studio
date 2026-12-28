@@ -1,10 +1,21 @@
 {
   "name": "limber",
-  "version": "1.1.1",
+  "version": "1.1.2",
   "private": true,
   "type": "module",
   "description": "Free 3D character animation studio for the browser and Windows: posing, auto-rigging, animation from video, and export to Blender, Godot, Unity and Unreal",
-  "keywords": ["3d-animation", "character-animation", "auto-rigging", "retargeting", "motion-capture", "fbx", "glb", "threejs", "mcp", "gamedev"],
+  "keywords": [
+    "3d-animation",
+    "character-animation",
+    "auto-rigging",
+    "retargeting",
+    "motion-capture",
+    "fbx",
+    "glb",
+    "threejs",
+    "mcp",
+    "gamedev"
+  ],
   "license": "MIT",
   "author": "MD. Habibullah Sharif (https://habibullah.dev)",
   "contributors": [
