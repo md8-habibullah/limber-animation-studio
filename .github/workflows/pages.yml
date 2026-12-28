@@ -23,7 +23,7 @@ jobs:
     timeout-minutes: 10
     environment:
       name: github-pages
-      url: ${{ steps.publish.outputs.page_url }}
+      url: ${{ steps.publish.outputs.page_url || steps.again.outputs.page_url }}
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -39,5 +39,14 @@ jobs:
       - uses: actions/upload-pages-artifact@v5
         with:
           path: dist
+      # For some seconds GitHub may not find what was just uploaded (actions/deploy-pages#451), so this waits, and tries once more if
+      # that was not enough. Only the second failure counts. "Re-run" does not help after one: it uploads again, and two are refused.
+      - run: sleep 10
       - id: publish
+        uses: actions/deploy-pages@v5
+        continue-on-error: true
+      - if: steps.publish.outcome == 'failure'
+        run: sleep 60
+      - id: again
+        if: steps.publish.outcome == 'failure'
         uses: actions/deploy-pages@v5
