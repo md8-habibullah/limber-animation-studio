@@ -147,7 +147,7 @@ If an AI made something while Limber was closed, Limber offers to open it the ne
 
 - *What do I have in my folder, and which of these can I animate right away?*
 - *mage.glb has no bones. Rig it, make it wave hello, and give me something I can use in Godot.*
-- *Make a looping idle for xbot where he slowly looks left, then right. It's for Unity.*
+- *Make a looping idle for xbot that slowly looks left, then right. It's for Unity.*
 - *Run, then jump, then roll, all in one animation, without the feet sliding.*
 - *I need running sprites of the mage in 8 directions, 96 pixels.*
 - *Make a guy who walks for two seconds, gets hit hard, and falls on his back. I want a video of it.*

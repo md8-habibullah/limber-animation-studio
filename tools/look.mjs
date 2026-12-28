@@ -6,6 +6,7 @@ import { resolve } from "node:path";
 import { strToU8, unzipSync, zipSync } from "fflate";
 import { withPages } from "./browser.mjs";
 import { mannequin, nameless, statue, withoutBones } from "./samples.mjs";
+import { help } from "./look-help.mjs";
 import { workspace } from "./look-workspace.mjs";
 
 const out = resolve(process.argv[2] ?? "look");
@@ -16,7 +17,7 @@ mkdirSync(saved);
 /** Waits for a file the page saved, and returns its path. */
 const file = async (page, name) => {
   const path = `${saved}/${name}`;
-  for (let n = 0; n < 100; n++, await page.wait(100)) if (existsSync(path) && statSync(path).size) return path;
+  for (let n = 0; n < Math.max(100, Number(process.env.LIMBER_SECONDS ?? 0) * 1.5); n++, await page.wait(100)) if (existsSync(path) && statSync(path).size) return path;
   throw new Error(`${name} was not saved.`);
 };
 
@@ -81,7 +82,7 @@ const parts = {
     expect("Ctrl+Z takes it back", await page.run("return limber.studio.layers[0].rot.size") === 0);
 
     await page.press("Fall", ".rail");
-    await page.press("Make him fall", ".tools");
+    await page.press("Make it fall", ".tools");
     await page.until("limber.studio.preview", "the fall");
     await page.run("limber.studio.setPlaying(false); limber.studio.seek(limber.studio.last * 0.55)");
     await page.drawn();
@@ -90,7 +91,7 @@ const parts = {
     expect("keeping a fall puts it on the stage", (await page.run("return limber.studio.motion.name")).includes("fall"));
     await page.run("limber.studio.openClip('Walk_Loop')");
     await page.choose("Lands on", "front");
-    await page.press("Make him fall", ".tools");
+    await page.press("Make it fall", ".tools");
     await page.until("limber.studio.preview", "the fall on his front");
     const lying = await page.run("limber.studio.seek(limber.studio.last); const { body, rig } = limber.studio, p = limber.studio.poseAt(limber.studio.last, limber.view.settle()); const at = (n) => p.getWorldPos(body.need(n)); const across = at('thigh_l').sub(at('thigh_r')), up = at('head').sub(at('pelvis')); return across.cross(up).normalize().y;");
     expect("he falls on his front when asked to", lying < -0.4, lying.toFixed(2));
@@ -633,9 +634,9 @@ const parts = {
     expect("a project file brings the stage and the saved work back", back === "Kept, Kept", back);
   },
 };
-Object.assign(parts, workspace({ out, saved, file, near, project }));
+Object.assign(parts, workspace({ out, saved, file, near, project }), help({ out, file }));
 /** These keep things in the browser, so they get an address, and with it storage, of their own. */
-for (const [n, name] of ["comic", "shape and join", "video and project", "files", "skeleton for a statue", "moving the cast and keeping an animal", "a pack in a ZIP", "pairing bones by hand", "dropping a folder", "a walk from nothing, with the mouse", "a walk from nothing, with the keyboard only", "panels and views", "strips, curves and sound", "in between, poses and surface", "a part of the body, preferences and the manual", "a face that speaks", "animation from a video", "two people in a film"].entries()) Object.assign(parts[name], { url: `http://${n ? `${"abcdefghijklmnopqrstuv"[n - 1]}.` : ""}localhost:5190/` });
+for (const [n, name] of ["comic", "shape and join", "video and project", "files", "skeleton for a statue", "moving the cast and keeping an animal", "a pack in a ZIP", "pairing bones by hand", "dropping a folder", "a walk from nothing, with the mouse", "a walk from nothing, with the keyboard only", "panels and views", "strips, curves and sound", "in between, poses and surface", "a part of the body, preferences and the manual", "a face that speaks", "animation from a video", "two people in a film", "the guide for newcomers", "steps and hints everywhere"].entries()) Object.assign(parts[name], { url: `http://${n ? `${"abcdefghijklmnopqrstuvwxyz"[n - 1]}.` : ""}localhost:5190/` });
 
 const only = process.argv[3];
 const chosen = Object.entries(parts).filter(([name]) => !only || only.split("|").some((part) => name.includes(part)));

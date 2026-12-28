@@ -1,26 +1,52 @@
-# Limber: a 3D character animation studio in your browser
+<h1 align="center">Limber: free 3D character animation, in your browser</h1>
 
-[![Check](https://github.com/md8-habibullah/limber-animation-studio/actions/workflows/check.yml/badge.svg)](https://github.com/md8-habibullah/limber-animation-studio/actions/workflows/check.yml)
+<p align="center">Pose, rig and animate 3D characters. Turn a video into an animation. Let your AI app do the work.<br>No account, nothing locked, and nothing you make leaves your computer unless you send it.</p>
 
-Limber lets you pose, change and export animations for 3D characters. It runs in your browser, on your own computer. There is no account, nothing is locked, and Limber sends nothing you make anywhere.
+<p align="center">
+  <a href="https://md8-habibullah.github.io/limber-animation-studio/"><b>Open it in your browser</b></a> &nbsp;|&nbsp;
+  <a href="https://github.com/md8-habibullah/limber-animation-studio/releases/latest/download/Limber-Setup.exe"><b>Download for Windows</b></a> &nbsp;|&nbsp;
+  <a href="https://md8-habibullah.github.io/limber-animation-studio/about/"><b>Watch the film</b></a> &nbsp;|&nbsp;
+  <a href="docs/manual/README.md"><b>Manual</b></a>
+</p>
 
-You can work in it by hand, or let your AI app do it: Claude, ChatGPT, Cursor, Antigravity and others.
+<p align="center"><a href="https://md8-habibullah.github.io/limber-animation-studio/"><img src="docs/media/hero.webp" width="960" alt="A 3D character moves on the stage of Limber, with the timeline below"></a></p>
 
-![A scene with two characters and a tree, with the camera settings beside it](docs/images/story.png)
+<p align="center">
+  <a href="https://github.com/md8-habibullah/limber-animation-studio/actions/workflows/check.yml"><img src="https://github.com/md8-habibullah/limber-animation-studio/actions/workflows/check.yml/badge.svg" alt="Tests"></a>
+  <a href="https://github.com/md8-habibullah/limber-animation-studio/actions/workflows/engines.yml"><img src="https://github.com/md8-habibullah/limber-animation-studio/actions/workflows/engines.yml/badge.svg" alt="Exports opened in Blender and Godot"></a>
+</p>
 
-| | |
-|---|---|
-| ![A hand being moved, with its keys on the timeline](docs/images/pose.png) | ![A character holding a sword with both hands](docs/images/weapons.png) |
-| ![A trotting deer, with sliders for its gait](docs/images/animals.png) | ![A jog turned into a sprite sheet](docs/images/sprites.png) |
-| ![Two people in a film, whose movement was read, with one of them on the stage](docs/images/video.png) | ![A face that speaks, with expressions and sliders beside it](docs/images/face.png) |
+| Pose by hand | Animate from a video | Animals too |
+|---|---|---|
+| ![A joint is dragged and the arm follows](docs/media/pose.webp) | ![The movement of a person in a film goes to a character](docs/media/video.webp) | ![An animal on four legs walks](docs/media/animals.webp) |
+| Drag a hand and the arm follows. Copy, flip and layer your poses. | Read the movement of up to four people from a film, on your own computer. | Horses, dogs, deer and more, with their own skeleton or a new one. |
 
-## Start it
+- **Your characters.** Drop in a model from Mixamo, Blender, VRoid or a ZIP. No skeleton? Limber makes one.
+- **85 animations** and three characters to start from, free for commercial work.
+- **Your programs.** Export to Blender, Godot, Unity, Unreal, Maya, the web or a video.
+- **Your AI app.** Claude, ChatGPT, Cursor, Gemini and others can work in it while you watch.
 
-**On Windows,** download [Limber-Setup.exe](https://github.com/md8-habibullah/limber-animation-studio/releases/latest/download/Limber-Setup.exe) and open it. Windows may warn about an unknown publisher, because the installer is not signed: choose **More info**, then **Run anyway**. Nothing else has to be installed, and it works without internet.
+<p align="center"><a href="https://md8-habibullah.github.io/limber-animation-studio/about/"><img src="docs/media/poster.webp" width="720" alt="Watch the film about Limber, with sound"></a></p>
 
-**In a browser,** open [the live version](https://md8-habibullah.github.io/limber-animation-studio/) in a current Chrome, Edge or Brave. There is nothing to install.
+## Get started
 
-**From these files,** on Windows, macOS or Linux, with [Node.js](https://nodejs.org) 22.12 or newer:
+### On Windows
+
+![Download, open, and choose More info, then Run anyway](docs/media/windows.webp)
+
+1. Download [Limber-Setup.exe](https://github.com/md8-habibullah/limber-animation-studio/releases/latest/download/Limber-Setup.exe) and open it.
+2. Windows may warn about an unknown publisher, because the installer is not signed. Choose **More info**, then **Run anyway**.
+3. Limber starts. Nothing else has to be installed, and it works without internet.
+
+### In a browser
+
+Open [the live version](https://md8-habibullah.github.io/limber-animation-studio/) in a current Chrome, Edge or Brave. There is nothing to install.
+
+### From the source, on Windows, macOS or Linux
+
+![The four commands that start Limber from its source](docs/media/run.webp)
+
+You need [Git](https://git-scm.com) and [Node.js](https://nodejs.org) 22.12 or newer.
 
 ```bash
 git clone https://github.com/md8-habibullah/limber-animation-studio.git
@@ -31,7 +57,7 @@ npm run dev
 
 Then open http://127.0.0.1:5190. Only `npm install` needs the internet. To update, run `git pull` and then `npm install`. Your saved work is in the browser, not in this folder.
 
-**New here?** The [manual](docs/manual/README.md) begins with [your first animation in ten steps](docs/manual/first-animation.md).
+**New here?** Limber leads you through your first animation when you open it, and **How to** on each panel shows where to click. The [manual](docs/manual/README.md) explains everything with pictures, beginning with [your first animation in ten steps](docs/manual/first-animation.md).
 
 ## What each tool does
 
@@ -55,6 +81,11 @@ Then open http://127.0.0.1:5190. Only `npm install` needs the internet. To updat
 
 There are 85 animations to start from, and three characters, one of them with a face.
 
+| | |
+|---|---|
+| ![A scene with two characters and a tree, with the camera settings beside it](docs/images/story.png) | ![A character holding a sword with both hands](docs/images/weapons.png) |
+| ![A face that speaks, with expressions and sliders beside it](docs/images/face.png) | ![A jog turned into a sprite sheet](docs/images/sprites.png) |
+
 ## Bring in your own character
 
 Open the **Characters** tab, or drop files, a folder or a ZIP anywhere on the window.
@@ -74,7 +105,7 @@ Write to your AI app in your own words, and it does the work in Limber:
 
 It brings in the character, changes the animation, looks at pictures of the result, corrects it and writes the file. Watch it in the open app, stop it or undo it, or let it work while Limber is closed.
 
-![Claude at work in Limber, with the bar that stops it](docs/manual/images/ai-2-work.webp)
+![An AI app at work in Limber, with the bar that stops it](docs/media/ai.webp)
 
 - **Claude desktop app:** download `limber.mcpb` from the [newest release](https://github.com/md8-habibullah/limber-animation-studio/releases/latest) and add it in Claude's settings, under Extensions.
 - **Claude Code, ChatGPT, Codex, Cursor, Antigravity, Gemini CLI and others that know MCP:** download `limber-ai.zip`, and follow [the steps for your app](docs/manual/ai.md).
@@ -137,10 +168,12 @@ On GitHub Pages, `.github/workflows/pages.yml` does this after every change to `
 - [Privacy](PRIVACY.md) and [security](SECURITY.md)
 - [How we treat each other](CODE_OF_CONDUCT.md)
 
+If Limber helps you, a star helps other animators find it.
+
 ## Licence and credits
 
 Limber's code is free to use under the [MIT licence](LICENSE).
 
 The characters and animations are by [Quaternius](https://quaternius.com), free to use under CC0. See [their credits](public/library/CREDITS.md). Limber is built with [three.js](https://threejs.org) and [Rapier](https://rapier.rs). Videos are read with [MediaPipe](https://ai.google.dev/edge/mediapipe) and its models, under the Apache licence 2.0. The licences of all bundled software and fonts are in [public/licenses.txt](public/licenses.txt) and [bridge/licenses.txt](bridge/licenses.txt).
 
-Made by [MD. Habibullah Sharif](https://github.com/md8-habibullah).
+Built by [MD. Habibullah Sharif](https://habibullah.dev).

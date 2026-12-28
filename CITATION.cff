@@ -1,0 +1,13 @@
+cff-version: 1.2.0
+message: If you use Limber in published work, please cite it like this.
+type: software
+title: "Limber: a 3D character animation studio"
+abstract: A free character animation studio for the browser and Windows. It poses, rigs and animates 3D characters, reads movement from a video, works with AI apps through MCP, and exports FBX and GLB.
+authors:
+  - family-names: Sharif
+    given-names: MD. Habibullah
+    website: https://habibullah.dev
+repository-code: https://github.com/md8-habibullah/limber-animation-studio
+url: https://md8-habibullah.github.io/limber-animation-studio/
+license: MIT
+keywords: [3d-animation, character-animation, auto-rigging, motion-capture, retargeting, fbx, glb, mcp]

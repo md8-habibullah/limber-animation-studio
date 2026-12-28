@@ -10,7 +10,7 @@ import { join } from "node:path";
 const wait = (ms) => new Promise((ok) => setTimeout(ok, ms));
 
 /** Talks to a browser, or to a program built on one, over its debugging address. */
-export async function drive(address, { width = 1500, height = 900 } = {}) {
+export async function drive(address, { width = 1500, height = 900, guided = false } = {}) {
   const socket = new WebSocket(address);
   const problems = new Map();
   const dialogs = new Map();
@@ -51,6 +51,8 @@ export async function drive(address, { width = 1500, height = 900 } = {}) {
   const { sessionId } = await send("Target.attachToTarget", { targetId, flatten: true });
   problems.set(sessionId, []);
   const call = (method, params) => send(method, params, sessionId);
+  // A newcomer is asked whether they want to be shown around. The tools know their way.
+  if (!guided) await call("Page.addScriptToEvaluateOnNewDocument", { source: "try { localStorage.setItem('limber.guided', 'yes'); } catch {}" });
   await Promise.all([call("Runtime.enable"), call("Page.enable"), call("Emulation.setFocusEmulationEnabled", { enabled: true })]);
   const page = {
     problems: problems.get(sessionId), call, wait,
@@ -148,7 +150,7 @@ export async function drive(address, { width = 1500, height = 900 } = {}) {
 }
 
 /** Runs each job in a window of its own, all in one browser and all at the same time. */
-export async function withPages(url, { width = 1500, height = 900, limit = 55_000, downloads = null, atOnce = 7 } = {}, jobs) {
+export async function withPages(url, { width = 1500, height = 900, limit = 55_000, downloads = null, atOnce = 7, guided = false } = {}, jobs) {
   const program = process.env.LIMBER_BROWSER ?? join(homedir(), ".local/bin/brave-tool");
   if (!existsSync(program)) throw new Error(`There is no browser at ${program}. Set LIMBER_BROWSER to the program of Chrome, Edge or Brave.`);
   // A profile of its own, so the person's everyday one is never touched.
@@ -172,7 +174,7 @@ export async function withPages(url, { width = 1500, height = 900, limit = 55_00
       });
       browser.on("exit", () => fail(new Error(`The browser closed early. ${said.slice(-400)}`)));
     });
-    const driver = await drive(address, { width, height });
+    const driver = await drive(address, { width, height, guided });
     ({ socket } = driver);
     // Whoever still waits for an answer hears that none will come, so everything is put away below.
     browser.on("exit", driver.ended);

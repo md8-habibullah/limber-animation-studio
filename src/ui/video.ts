@@ -135,7 +135,7 @@ export function videoPanel(studio: Studio, media: Media): HTMLElement {
       shown = 0;
       solve();
       const n = list.childElementCount;
-      studio.say(n ? "Read. Look at the red places on the timeline, there he could not be seen well." : "Read. Play it, then keep it or discard it.");
+      studio.say(n ? "Read. Look at the red places on the timeline, there the person could not be seen well." : "Read. Play it, then keep it or discard it.");
       studio.setPlaying(true);
     } catch (error) {
       said.textContent = "";
@@ -148,7 +148,7 @@ export function videoPanel(studio: Studio, media: Media): HTMLElement {
   const beside = h("button", { onclick: () => { if (media.video) take(new File([media.video.file], media.video.name)); } }, "Use the video beside the character");
   const go = h("button", { class: "primary", onclick: read }, "Read the movement");
   const halt = h("button", { onclick: () => stop?.abort() }, "Stop");
-  const compare = h("button", { class: "quiet-button", title: "Puts the video beside the character, so both can be compared", onclick: () => void studio.attempt(async () => { if (file) await media.setVideo({ name: file.name, file, at: -Math.round((from.valueAsNumber || 0) * studio.shown.fps) }); }) }, "Show the video beside him");
+  const compare = h("button", { class: "quiet-button", title: "Puts the video beside the character, so both can be compared", onclick: () => void studio.attempt(async () => { if (file) await media.setVideo({ name: file.name, file, at: -Math.round((from.valueAsNumber || 0) * studio.shown.fps) }); }) }, "Show the video beside the character");
   const part = h("div", { class: "inline" }, h("label", {}, "From", from), h("label", {}, "to", to), h("span", { class: "quiet" }, "seconds"));
   const rate = pick("Pictures a second", [["24", "24"], ["30", "30"], ["60", "60, for quick movement"]] as const, "30", (v) => { fps = Number(v); });
   rate.classList.add("expert");
@@ -159,7 +159,7 @@ export function videoPanel(studio: Studio, media: Media): HTMLElement {
     check("Hold planted feet", set.feet, (feet) => change({ feet })),
     check("Stay on the spot", set.spot, (spot) => change({ spot })),
     check("Begin facing forward", set.front, (front) => change({ front })),
-    slider({ label: "Camera looked down by", min: -30, max: 60, step: 1, value: 0, show: (v) => `${v}°`, title: "Move this when he leans although he stood upright", onset: (tilt) => change({ tilt }) }));
+    slider({ label: "Camera looked down by", min: -30, max: 60, step: 1, value: 0, show: (v) => `${v}°`, title: "Move this when the character leans although the person stood upright", onset: (tilt) => change({ tilt }) }));
   const mine = verdict(studio, "Keep the movement", "Animate from a video");
   const refresh = () => {
     picture.hidden = part.hidden = what.hidden = rate.hidden = !video;

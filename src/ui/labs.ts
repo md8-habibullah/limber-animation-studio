@@ -70,7 +70,7 @@ export function spritePanel(studio: Studio, view: Viewport): HTMLElement {
     const as = await saveFile(sheet!.file, `${sheet!.name}.zip`);
     if (as) studio.say(`Saved ${as} with the sheet and its frame list.`);
   }) }, "Save sheet and frame list"));
-  const panel = h("div", { class: "tool" }, h("h2", {}, "Turn it into sprites"), h("p", { class: "hint" }, "He plays on the spot, seen by one still camera. Each direction gets a row."),
+  const panel = h("div", { class: "tool" }, h("h2", {}, "Turn it into sprites"), h("p", { class: "hint" }, "The character plays on the spot, seen by one still camera. Each direction gets a row."),
     pick("Directions", [["1", "1, facing the camera"], ["4", "4"], ["8", "8"], ["16", "16"]], "8", (v) => { set.directions = Number(v); measure(); }),
     pick("Camera", [["0", "From the side"], ["30", "Three-quarter"], ["45", "High"], ["75", "From above"]], "30", (v) => { set.pitch = Number(v); }),
     pick("Size of each picture", ["48", "64", "96", "128", "256", "512"].map((v) => [v, `${v} by ${v} pixels`] as const), "128", (v) => { set.cell = Number(v); measure(); }),
@@ -146,8 +146,8 @@ export function weaponPanel(studio: Studio, view: Viewport, hands: Hands): HTMLE
   // While a slider is dragged it is the one that changed this, and drawing it anew would take it away.
   studio.on(["held", "character"], () => { if (!place.contains(document.activeElement)) show(); });
   studio.on("motion", () => { if (!mine && !studio.preview) gripped = studio.held; });
-  const panel = h("div", { class: "tool" }, h("h2", {}, "Put something in his hands"), tabs, choose, place,
-    h("h2", {}, "Camera"), cameras, h("p", { class: "hint" }, "What he holds is in the file when you export with the character."),
+  const panel = h("div", { class: "tool" }, h("h2", {}, "Put something in the hands"), tabs, choose, place,
+    h("h2", {}, "Camera"), cameras, h("p", { class: "hint" }, "What is held is in the file when you export with the character."),
     verdict(studio, "Keep the grip", () => { studio.setPreview(null); hands.hold("Close the hands", studio.held); }));
   panel.addEventListener("left", () => look("free"));
   show();
@@ -250,7 +250,7 @@ export function directorPanel(studio: Studio, view: Viewport): HTMLElement {
   addEventListener("keyup", (e) => press(e, false), true);
   addEventListener("blur", () => keys.clear());
 
-  const panel = h("div", { class: "tool" }, h("h2", {}, "Steer him live"),
+  const panel = h("div", { class: "tool" }, h("h2", {}, "Steer it live"),
     h("p", { class: "hint" }, "Walk with W A S D or the arrow keys, and hold Shift to run. R starts and stops recording, Esc lets go."),
     h("div", { class: "buttons" }, start, record),
     h("div", { class: "buttons" }, MOVES.map(([, , name], n) => h("button", { title: `Key ${n + 1}`, onclick: (e: Event) => { perform(n); (e.currentTarget as HTMLElement).blur(); } }, name))),

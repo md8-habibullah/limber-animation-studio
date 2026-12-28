@@ -11,6 +11,7 @@ export class Humanoid {
   private readonly parts = new Map<string, number>();
   readonly spine: readonly number[];
   private four: boolean | undefined;
+  private plain: string[] | undefined;
 
   constructor(readonly rig: Rig) {
     const spine: [number, number][] = [];
@@ -32,6 +33,15 @@ export class Humanoid {
   *pairs(): Generator<[part: string, bone: number]> {
     yield* this.parts;
     for (const [i, bone] of this.spine.entries()) yield [`spine${i + 1}`, bone];
+  }
+
+  /** What people call a bone, such as "Left hand". A bone that is no part of a person keeps its own name. */
+  nameOf(bone: number): string {
+    if (!this.plain) {
+      this.plain = this.rig.bones.map((b) => b.name);
+      if (!this.missing().length && !this.fourLegged) for (const [part, i] of this.pairs()) this.plain[i] = partLabel(part);
+    }
+    return this.plain[bone]!;
   }
 
   need(part: string): number {

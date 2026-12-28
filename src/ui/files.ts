@@ -153,6 +153,8 @@ export function exportButton(studio: Studio, view: Viewport, media: Media): HTML
 export class ProjectFile {
   private place: Place | null = null;
   private savedAt = 0;
+  /** The name of the file, without its ending. A browser that only downloads never asks for one. */
+  called = "project";
   /** Told when the file or the time of the last save changes. */
   onchange: () => void = () => {};
   constructor(private readonly studio: Studio, private readonly board: Board, private readonly hands: Hands, private readonly media: Media) {}
@@ -167,11 +169,11 @@ export class ProjectFile {
   async save(elsewhere = false): Promise<boolean> {
     const { studio } = this;
     if (!canKeepPlace) {
-      await saveFile(await projectFile(studio, this.media), "project.limber");
-      studio.say("Saved project.limber.");
+      await saveFile(await projectFile(studio, this.media), `${this.called}.limber`);
+      studio.say(`Saved ${this.called}.limber.`);
       return true;
     }
-    const place = (!elsewhere && this.place) || await askPlace(this.place?.name ?? "project.limber", "Limber project");
+    const place = (!elsewhere && this.place) || await askPlace(this.place?.name ?? `${this.called}.limber`, "Limber project");
     if (!place) return false;
     await place.write(await projectFile(studio, this.media));
     this.place = place;
@@ -183,6 +185,7 @@ export class ProjectFile {
   async open(file: File, path: string | null = null): Promise<void> {
     const kept = await openProject(this.studio, this.board, this.hands, this.media, file);
     this.place = path === null ? null : placeAt(path);
+    this.called = file.name.replace(/\.limber$/i, "") || "project";
     this.savedAt = 0;
     this.onchange();
     this.studio.say(`Opened ${file.name}. ${kept || "What was already in Limber is still here too."}`);
@@ -193,13 +196,15 @@ export function projectButton(studio: Studio, project: ProjectFile, open: () => 
   const box = h("div", { class: "popover", id: "project-box" });
   box.popover = "auto";
   const now = h("p", { class: "now" });
+  const name = h("input", { type: "text", title: "What the project file is called", onchange: () => { name.value = project.called = name.value.replace(/[\\/:*?"<>|\s]+/g, " ").trim() || "project"; } });
   const save = h("button", { class: "primary", title: tip("save_project"), onclick: () => void studio.attempt(async () => { if (await project.save()) box.hidePopover(); }) }, "Save project");
   const other = h("button", { onclick: () => void studio.attempt(async () => { if (await project.save(true)) box.hidePopover(); }) }, "Save as another file");
   const show = h("button", { onclick: () => project.show?.() }, "Show it in its folder");
   box.append(h("h2", {}, "Project file"), now,
     h("p", { class: "hint" }, "Everything you made: the stage with its layers, My animations, characters, shots and comic pages. Limber stores your work by itself. A file is for a safe copy, or for another computer."),
+    canKeepPlace ? "" : h("label", { class: "pick" }, h("span", {}, "File name"), name),
     h("div", { class: "buttons" }, save, other, show, h("button", { title: tip("open_project"), onclick: () => { box.hidePopover(); open(); } }, "Open project")));
-  const refresh = () => { now.textContent = project.about; other.hidden = show.hidden = !project.name; if (!project.show) show.hidden = true; };
+  const refresh = () => { now.textContent = project.about; name.value = project.called; other.hidden = show.hidden = !project.name; if (!project.show) show.hidden = true; };
   box.addEventListener("beforetoggle", refresh);
   refresh();
   const button = h("button", {}, "Project");

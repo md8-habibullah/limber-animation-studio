@@ -374,7 +374,8 @@ button.tile[aria-pressed="true"] { color: var(--text); background: var(--well); 
 .bar > * { flex: none; }
 .play { width: 68px; font-weight: 600; }
 .quiet { color: var(--soft); white-space: nowrap; }
-.sheet-holder { flex: 1; min-height: 0; overflow: hidden auto; background: var(--paper); }
+/* The scroll bar keeps its place: one that came while a key is dragged would move the frames under the pointer. */
+.sheet-holder { flex: 1; min-height: 0; overflow: hidden auto; scrollbar-gutter: stable; background: var(--paper); }
 .sheet { display: block; width: 100%; touch-action: none; }
 
 .holder { position: relative; }
@@ -478,3 +479,41 @@ progress { width: 100%; height: 8px; accent-color: var(--blue); }
 /* What scrolls into view stops above the bar that stays at the bottom. */
 .tool-body:has(.verdict:not([hidden])) { scroll-padding-bottom: 72px; }
 .rigger > .tool:has(> .end) { scroll-padding-bottom: 72px; }
+
+/* What the pointer rests on, in a few words. */
+.bubble { position: fixed; inset: auto; margin: 0; max-width: 290px; padding: 7px 11px; color: var(--ink); background: var(--paper); border: 0; border-radius: 5px; box-shadow: 0 6px 18px rgb(0 0 0 / 0.35); line-height: 1.35; pointer-events: none; }
+.bubble:popover-open { display: flex; align-items: center; gap: 10px; }
+.bubble kbd { color: var(--paper); background: var(--desk); box-shadow: inset 0 -2px var(--well); }
+
+/* Steps on a card, with their numbers on the real controls. */
+.dock-head .how { opacity: 1; min-height: 20px; padding: 0 8px; font-size: 13px; line-height: 1.2; color: var(--blue); }
+.dock-head .how:is(:hover, [aria-pressed="true"]) { color: var(--ink); background: var(--paper); }
+.guide { position: fixed; inset: auto; margin: 0; width: 296px; max-height: calc(100dvh - 20px); overflow: auto; padding: 12px 14px 12px; color: var(--ink); background: var(--paper); border: 0; border-radius: 7px; box-shadow: 0 12px 30px rgb(0 0 0 / 0.4); }
+.guide:popover-open { display: grid; gap: 10px; }
+.guide header { display: flex; align-items: center; justify-content: space-between; min-height: 24px; cursor: grab; touch-action: none; }
+.guide header button { min-height: 24px; padding: 0 3px; margin-right: -5px; }
+.guide header .icon { width: 16px; height: 16px; }
+.guide .quiet-button { color: #3f4a52; }
+.guide .quiet-button:hover { color: var(--ink); background: #d3d9d8; }
+.guide ol { display: grid; gap: 1px; margin: 0 -6px; }
+.guide li button { display: grid; grid-template-columns: 24px 1fr; gap: 8px; align-items: start; justify-content: start; width: 100%; min-height: 0; padding: 5px 6px; color: inherit; text-align: left; background: none; border-color: transparent; }
+.guide li button:hover { background: #d9dedd; }
+.guide b { font-weight: 600; }
+.guide li.done { color: #59636a; }
+.guide small { margin-left: auto; padding-right: 8px; font-size: 13px; color: #4b555c; }
+.track { display: flex; gap: 4px; }
+.track span { flex: 1; height: 4px; background: #c5cccb; border-radius: 2px; }
+.track .done { background: var(--red-deep); }
+.guide i, .guide-marks i { display: grid; place-items: center; width: 24px; height: 24px; font: 600 14px/1 Barlow, sans-serif; color: #fff; background: var(--red-deep); border-radius: 50%; }
+.guide i { width: 21px; height: 21px; font-size: 13px; }
+.guide li.done i { background: #6d7980; }
+.guide .good { padding-top: 9px; border-top: 1px solid #c5cccb; }
+.guide .hint { color: #4b555c; }
+.guide > .buttons > .quiet-button { margin-left: -8px; }
+.guide > .buttons > button:not(.primary, .quiet-button) { color: var(--ink); background: #d3d9d8; border-color: #b4bdbc; }
+.guide-marks { position: fixed; inset: 0; width: auto; height: auto; margin: 0; padding: 0; overflow: hidden; background: none; border: 0; pointer-events: none; }
+.guide-marks i { position: absolute; border: 2px solid #fff; box-shadow: 0 1px 5px rgb(0 0 0 / 0.5); }
+@media (prefers-reduced-motion: no-preference) {
+  .guide-marks .next { animation: nudge 1.6s ease-in-out infinite; }
+  @keyframes nudge { 50% { box-shadow: 0 0 0 7px rgb(224 82 63 / 0.35); } }
+}

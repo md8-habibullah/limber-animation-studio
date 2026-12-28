@@ -14,7 +14,7 @@ import { bodyIn, CLEAR, findStand, hatOff, hatOn } from "../labs/stand";
 import { stretchAt, stretches } from "../labs/tryout";
 import { rigBeast } from "./beast";
 import { BodyView, type Dot } from "./bodyview";
-import { breathe, check, h, percent, slider } from "./dom";
+import { breathe, check, freeKeys, h, percent, slider } from "./dom";
 import { DOUBT, keepRigged, otherSide, type Unrigged } from "./skeleton";
 import type { Studio } from "./studio";
 
@@ -216,7 +216,7 @@ export function rigCharacter(studio: Studio, original: Unrigged, before?: SavedC
         h("div", { class: "buttons" }, h("button", { title: "For a dog, a horse and other animals", onclick: () => { four = true; box.close(); } }, "It walks on four legs")),
         h("details", {}, h("summary", {}, "It stands the wrong way or has the wrong size"), h("div", { class: "tool-part" },
           h("div", { class: "buttons" },
-            h("button", { onclick: () => again({ round: (stand.round + 1) % 4 }) }, "Turn it round"),
+            h("button", { onclick: () => again({ round: (stand.round + 1) % 4 }) }, "Turn it a quarter"),
             h("button", { onclick: () => again({ tip: (stand.tip + 1) % 4 }) }, "Tip it forward"),
             h("button", { onclick: () => again({ roll: ((stand.roll ?? 0) + 1) % 4 }) }, "Roll it over"),
             h("button", { onclick: () => void attempt(find) }, "Find it for me")),
@@ -311,7 +311,9 @@ export function rigCharacter(studio: Studio, original: Unrigged, before?: SavedC
       }
     });
     const box = h("dialog", { class: "rigger", "aria-label": "Give it a skeleton", onclose: () => { closeTry?.(); view.close(); box.remove(); finish(four ? rigBeast(original, before) : made); } }, stage, side);
+    freeKeys(box);
     box.addEventListener("keydown", (e) => {
+      if (!box.open) return;
       // The page behind has keys of its own, which must not act now.
       e.stopPropagation();
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z") { e.preventDefault(); undo(); }

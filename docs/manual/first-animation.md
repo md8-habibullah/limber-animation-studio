@@ -5,6 +5,10 @@
 **You will make:** a walk in which the character lifts one arm.
 **You need:** Limber open in your browser. See [Install and start](start.md).
 
+Limber can also show you a shorter way inside the app: press **Help** at the top, then **Your first animation, step by step**.
+
+![The card with the first step, and its number on the Play button](images/first-guide.webp)
+
 ![A walk with one arm lifted](images/first-walk.webp)
 
 ## Choose a walk

@@ -30,10 +30,12 @@ import { libraryPanel } from "./ui/library";
 import { Bridge, isHidden } from "./ui/bridge";
 import { aiButton, showConnect, workBar } from "./ui/connect";
 import { Desk } from "./ui/desk";
-import { arrangePanels, BUILT_IN_SPACES, Dock, dropSpace, isShown, newSpace, openSpace, spaces, toolHere } from "./ui/dock";
+import { arrangePanels, BUILT_IN_SPACES, Dock, dropSpace, isShown, movePanel, newSpace, openSpace, spaces, toolHere } from "./ui/dock";
 import { Hands } from "./ui/hands";
 import { blinkBySelf, facePanel, speakWith } from "./ui/faces";
-import { helpHere } from "./ui/help";
+import { type Card, CARDS, firstSteps, Guide, stillNew } from "./ui/guide";
+import { helpHere, openHelp } from "./ui/help";
+import { showHints } from "./ui/hints";
 import { type Icon, icon } from "./ui/icons";
 import { jointsPanel, maskSign } from "./ui/joints";
 import { Keeper } from "./ui/keeper";
@@ -41,7 +43,7 @@ import { Media } from "./ui/media";
 import { showMenu } from "./ui/menu";
 import { showPreferences } from "./ui/preferences";
 import { Board, Scene } from "./ui/scene";
-import { neverSet, onSettings, set, settings } from "./ui/settings";
+import { neverSet, onSettings, type PanelId, set, settings } from "./ui/settings";
 import { storyPanel } from "./ui/story";
 import { Studio } from "./ui/studio";
 import { keepPaint, surfacePanel } from "./ui/surface";
@@ -66,6 +68,7 @@ async function start(): Promise<void> {
     ...[400, 500, 600].map((weight) => document.fonts.load(`${weight} 13px Barlow`))]);
   const character = await painted(store, plain);
   // Somebody who worked with an earlier version knows their way around, and keeps every tool in sight.
+  const newcomer = neverSet() && !(await store.stage()) && !(await store.all("motions")).length;
   if (neverSet()) set({ simple: !(await store.stage()) && !(await store.all("motions")).length });
   useKeys(settings().keyStyle, settings().keys);
   const studio = new Studio(library, store, character, "Walk_Loop");
@@ -84,8 +87,9 @@ async function start(): Promise<void> {
   const back = h("button", { class: "quiet-button", onclick: () => studio.undo() }, "Undo");
   const again = h("button", { class: "quiet-button", onclick: () => studio.redo() }, "Redo");
   const simple = h("button", { title: "Hides what a beginner does not need, or shows everything", onclick: () => set({ simple: !settings().simple }) }, "Simple");
+  const help = h("button", { title: "First steps, the manual and all keys" }, "Help");
   app.append(h("header", { class: "top" }, h("strong", { class: "brand" }, "Limber"), spaceTabs, h("span", { class: "gap" }), back, again,
-    h("button", { class: "find-button", title: "Find any command, animation or character", onclick: () => desk.press("search_commands") }, "Find", h("kbd", {}, "Ctrl K")), simple, ai,
+    h("button", { class: "find-button", title: "Find any command, animation or character", onclick: () => desk.press("search_commands") }, "Find", h("kbd", {}, "Ctrl K")), help, simple, ai,
     h("button", { title: tip("save", "Keep what is on the stage in My animations"), onclick: () => save() }, "Save"), holder), stage);
   const view = new Viewport(stage, studio);
   const media = new Media(studio, stage);
@@ -136,6 +140,15 @@ async function start(): Promise<void> {
   const NAMES = Object.keys(tools) as ToolName[];
   const infoFor = (t: ToolName): Tool => tools[t];
   let now: ToolName = "Pose";
+  const guide = new Guide(stage);
+  /** The panel whose steps are shown. */
+  let how: PanelId | null = null;
+  const cardFor = (id: PanelId): Card => {
+    const names: Record<PanelId, string> = { tools: now, library: document.querySelector(".library [role=tab][aria-selected=true]")?.textContent ?? "Library", joints: "joints", time: timeline.sheetNow };
+    return CARDS[names[id]] ?? CARDS.Pose!;
+  };
+  /** The card goes along to another tool or tab. */
+  const goAlong = () => { if (how) guide.open(cardFor(how)); };
   const content = h("div", { class: "tool-body" });
   const rail = h("nav", { class: "rail", "aria-label": "Tools" });
   const toolPanel = h("aside", { class: "panel tools", "aria-label": "Tools" }, content, rail);
@@ -152,6 +165,7 @@ async function start(): Promise<void> {
     content.scrollTop = 0;
     tools[which].panel.dispatchEvent(new Event("shown"));
     showRail();
+    if (how === "tools") goAlong();
     if (keep) arrangePanels({ tool: which, ...(!isShown("tools") && { right: ["tools"] as const }) });
   };
   const blocked = (t: ToolName) => studio.body.fourLegged && Boolean(infoFor(t).people);
@@ -166,7 +180,26 @@ async function start(): Promise<void> {
     "aria-current": s === settings().workspace ? "page" : undefined, title: n < 4 ? tip(`space_${n + 1}` as CommandName) : `Opens ${s}`, onclick: () => openSpace(s),
     oncontextmenu: (e: MouseEvent) => { e.preventDefault(); showMenu(e, [{ name: "Make a workspace like this one", run: () => { openSpace(s); void newSpace(); } }, !BUILT_IN_SPACES.includes(s) && { name: "Delete this workspace", run: () => dropSpace(s) }]); },
   }, s)), h("button", { class: "expert", title: "Keeps how the panels lie now as a workspace of your own", "aria-label": "New workspace", onclick: () => void newSpace() }, "+"));
-  dock.onchange = () => { showSpaces(); view.redraw(); };
+  dock.onchange = () => { showSpaces(); view.redraw(); if (how && !isShown(how)) guide.close(); else goAlong(); };
+  dock.onhow = (id) => { if (how === id) guide.close(); else { how = id; guide.open(cardFor(id)); } };
+  guide.onchange = () => {
+    if (!guide.shown || guide.shown.lead) how = null;
+    for (const frame of app.querySelectorAll<HTMLElement>("[data-panel]")) frame.querySelector(".how")!.setAttribute("aria-pressed", String(frame.dataset.panel === how));
+  };
+  // A tab is made anew when it is pressed, so this asks where the click came through.
+  app.addEventListener("click", (e) => { if (e.composedPath().some((p) => p instanceof Element && p.matches(".library, .timeline"))) goAlong(); });
+  const beginner = () => { how = null; if (studio.body.fourLegged || now === "Comic") open("Pose"); guide.open(firstSteps(studio, view)); };
+  help.onclick = () => {
+    const { left, bottom } = help.getBoundingClientRect();
+    showMenu({ clientX: left, clientY: bottom + 6 }, [
+      { name: "Your first animation, step by step", run: beginner },
+      { name: `How to use ${now}`, run: () => { if (!isShown("tools")) movePanel("tools", "right"); how = "tools"; guide.open(cardFor("tools")); } },
+      "line",
+      { name: "The manual", run: () => void openHelp() },
+      { name: "Help for what is under the pointer", key: "open_manual", run: helpHere },
+      { name: "All keys", key: "show_keys", run: showKeys },
+    ]);
+  };
   onSettings((was) => {
     const s = settings();
     if (was.keyStyle !== s.keyStyle || was.keys !== s.keys) useKeys(s.keyStyle, s.keys);
@@ -210,7 +243,9 @@ async function start(): Promise<void> {
   const keeper = isHidden ? null : new Keeper(studio, hands);
   if (keeper && await keeper.back() && location.hash === "#again") studio.say("Limber had to start again. This is how it was a moment ago.");
   if (location.hash === "#again") history.replaceState(null, "", location.pathname);
-  addEventListener("pagehide", () => void keeper?.now());
+  // The earliest sign that the page closes gives the most time.
+  for (const sign of ["beforeunload", "pagehide"]) addEventListener(sign, () => void keeper?.now());
+  document.addEventListener("visibilitychange", () => { if (document.hidden) void keeper?.now(); });
 
   /** The tool where a person does what this command does. */
   const TAB: Partial<Record<CommandName, ToolName>> = {
@@ -338,6 +373,8 @@ async function start(): Promise<void> {
   };
   bridge.begin();
   document.body.dataset.ready = "yes";
+  if (!isHidden) showHints();
+  if ((newcomer || stillNew()) && !isHidden) guide.invite(firstSteps(studio, view));
   if (desktop) {
     const bring = ({ name, data, place }: Opened) => importer.bringFiles([fileAt(name, data, place)], null);
     desktop.onopen((file) => void bring(file));

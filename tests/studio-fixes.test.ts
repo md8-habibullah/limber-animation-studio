@@ -307,7 +307,7 @@ describe("a fall that takes a while to work out", () => {
     const studio = still();
     const panel = fallPanel(studio, { showPush: () => {} } as never) as unknown as El;
     page.body.append(panel);
-    button(panel, "Make him fall").click();
+    button(panel, "Make it fall").click();
     await settle();
     const done = async () => { stub.fall!(restMotion(studio.rig, "Fall", 5)); await settle(); };
     return { studio, panel, done };

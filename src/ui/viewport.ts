@@ -55,6 +55,9 @@ export class Viewport {
   private pose!: Pose;
   private start!: Pose;
   private grabbing = false;
+  /** Where the button went down and where the pointer is now. */
+  private from = { x: 0, y: 0 };
+  private to = { x: 0, y: 0 };
   private dirty = true;
   private before = performance.now();
   private arrow: ArrowHelper | null = null;
@@ -134,6 +137,8 @@ export class Viewport {
     host.addEventListener("pointermove", (e) => this.step(e.ctrlKey), true);
     addEventListener("keydown", (e) => this.hearTyping(e), true);
     addEventListener("pointermove", (e) => this.followMouse(e));
+    host.addEventListener("pointerdown", (e) => { this.from = this.to = { x: e.clientX, y: e.clientY }; }, true);
+    host.addEventListener("pointermove", (e) => { this.to = { x: e.clientX, y: e.clientY }; }, true);
     host.addEventListener("pointerdown", (e) => { if (!this.typed) return; e.stopPropagation(); e.preventDefault(); this.endTyping(e.button === 0); }, true);
     this.dress();
     studio.on("character", () => { this.dropTyping(); this.dress(); });
@@ -346,6 +351,15 @@ export class Viewport {
     const way = this.camera.position.clone().sub(this.orbit.target).normalize();
     this.lookFrom(middle.clone().addScaledVector(way, (wide / Math.tan((this.camera.fov / 2) / DEG)) * 1.15), middle);
     for (const p of this.panes) this.aimFlat(p, middle, wide * 1.8);
+    this.redraw();
+  }
+  /** Comes so close that an expression can be judged, wherever the head looks. */
+  lookAtFace(): void {
+    const { body, rig } = this.studio;
+    const head = body.need("head");
+    const front = new Vector3(0, 0, 1).applyQuaternion(this.pose.getWorldRot(head).multiply(new Pose(rig).getWorldRot(head).invert()));
+    const face = this.pose.getWorldPos(head).add(new Vector3(0, 0.08 * this.size, 0));
+    this.lookFrom(face.clone().addScaledVector(front, 1.1 * this.size).add(new Vector3(0, 0.03 * this.size, 0)), face);
     this.redraw();
   }
   /** The way the camera looks, flat on the floor. */
@@ -586,6 +600,9 @@ export class Viewport {
     if (!this.grabbing) return;
     this.grabbing = false;
     if (this.mover) { this.mover.done(); return; }
+    // A click on a joint that lies under an arrow or a ring picks it, and changes nothing.
+    const far = Math.hypot(this.to.x - this.from.x, this.to.y - this.from.y), under = this.panes.find((p) => p.hover >= 0)?.hover ?? -1;
+    if (!far || (far <= 4 && under >= 0 && under !== this.studio.selected)) { this.place(); this.redraw(); return; }
     void this.studio.attempt(() => this.studio.keyPose("Pose", this.pose));
     this.place();
   }
@@ -681,6 +698,14 @@ export class Viewport {
   private handles(): number[] {
     return this.fingers ? [...this.studio.rig.bones.keys()] : posable(this.studio);
   }
+  /** Where a joint is on the page, or null when it is behind the camera. */
+  placeOf(bone: number): { x: number; y: number } | null {
+    if (bone < 0) return null;
+    const { x, y, shown } = this.onScreen(bone), box = this.main.marks.getBoundingClientRect();
+    return shown ? { x: x + box.x, y: y + box.y } : null;
+  }
+  /** Whether the handles move, and don't turn. */
+  get moves(): boolean { return this.mode === "translate"; }
   private onScreen(bone: number, pose = this.pose, { camera, box }: Pane = this.main): { x: number; y: number; shown: boolean } {
     const v = pose.getWorldPos(bone).project(camera);
     return { x: ((v.x + 1) / 2) * box.w, y: ((1 - v.y) / 2) * box.h, shown: v.z < 1 };
@@ -708,7 +733,8 @@ export class Viewport {
     const spot = (e: PointerEvent) => { const box = marks.getBoundingClientRect(); return { x: e.clientX - box.left, y: e.clientY - box.top }; };
     marks.addEventListener("pointerdown", (e) => {
       if (this.boxing === "ready" && e.button === 0) { this.boxing = { ...spot(e), to: spot(e) }; marks.setPointerCapture(e.pointerId); return; }
-      down = gizmo.axis && gizmo.enabled && e.button === 0 ? null : e;
+      // Dragging an arrow or a ring moves it, whatever else lies there. A click without a move still picks the joint.
+      down = gizmo.axis && gizmo.enabled && e.button === 0 && (pane.hover < 0 || pane.hover === this.studio.selected) ? null : e;
     });
     marks.addEventListener("pointermove", (e) => {
       if (this.boxing && this.boxing !== "ready") { this.boxing.to = spot(e); this.redraw(); return; }
@@ -716,8 +742,6 @@ export class Viewport {
       const hover = this.nearest(e, pane);
       if (hover === pane.hover) return;
       pane.hover = hover;
-      // A joint under the gizmo's rings can still be picked.
-      gizmo.enabled = hover < 0 || hover === this.studio.selected;
       marks.style.cursor = hover >= 0 ? "pointer" : "";
       this.redraw();
     });
@@ -974,7 +998,7 @@ export class Viewport {
     ink.fillStyle = "#fff";
     ink.strokeStyle = "rgba(30, 34, 38, 0.8)";
     ink.lineWidth = 3;
-    ink.strokeText(studio.rig.bones[named]!.name + more, x + 12, y - 10);
-    ink.fillText(studio.rig.bones[named]!.name + more, x + 12, y - 10);
+    ink.strokeText(studio.body.nameOf(named) + more, x + 12, y - 10);
+    ink.fillText(studio.body.nameOf(named) + more, x + 12, y - 10);
   }
 }

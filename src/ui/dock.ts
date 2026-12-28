@@ -59,6 +59,8 @@ export class Dock {
   private readonly frames = new Map<PanelId, HTMLElement>();
   /** Told after the panels moved. */
   onchange: () => void = () => {};
+  /** Somebody wants to know how a panel is used. */
+  onhow: (id: PanelId) => void = () => {};
 
   constructor(private readonly app: HTMLElement, panels: Readonly<Record<PanelId, HTMLElement>>) {
     const edge = (e: Edge) => h("div", { class: `edge ${e}` });
@@ -80,7 +82,8 @@ export class Dock {
         { name: "Hide", run: () => movePanel(id, null) },
         { name: "Put this workspace back as it was", run: resetSpace },
       ]);
-    } }, icon("grip"), h("span", {}, PANEL_NAMES[id]), h("span", { class: "gap" }), hide);
+    } }, icon("grip"), h("span", {}, PANEL_NAMES[id]), h("span", { class: "gap" }),
+      h("button", { class: "quiet-button how", title: "Shows step by step what to do here", "aria-pressed": "false", onclick: () => this.onhow(id) }, "How to"), hide);
     head.addEventListener("pointerdown", (e) => { if (e.button === 0 && !(e.target as Element).closest("button")) this.carry(id, head, e); });
     return h("div", { class: `dock dock-${id}`, "data-panel": id }, head, panel);
   }

@@ -13,10 +13,10 @@ The character goes limp and falls as a real body would.
 1. Open **Fall**. Drag on the round picture (1) to choose where the push comes from.
 2. Choose what is pushed, how hard, and on which side the character lands (2).
 3. Press the button that begins the fall (3).
-4. Leave **Get up afterwards** ticked if the character should stand up again. That works when he lands on his back.
+4. Leave **Get up afterwards** ticked if the character should stand up again. That works when it lands on its back.
 5. Press **Keep the fall**.
 
-**Holds his pose** at 0 is a faint. Higher values are a stumble with stiff limbs.
+**Holds its pose** at 0 is a faint. Higher values are a stumble with stiff limbs.
 
 ## Hold
 

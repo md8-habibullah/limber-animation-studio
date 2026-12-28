@@ -36,6 +36,7 @@ export class El extends EventTarget {
     }
   }
   replaceChildren(...all: (El | string)[]): void { for (const c of [...this.children]) c.remove(); this.text = ""; this.append(...all); }
+  contains(other: El | null): boolean { return other === this || this.children.some((c) => c.contains(other)); }
   remove(): void { if (this.parent) this.parent.children = this.parent.children.filter((c) => c !== this); this.parent = null; }
   setAttribute(name: string, value: string): void { this.attributes[name] = value; }
   getAttribute(name: string): string | null { return this.attributes[name] ?? null; }

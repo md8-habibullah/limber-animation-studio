@@ -19,13 +19,13 @@ const save = (name, data) => { const path = join(files, name); writeFileSync(pat
 const HELPERS = `
   window.shown = (what) => { if (Array.isArray(what)) return new DOMRect(...what); const [within, text] = what.split(" :: "); const all = [...document.querySelectorAll(within)].filter((e) => e.checkVisibility()); const el = text ? all.find((e) => e.textContent.trim().startsWith(text)) : all[0]; if (!el) throw new Error("Not on the page: " + what); return el.getBoundingClientRect(); };
   window.number = (marks) => { for (const [n, what, side = "left"] of marks) { const r = shown(what), el = document.createElement("div"); el.className = "manual-mark"; el.textContent = n;
-    const [x, y] = { left: [r.x - 6, r.y + r.height / 2], right: [r.right + 6, r.y + r.height / 2], top: [r.x + r.width / 2, r.y - 4], below: [r.x + r.width / 2, r.bottom + 20], corner: [r.x + 20, r.y + 20], middle: [r.x + r.width / 2, r.y + r.height / 2] }[side];
+    const [x, y] = { left: [r.x - 6, r.y + r.height / 2], right: [r.right + 6, r.y + r.height / 2], top: [r.x + r.width / 2, r.y - 4], below: [r.x + r.width / 2, r.bottom + 7], corner: [r.x + 20, r.y + 20], middle: [r.x + r.width / 2, r.y + r.height / 2] }[side];
     el.style.cssText = "position:fixed;z-index:99;width:26px;height:26px;border-radius:50%;background:#e0523f;border:2px solid #fff;color:#fff;font:600 15px/21px Barlow,sans-serif;text-align:center;box-shadow:0 1px 5px #0008;pointer-events:none;left:" + (Math.min(Math.max(x, 17), innerWidth - 17) - 15) + "px;top:" + (Math.max(y, 17) - 15) + "px"; ([...document.querySelectorAll("dialog[open]")].at(-1) ?? document.querySelector(":popover-open") ?? document.body).append(el); } };`;
 
 /** Saves the part of the page around some elements, as WebP. */
 async function snap(page, name, around, marks = [], edge = 0) {
   await page.drawn();
-  const clip = await page.run(`${HELPERS} document.querySelector(".note").hidden = true; number(${JSON.stringify(marks)});
+  const clip = await page.run(`${HELPERS} document.querySelector(".note").hidden = true; document.querySelector(".bubble").style.visibility = "hidden"; number(${JSON.stringify(marks)});
     const all = ${JSON.stringify(around)}.map(shown); const x = Math.max(0, Math.min(...all.map((r) => r.x)) - ${edge}), y = Math.max(0, Math.min(...all.map((r) => r.y)) - ${edge});
     return { x, y, width: Math.min(innerWidth, Math.max(...all.map((r) => r.right)) + ${edge}) - x, height: Math.min(innerHeight, Math.max(...all.map((r) => r.bottom)) + ${edge}) - y, scale: 1 };`);
   const { data } = await page.call("Page.captureScreenshot", { format: "webp", quality: 82, clip });
@@ -34,7 +34,7 @@ async function snap(page, name, around, marks = [], edge = 0) {
 }
 /** Saves a short moving picture. `step` is run in the page before each frame, with its number as \`n\`. */
 async function film(page, name, around, frames, step, { fps = 15, width = 480 } = {}) {
-  const clip = await page.run(`${HELPERS} document.querySelector(".note").hidden = true; const r = shown(${JSON.stringify(around)}); return { x: r.x, y: r.y, width: r.width, height: r.height, scale: 1 };`);
+  const clip = await page.run(`${HELPERS} document.querySelector(".note").hidden = true; document.querySelector(".bubble").style.visibility = "hidden"; const r = shown(${JSON.stringify(around)}); return { x: r.x, y: r.y, width: r.width, height: r.height, scale: 1 };`);
   for (let n = 0; n < frames; n++) {
     await page.run(`const n = ${n}; ${step}; for (let k = 0; k < 2; k++) await new Promise((ok) => requestAnimationFrame(ok));`);
     save(`${name}-${String(n).padStart(3, "0")}.png`, Buffer.from((await page.call("Page.captureScreenshot", { format: "png", clip })).data, "base64"));
@@ -147,6 +147,18 @@ const parts = {
     await page.wait(300);
     await page.run("for (const e of [document.querySelector('.dock-joints'), ...document.querySelectorAll('.dock-joints *')]) e.scrollTop = 0");
     await snap(page, "screen-joints", [".dock-joints"], [[1, ".body-map", "corner"], [2, ".parts .row", "middle"], [3, ".dock-joints summary :: All joints", "right"]]);
+  },
+  "help on the screen": async (page) => {
+    await page.run("limber.studio.openClip('Walk_Loop'); limber.studio.seek(10); limber.studio.select(limber.studio.body.need('hand_l'))");
+    await page.press("Help", ".top");
+    await page.press("Your first animation, step by step", ".menu");
+    await page.wait(300);
+    await snap(page, "first-guide", [".stage", ".bar"]);
+    await page.run("document.querySelector('.guide [aria-label=Close]').click(); document.querySelector('[data-panel=tools] .how').click()");
+    await page.hover(3, 400);
+    await page.wait(400);
+    await snap(page, "screen-how-to", ["body"]);
+    await page.run("document.querySelector('.guide [aria-label=Close]').click()");
   },
   "the library": async (page) => {
     await page.run("limber.set({ simple: false, workspace: 'Browse' }); const s = document.querySelector('.library input[type=search]'); s.value = 'sword'; s.dispatchEvent(new Event('input'))");

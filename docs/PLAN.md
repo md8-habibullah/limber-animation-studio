@@ -2,7 +2,7 @@
 
 What gets built after version 0.1.0, in what order, and how we know each part is finished. Agreed points are under "Decided". Points that need an answer are under "Still open".
 
-**Where we are:** all stages are built, except the level "Better" of stage 6. Stages 0 and 1 came with version 0.2.0, stage 2 with 0.3.0, and stages 3 to 8 with 0.4.0. Version 0.4.1 adds animals that bring their own skeleton, and 0.4.2 repairs the way the Windows app is published.
+**Where we are:** all stages are built, except the level "Better" of stage 6. Stages 0 and 1 came with version 0.2.0, stage 2 with 0.3.0, and stages 3 to 8 with 0.4.0. Version 0.4.1 adds animals that bring their own skeleton, 0.4.2 repairs the way the Windows app is published, and 0.4.3 adds help for newcomers inside the app.
 
 ## Decided
 
@@ -229,7 +229,7 @@ A free film of a woman doing jumping jacks was read as well: arms, legs and rhyt
 
 ## Keyboard and mouse
 
-Two key styles, chosen in Preferences: **Standard** (as in Unity, Unreal and Maya) and **Blender**. Every key can be changed, and a clash is shown at once. **?** shows all keys, and **Ctrl+K** finds any command by typing part of its name. Button hints show their key.
+Two key styles, chosen in Preferences: **Standard** (as in Unity, Unreal and Maya) and **Blender**. Every key can be changed, and a clash is shown at once. **?** shows all keys, and **Ctrl+K** finds any command by typing part of its name. Hints on buttons show their key, and **How to** on each panel shows its steps on the real buttons.
 
 | | Standard | Blender |
 |---|---|---|

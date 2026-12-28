@@ -18,6 +18,8 @@ const root = resolve(fileURLToPath(import.meta.url), "..", "..");
 const at = (...names) => join(root, ...names);
 const own = JSON.parse(readFileSync(at("package.json"), "utf8"));
 const page = own.homepage.replace(/#.*$/, "");
+/** The name without the address behind it. */
+const author = own.author.replace(/ \(.*$/, "");
 
 for (const more of [[], ["-c", "vite.bridge.ts"]]) {
   const made = spawnSync(process.execPath, [at("node_modules/vite/bin/vite.js"), "build", "--logLevel", "error", ...more], { cwd: root, stdio: "inherit" });
@@ -75,7 +77,7 @@ const manifest = {
   version: own.version,
   description: "Animate 3D characters: import, rig, pose, reshape, look at the result, and export for engines and 3D programs.",
   long_description: "Limber is a free animation studio for 3D characters. With this extension Claude can work in it: bring in a character from FBX, GLB, VRM, a ZIP and more, give it a skeleton if it has none, choose and reshape one of 85 animations or pose a new one, look at the result in pictures, and export it for Unity, Unreal, Godot, Blender, Maya or the web.\n\nIt runs on this computer. Claude can work in the open app, where you see each change and can stop or undo it, or by itself while the app is closed. For that it needs Edge, Chrome, Brave or Chromium on this computer. It reads and writes files only in the folders you choose.",
-  author: { name: own.author },
+  author: { name: author },
   repository: { type: "git", url: `${page}.git` },
   homepage: page,
   documentation: `${page}/blob/main/docs/manual/ai.md`,

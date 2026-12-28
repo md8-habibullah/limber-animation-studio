@@ -63,7 +63,7 @@ export function shapePanel(studio: Studio): HTMLElement {
       h("div", { class: "buttons" }, Object.values(LOOKS).map((l) => h("button", { onclick: () => wear(l) }, l.name))),
       h("h2", {}, "How much each part moves"),
       amount("Arms", "arms"), amount("Back", "back"), amount("Head", "head"), amount("Legs", "legs"),
-      h("h2", {}, "How he holds himself"),
+      h("h2", {}, "Posture"),
       hold("Leans forward", "lean", -30, 45, degrees), hold("Head down", "head", -40, 45, degrees), hold("Arms out", "arms", -20, 60, degrees),
       hold("Crouches", "crouch", 0, 35, cm), hold("Feet apart", "feet", -10, 40, cm),
       h("h2", {}, "Direction"),

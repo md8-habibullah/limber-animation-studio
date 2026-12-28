@@ -9,7 +9,7 @@ import { readBlend } from "../bridge/blender";
 import { type Engine, noScreen } from "../bridge/engine";
 import { Folders } from "../bridge/folders";
 import type { Guide } from "../bridge/guide";
-import { Home } from "../bridge/home";
+import { Home, patiently } from "../bridge/home";
 import { Hub, type HubSet, type Job, SITE } from "../bridge/hub";
 import { Shelf } from "../bridge/shelf";
 import { makeServer } from "../bridge/tools";
@@ -162,5 +162,16 @@ describe("the hidden app without a screen", () => {
     expect(noScreen({ DISPLAY: ":0" }, "linux")).toEqual([]);
     expect(noScreen({ WAYLAND_DISPLAY: "wayland-1" }, "linux")).toEqual([]);
     expect(noScreen({}, "win32")).toEqual([]);
+  });
+});
+
+describe("a file that Windows still holds", () => {
+  const busy = (times: number, code = "EPERM") => { let n = 0; return { move: () => { if (n++ < times) throw Object.assign(new Error(code), { code }); }, get tries() { return n; } }; };
+  it("is moved as soon as it is let go", () => { const f = busy(3); patiently(f.move, "win32"); expect(f.tries).toBe(4); });
+  it("is given up after a while", () => { const f = busy(99, "EBUSY"); expect(() => patiently(f.move, "win32", 4)).toThrow("EBUSY"); expect(f.tries).toBe(4); });
+  it("is not tried again for another reason, or on another system", () => {
+    const full = busy(1, "ENOSPC"), linux = busy(1);
+    expect(() => patiently(full.move, "win32")).toThrow("ENOSPC");
+    expect(() => patiently(linux.move, "linux")).toThrow("EPERM");
   });
 });

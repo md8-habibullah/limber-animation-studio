@@ -69,14 +69,38 @@ export function filesButton(label: Child | Child[], onfiles: (files: File[]) => 
   return h("label", { class: o.class ?? "button", title: o.title }, ...[label].flat(), input);
 }
 
+/** Gives the keyboard back when a box closes. The browser leaves it in there until it draws again, and a quick Ctrl+S would be lost. */
+export function freeKeys(box: HTMLDialogElement): void {
+  const shut = box.close.bind(box);
+  box.close = (said) => { shut(said); if (box.contains(document.activeElement)) (document.activeElement as HTMLElement).blur(); };
+}
+
 /** Shows a box over the page until it is closed. The keys of the page behind it rest meanwhile. */
 export function showBox(props: Props, ...children: (Child | Child[])[]): HTMLDialogElement {
   const box = h("dialog", props, ...children);
-  box.addEventListener("keydown", (e) => e.stopPropagation());
+  box.addEventListener("keydown", (e) => { if (box.open) e.stopPropagation(); });
   box.addEventListener("close", () => box.remove());
+  freeKeys(box);
   document.body.append(box);
   box.showModal();
   return box;
+}
+
+/** Lets a box that floats over the page be carried by its head. */
+export function draggable(box: HTMLElement, head: string): void {
+  let from: { x: number; y: number; left: number; top: number } | null = null;
+  box.addEventListener("pointerdown", (e) => {
+    const on = e.target as Element;
+    if (!on.closest(head) || on.closest("button, select")) return;
+    box.setPointerCapture(e.pointerId);
+    const { left, top } = box.getBoundingClientRect();
+    from = { x: e.clientX, y: e.clientY, left, top };
+  });
+  box.addEventListener("pointermove", (e) => {
+    if (!from || !box.hasPointerCapture(e.pointerId)) return;
+    Object.assign(box.style, { left: `${Math.min(innerWidth - 80, Math.max(80 - box.offsetWidth, from.left + e.clientX - from.x))}px`, top: `${Math.min(innerHeight - 40, Math.max(0, from.top + e.clientY - from.y))}px`, right: "auto", bottom: "auto" });
+  });
+  for (const end of ["pointerup", "pointercancel"]) box.addEventListener(end, () => { from = null; });
 }
 
 /** Asks one question with a few answers. Gives back null when it is closed without one. */

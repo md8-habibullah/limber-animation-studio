@@ -10,7 +10,7 @@ import { type Skin, skinsOf, solidOf, type Stand, type Surface, surfaceOf } from
 import type { Solid } from "../labs/solid";
 import { BodyView } from "./bodyview";
 import { fileOf, shownName } from "./characters";
-import { breathe, check, h, percent, slider } from "./dom";
+import { breathe, check, freeKeys, h, percent, slider } from "./dom";
 import { portraitOf } from "./portrait";
 import { otherSide, type Unrigged } from "./skeleton";
 
@@ -134,12 +134,13 @@ export function rigBeast(what: Unrigged, before?: SavedCharacter): Promise<Saved
         check("Move both sides together", both, (on) => { both = on; }),
         h("div", { class: "buttons" }, back, h("button", { onclick: () => void stood(now.stand) }, "Find them again")),
         h("div", { class: "buttons" },
-          h("button", { onclick: () => turn((s) => ({ round: (s.round + 1) % 4 })) }, "Turn it round"),
+          h("button", { onclick: () => turn((s) => ({ round: (s.round + 1) % 4 })) }, "Turn it a quarter"),
           h("button", { onclick: () => turn((s) => ({ tip: (s.tip + 1) % 4 })) }, "Tip it forward")),
         tall,
         h("p", { class: "hint" }, "It gets a walk, a trot and a gallop, which you find in My animations."),
         h("div", { class: "buttons end" }, go, h("button", { onclick: () => box.close() }, "Cancel"))));
-    box.addEventListener("keydown", (e) => { e.stopPropagation(); if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z") { e.preventDefault(); undo(); } });
+    freeKeys(box);
+    box.addEventListener("keydown", (e) => { if (!box.open) return; e.stopPropagation(); if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z") { e.preventDefault(); undo(); } });
     document.body.append(box);
     box.showModal();
     void stood(before?.rigged?.beast ? before.rigged.stand : null, before?.rigged?.beast);

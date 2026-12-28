@@ -32,7 +32,7 @@ export function jointsPanel(studio: Studio): HTMLElement {
     const below = rig.bones.flatMap((_, i) => (i === bone || rig.isUnder(i, bone) ? [i] : []));
     showMenu(e, [
       { name: "Pick it with all that hangs on it", run: () => studio.pickAll(below) },
-      { name: "Change only these", run: () => studio.setMask(rig.bones[bone]!.name, new Set(below)) },
+      { name: "Change only these", run: () => studio.setMask(studio.body.nameOf(bone), new Set(below)) },
       studio.mask && { name: "Change the whole body again", run: () => studio.setMask("", null) },
     ]);
   };
@@ -53,7 +53,7 @@ export function jointsPanel(studio: Studio): HTMLElement {
       if (from) limbs.append(draw("line", { x1: from[0], y1: -from[1], x2: x, y2: -y, "data-bone": b }));
       const c = draw("circle", { cx: x, cy: -y, r: dot, "data-bone": b });
       const name = draw("title", {});
-      name.textContent = studio.rig.bones[b]!.name;
+      name.textContent = studio.body.nameOf(b);
       c.append(name);
       c.addEventListener("click", (e) => pickJoint(b, e as MouseEvent));
       c.addEventListener("contextmenu", (e) => menuFor(b)(e as MouseEvent));
@@ -121,11 +121,12 @@ export function jointsPanel(studio: Studio): HTMLElement {
     const list: HTMLElement[] = [];
     bones.forEach((b, i) => {
       if (b.parent >= 0) { depth[i] = depth[b.parent]! + 1; hidden[i] = hidden[b.parent]! || closed.has(b.parent); }
-      if (word ? !fits(word, b.name) : hidden[i]) return;
+      const name = studio.body.nameOf(i);
+      if (word ? !fits(word, name) && !fits(word, b.name) : hidden[i]) return;
       const has = bones.some((c) => c.parent === i);
       const li = h("li", { role: "treeitem", style: `--deep: ${word ? 0 : Math.min(depth[i]!, 12)}`, "aria-expanded": has ? String(!closed.has(i)) : undefined },
         has && !word ? h("button", { class: "fold", "aria-label": closed.has(i) ? "Unfold" : "Fold", onclick: () => { if (!closed.delete(i)) closed.add(i); showTree(); } }) : h("i", { class: "fold" }),
-        h("button", { class: "row", onclick: (e: MouseEvent) => pickJoint(i, e), oncontextmenu: menuFor(i) }, h("span", {}, b.name)));
+        h("button", { class: "row", onclick: (e: MouseEvent) => pickJoint(i, e), oncontextmenu: menuFor(i) }, h("span", {}, name), name !== b.name && h("small", {}, b.name)));
       rows.set(i, li);
       list.push(li);
     });

@@ -156,8 +156,9 @@ export function comicPanel(studio: Studio, stage: HTMLElement, board: Board): HT
     const shape = panelShapes(page())[panel]!;
     const [x, y] = [0, 1].map((k) => shape.reduce((n, p) => n + p[k]!, 0) / 4) as [number, number];
     const top = Math.min(...shape.map((p) => p[1]));
+    const left = Math.min(...shape.map((p) => p[0])), wide = Math.max(...shape.map((p) => p[0])) - left, tall = Math.max(...shape.map((p) => p[1])) - top;
     const words = { speech: "Say something", thought: "Think it over", shout: "Look out!", caption: "Meanwhile…", sound: "Crash" }[kind];
-    const made: Balloon = { id: crypto.randomUUID(), kind, text: words, x, y: kind === "sound" ? y : top + (y - top) * 0.42, size: 1, tail: kind === "caption" || kind === "sound" ? null : { x: x + 0.03, y } };
+    const made: Balloon = { id: crypto.randomUUID(), kind, text: words, ...(kind === "sound" ? { x, y } : { x: left + wide * 0.3, y: top + tall * 0.16 }), size: 1, tail: kind === "caption" || kind === "sound" ? null : { x: left + wide * 0.44, y: top + tall * 0.32 } };
     change({ balloons: [...page().balloons, made] });
     balloon = made.id;
     show();

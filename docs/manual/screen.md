@@ -17,7 +17,14 @@
 | 6 | Find | Type what you want to do. Ctrl+K opens it from anywhere. |
 | 7 | Simple | Hides what a beginner does not need. It is on to begin with. Press it to see everything. |
 
-Point at any button to read what it does and which key it has. **F1** opens this manual on the page about whatever is under the pointer.
+## Help while you work
+
+- **Point at anything** for a moment to read what it does and which key does the same.
+- **How to**, on the head of each panel, opens a card with the steps. The same red numbers lie on the real buttons, and a step gets a tick when you have done it. The card goes along when you change the tool. Drag it by its head if it is in the way, and press **How to** again to close it.
+- **Help**, at the top, holds the guide to your first animation, this manual and the list of all keys.
+- **F1** opens this manual on the page about whatever is under the pointer.
+
+![The steps of How to beside the character, and the same numbers on the buttons](images/screen-how-to.webp)
 
 ## The view
 
@@ -30,6 +37,7 @@ Point at any button to read what it does and which key it has. **F1** opens this
 | Right-click | See what can be done there |
 | Press 1, 2 or 3 | Look from the front, the side or above |
 | Press F | Look at the joint that is picked |
+| Open **View** and press **The start** | See the whole body again |
 
 The **View** button on the stage holds more:
 

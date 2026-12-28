@@ -10,11 +10,13 @@ import type { Grip, Studio } from "./studio";
  */
 
 /** Milliseconds without a change before it is stored, and the most it waits while changes keep coming. */
-const PAUSE = 1200;
+const PAUSE = 600;
 const MOST = 5000;
 
 export class Keeper {
   private last: unknown;
+  /** On its way to the disk. */
+  private sent: unknown;
   private timer = 0;
   private since = 0;
   private failed = false;
@@ -36,7 +38,8 @@ export class Keeper {
     clearTimeout(this.timer);
     this.since = 0;
     const work = studio.now;
-    if (work === this.last) return;
+    if (work === this.last || work === this.sent) return;
+    this.sent = work;
     try {
       await studio.store.keepStage({ at: Date.now(), ...stageOf(studio), frame: Math.round(studio.frame) });
       this.last = work;
@@ -46,7 +49,7 @@ export class Keeper {
       // Once is enough. It is tried again with the next change.
       if (!this.failed) studio.say(`Limber could not store your work by itself. ${error instanceof Error ? error.message : ""} Save it as a project file.`, true);
       this.failed = true;
-    }
+    } finally { if (this.sent === work) this.sent = null; }
   }
 
   /** Puts back what was on the stage last time. Says whether there was anything. */

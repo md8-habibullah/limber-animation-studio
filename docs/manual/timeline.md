@@ -103,6 +103,6 @@ Videos you export have the sound in them.
 
 ## A video to copy from
 
-Drop a video on the window. It opens in the **Video** tool. Press **Read the movement** there, and then **Show the video beside him**. The video now plays in a small pane beside the character and follows the red line, so you can pose what you see. **Mirror** turns it round, and **Begins on frame** moves it in time.
+Drop a video on the window. It opens in the **Video** tool. Press **Read the movement** there, and then **Show the video beside the character**. The video now plays in a small pane beside the character and follows the red line, so you can pose what you see. **Mirror** turns it round, and **Begins on frame** moves it in time.
 
 **Next:** [A walk made from nothing](walk.md)

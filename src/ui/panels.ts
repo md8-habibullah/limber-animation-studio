@@ -25,7 +25,7 @@ const keyCount = (l: Layer) => {
 /** The keep-or-discard buttons every tool with a preview ends in. Keeping needs a name for the step, or a way of its own. */
 export function verdict(studio: Studio, keep: string, as: string | (() => void)): HTMLElement {
   const el = h("div", { class: "buttons verdict" },
-    h("button", { class: "primary", onclick: () => void studio.attempt(() => { const m = studio.preview; if (!m) return; if (typeof as === "string") studio.open(m, as); else as(); }) }, keep),
+    h("button", { class: "primary", onclick: () => void studio.attempt(() => { const m = studio.preview; if (!m) return; if (typeof as === "string") { studio.open(m, as); studio.say("It is on the stage now. Save, at the top, keeps it in My animations."); } else as(); }) }, keep),
     h("button", { onclick: () => studio.setPreview(null) }, "Discard"));
   const show = () => { el.hidden = !studio.preview; };
   studio.on("motion", show);
@@ -116,7 +116,8 @@ export function posePanel(studio: Studio, view: Viewport, desk: Desk): HTMLEleme
 
   const refresh = () => {
     const bone = studio.selected;
-    title.textContent = bone < 0 ? "Pick a joint to pose" : studio.rig.bones[bone]!.name;
+    title.textContent = bone < 0 ? "Pick a joint to pose" : studio.body.nameOf(bone);
+    title.title = bone < 0 ? "" : `Its name in the file is ${studio.rig.bones[bone]!.name}`;
     numbers.hidden = bone < 0;
     hand.hidden = !handPicked();
     if (bone < 0 || studio.playing) return;
@@ -135,7 +136,7 @@ export function posePanel(studio: Studio, view: Viewport, desk: Desk): HTMLEleme
 
 export function fallPanel(studio: Studio, view: Viewport): HTMLElement {
   const settings = { angle: 0, speed: 1.6, part: "chest", keepPose: 0.15, follow: false, rise: true, seconds: 3, kilograms: 75, land: "any" as Landing | "any" };
-  const from = h("input", { type: "number", min: "0", value: "0", "aria-label": "Frame he goes limp on" });
+  const from = h("input", { type: "number", min: "0", value: "0", "aria-label": "Frame it goes limp on" });
   const local = () => new Vector3(-Math.sin(settings.angle), 0, -Math.cos(settings.angle));
   const start = () => Math.min(Math.max(Math.round(from.valueAsNumber || 0), 0), studio.motion.frames - 1);
 
@@ -145,13 +146,13 @@ export function fallPanel(studio: Studio, view: Viewport): HTMLElement {
   svg.innerHTML = `<circle r="46" class="rim"/><ellipse rx="15" ry="7" class="man"/><circle r="6.5" class="man"/><path d="M-3 6L0 11L3 6Z" class="man"/><g class="shove"><path d="M0 42V20" /><path d="M-5 24L0 16L5 24Z" class="tip"/><circle cy="42" r="5" class="tip"/></g>`;
   const dial = h("div", { class: "dial", tabIndex: 0, role: "slider", "aria-label": "Side the push comes from", "aria-valuemin": "0", "aria-valuemax": "359" });
   dial.append(svg);
-  const side = () => ["his front", "his front left", "his left", "his back left", "his back", "his back right", "his right", "his front right"][Math.round(((settings.angle * DEG + 360) % 360) / 45) % 8]!;
+  const side = () => ["its front", "its front left", "its left", "its back left", "its back", "its back right", "its right", "its front right"][Math.round(((settings.angle * DEG + 360) % 360) / 45) % 8]!;
   const said = h("p", { class: "hint" });
   const aim = () => {
     svg.querySelector(".shove")!.setAttribute("transform", `rotate(${-settings.angle * DEG})`);
     dial.setAttribute("aria-valuenow", String(Math.round((settings.angle * DEG + 360) % 360)));
     dial.setAttribute("aria-valuetext", `From ${side()}`);
-    said.textContent = settings.speed ? `Pushed from ${side()}.` : "No push. He drops as he was moving.";
+    said.textContent = settings.speed ? `Pushed from ${side()}.` : "No push. It drops as it was moving.";
     if (panel.isConnected && !studio.preview) {
       const pose = studio.poseAt(start(), new Pose(studio.rig));
       const bone = settings.part === "chest" ? (studio.body.spine.at(-1) ?? studio.body.need("pelvis")) : studio.body.need(settings.part);
@@ -190,34 +191,34 @@ export function fallPanel(studio: Studio, view: Viewport): HTMLElement {
         push: { part: settings.part, direction: world(pose), speed: settings.speed },
       };
       const onto = settings.land === "any" ? null : await fallOnto(studio.rig, base, how, settings.land, breathe);
-      if (settings.land !== "any" && !onto) throw new Error(`No push close to this one makes him land on his ${settings.land}. Try another frame, side or part of the body.`);
+      if (settings.land !== "any" && !onto) throw new Error(`No push close to this one makes it land on its ${settings.land}. Try another frame, side or part of the body.`);
       let fall = onto?.motion ?? await simulateFall(studio.rig, base, how);
       // Whoever went on to something else meanwhile does not want it there.
       if (!go.isConnected || studio.now !== was) return;
       const landed = lyingOn(studio.rig, fall);
       if (settings.rise && landed === "back") fall = getUp(studio.rig, fall, studio.libraryMotion("LayToIdle"));
-      if (settings.rise && landed !== "back") studio.say(`He landed on his ${landed}. The get-up animation starts from the back, so it was left off.`);
+      if (settings.rise && landed !== "back") studio.say(`It landed on its ${landed}. The get-up animation starts from the back, so it was left off.`);
       studio.setPreview(fall);
       studio.seek(Math.max(0, start() - 10));
       studio.setPlaying(true);
     } finally {
       go.disabled = false;
-      go.textContent = "Make him fall";
+      go.textContent = "Make it fall";
     }
-  }) }, "Make him fall");
+  }) }, "Make it fall");
 
-  const panel = h("div", { class: "tool" }, h("h2", {}, "Push him over"),
+  const panel = h("div", { class: "tool" }, h("h2", {}, "Push it over"),
     h("div", { class: "inline" }, h("label", { class: "pick" }, h("span", {}, "From frame"), from),
       h("button", { onclick: () => { from.value = String(Math.round(studio.frame)); aim(); } }, "Use this frame")),
     h("div", { class: "dial-row" }, dial, h("div", {}, said,
       pick("Pushed on", [["chest", "Chest"], ["head", "Head"], ["pelvis", "Hips"], ["upperarm_l", "Left arm"], ["upperarm_r", "Right arm"], ["thigh_l", "Left leg"], ["thigh_r", "Right leg"]], "chest", (v) => { settings.part = v; aim(); }))),
     slider({ label: "Push", min: 0, max: 5, step: 0.1, value: settings.speed, show: (v) => (v ? `${v.toFixed(1)} m/s` : "None"), onmove: (v) => { settings.speed = v; aim(); } }),
-    slider({ label: "Holds his pose", min: 0, max: 1, step: 0.01, value: settings.keepPose, show: (v) => (v === 0 ? "Limp" : percent(v)), onmove: (v) => { settings.keepPose = v; } }),
+    slider({ label: "Holds its pose", min: 0, max: 1, step: 0.01, value: settings.keepPose, show: (v) => (v === 0 ? "Limp" : percent(v)), onmove: (v) => { settings.keepPose = v; } }),
     slider({ label: "Body weight", min: 30, max: 150, step: 1, value: settings.kilograms, show: (v) => `${v} kg`, onmove: (v) => { settings.kilograms = v; } }),
     slider({ label: "Length of the fall", min: 1, max: 8, step: 0.5, value: settings.seconds, show: (v) => `${v} s`, onmove: (v) => { settings.seconds = v; } }),
-    pick("Lands on", [["any", "However he falls"], ["back", "His back"], ["front", "His front"], ["side", "His side"]], "any", (v) => { settings.land = v; }),
-    check("Keep playing the animation as he falls", settings.follow, (on) => { settings.follow = on; }, "His muscles aim for the animation instead of one still pose"),
-    check("Get up afterwards", settings.rise, (on) => { settings.rise = on; }, "Works when he lands on his back"),
+    pick("Lands on", [["any", "However it falls"], ["back", "Its back"], ["front", "Its front"], ["side", "Its side"]], "any", (v) => { settings.land = v; }),
+    check("Keep playing the animation as it falls", settings.follow, (on) => { settings.follow = on; }, "Its muscles aim for the animation instead of one still pose"),
+    check("Get up afterwards", settings.rise, (on) => { settings.rise = on; }, "Works when it lands on its back"),
     go, verdict(studio, "Keep the fall", "Fall"));
   from.addEventListener("change", aim);
   studio.on("motion", () => { from.max = String(studio.motion.frames - 1); aim(); });

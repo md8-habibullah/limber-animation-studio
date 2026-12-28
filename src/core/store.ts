@@ -193,6 +193,8 @@ export class Store {
       job.oncomplete = () => ok();
       job.onabort = () => fail(job.error ?? new Error("The browser could not save this. Its storage may be full."));
       job.objectStore(STAGE).put(stage, "now");
+      // Without this, the browser drops the work when the page closes before it could answer.
+      job.commit();
     });
   }
 

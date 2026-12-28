@@ -11,6 +11,7 @@ import type { Importer } from "./importer";
 import { showMenu } from "./menu";
 import { Moving } from "./moving";
 import { posesPanel } from "./poses";
+import { onSettings, settings } from "./settings";
 import type { Studio } from "./studio";
 import type { Timeline } from "./timeline";
 
@@ -50,7 +51,8 @@ export function libraryPanel(studio: Studio, importer: Importer, timeline: () =>
   interface Row { readonly id: string; readonly name: string; readonly about: string; readonly category: string; readonly title?: string; readonly read: () => Motion; readonly open: () => void; readonly mine?: () => void; readonly rename?: () => void }
   const row = (r: Row) => {
     const mark = marks.get(r.id);
-    const use = () => { current = r.id; moving.hide(); void studio.attempt(() => { r.open(); studio.setPlaying(true); }); list(); };
+    // Marked only once it is on the stage: an animal refuses what is made for people.
+    const use = () => { moving.hide(); void studio.attempt(() => { r.open(); current = r.id; studio.setPlaying(true); }).then(list); };
     const put = () => void studio.attempt(() => timeline().putStrip(r.read()));
     const star = () => void studio.attempt(async () => { await markAnimation(studio, r.id, { star: !mark?.star }); });
     const more = (e: MouseEvent) => {
@@ -77,9 +79,10 @@ export function libraryPanel(studio: Studio, importer: Importer, timeline: () =>
       r.mine ? h("button", { class: "quiet-button", "aria-label": `Delete ${r.name}`, title: "Delete", onclick: r.mine }, "Delete") : null);
   };
 
+  const turnTo = (name: typeof tab) => { if (tab !== name) search.value = ""; tab = name; showFilter(); list(); };
   const list = () => {
     moving.hide();
-    tabs.replaceChildren(...TABS.map((name) => h("button", { role: "tab", "aria-selected": String(tab === name), onclick: () => { tab = name; showFilter(); list(); } }, name)));
+    tabs.replaceChildren(...TABS.map((name) => h("button", { role: "tab", "aria-selected": String(tab === name), onclick: () => turnTo(name) }, name)));
     const mine = tab === "My animations";
     const animations = mine || tab === "Library";
     bring.hidden = !mine;
@@ -113,8 +116,12 @@ export function libraryPanel(studio: Studio, importer: Importer, timeline: () =>
   studio.on("saved", list);
   studio.on("marks", () => void readMarks());
   studio.on(["character", "cast"], () => void people());
+  // Setup is where a character comes in, and Browse where an animation is chosen.
+  const forSpace = () => { const { workspace } = settings(); if (workspace === "Setup") turnTo("Characters"); else if (workspace === "Browse" && tab === "Characters") turnTo("Library"); };
+  onSettings((was) => { if (was.workspace !== settings().workspace) forSpace(); });
   showFilter();
   list();
+  forSpace();
   void people();
   void readMarks();
   return h("aside", { class: "panel library", "aria-label": "Library", "data-help": "library" }, tabs, filters, bring, rows, poses, worn, cast);

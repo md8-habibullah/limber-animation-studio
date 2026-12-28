@@ -21,6 +21,8 @@ export function viewButton(view: Viewport, studio: Studio): HTMLElement {
     const s = settings();
     const redraw = <K extends "showPath" | "ghostKeys" | "bones" | "fingers">(key: K) => (on: boolean) => { view[key] = on; view.redraw(); };
     box.replaceChildren(
+      h("section", {}, h("h3", {}, "Look from"), h("div", { class: "buttons" },
+        ...([["start", "The start", "look_at_all"], ["front", "The front", "view_front"], ["side", "The side", "view_side"], ["top", "Above", "view_top"]] as const).map(([side, name, key]) => h("button", { title: tip(key), onclick: () => view.lookFromSide(side) }, name)))),
       h("section", {}, h("h3", {}, "Movement"),
         check("Motion trails", view.showPath, redraw("showPath"), tip("trails")),
         check("Ghosts of nearby frames", view.ghostGap > 0, (on) => { view.setGhosts(on ? 5 : 0); show(); }, tip("ghosts")),

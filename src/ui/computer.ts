@@ -46,16 +46,21 @@ export async function askPlace(name: string, about: string): Promise<Place | nul
 }
 
 const KINDS: Record<string, string> = { limber: "Limber project", fbx: "FBX model", glb: "glTF model", bvh: "BVH animation", vrma: "VRM animation", mp4: "Video", webm: "Video", zip: "ZIP", pdf: "PDF", mcpb: "Claude extension" };
+/** How many files went out since the start, so the guide knows when the last step is done. */
+export const exported = { files: 0 };
 /** Hands a file to the person: the browser puts it with the downloads, and the desktop app asks where it goes. Gives back its name, or null. */
 export async function saveFile(data: Blob, name: string): Promise<string | null> {
   if (desktop) {
     const place = await askPlace(name, KINDS[/\.(\w+)$/.exec(name)?.[1] ?? ""] ?? "File");
-    await place?.write(data);
-    return place?.name ?? null;
+    if (!place) return null;
+    await place.write(data);
+    exported.files++;
+    return place.name;
   }
   const url = URL.createObjectURL(data);
   h("a", { href: url, download: name }).click();
   setTimeout(() => URL.revokeObjectURL(url), 10_000);
+  exported.files++;
   return name;
 }
 
@@ -75,6 +80,7 @@ export async function askFolder(id: string): Promise<((name: string, files: Read
       await file.write(new Blob([data as BlobPart]));
       await file.close();
     }
+    exported.files++;
     return `${into.name}/${free}`;
   });
 }

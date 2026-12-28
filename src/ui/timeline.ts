@@ -339,7 +339,7 @@ export class Timeline {
   private rowName(row: number | "all"): string {
     if (row === "all") return "All keys";
     const shape = shapeOfRow(row);
-    return shape === null ? this.studio.rig.bones[row]!.name : plainShape(FACE[shape]!);
+    return shape === null ? this.studio.body.nameOf(row) : plainShape(FACE[shape]!);
   }
   private spotsIn(row: number | "all"): Spot[] { return this.studio.spots.filter((s) => row === "all" || s.bone === row); }
   /** Rows above the keys: the feet, and the sound when there is one. */
@@ -651,6 +651,7 @@ export class Timeline {
     const moving = this.drag?.what === "keys" ? this.drag : null;
     const top = holder.scrollTop - ROW;
     const low = top + holder.clientHeight + 2 * ROW;
+    delete holder.dataset.key;
     keyed.forEach((r, n) => {
       const y0 = this.head + n * ROW;
       if (y0 < top || y0 > low) return;
@@ -666,6 +667,8 @@ export class Timeline {
           ink.moveTo(x, y - 6); ink.lineTo(x + 5, y); ink.lineTo(x, y + 6); ink.lineTo(x - 5, y);
           ink.fill();
           if (picked) { ink.strokeStyle = INK; ink.lineWidth = 1; ink.stroke(); }
+          // Where the first key lies, for the steps under "How to".
+          holder.dataset.key ??= `${Math.round(x)},${Math.round(y - holder.scrollTop)}`;
         }
       }
     });

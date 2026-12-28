@@ -1,5 +1,5 @@
 import { markdown } from "../core/markdown";
-import { h } from "./dom";
+import { draggable, h } from "./dom";
 import { icon } from "./icons";
 import { PAGES } from "./pages";
 
@@ -48,18 +48,7 @@ function make(): void {
   box = h("section", { class: "manual", "aria-label": "Manual", onkeydown: (e: KeyboardEvent) => { if (e.key === "Escape") { e.stopPropagation(); box!.hidePopover(); } } }, head, read);
   box.popover = "manual";
   document.body.append(box);
-  let from: { x: number; y: number; left: number; top: number } | null = null;
-  head.addEventListener("pointerdown", (e) => {
-    if ((e.target as Element).closest("button, select")) return;
-    head.setPointerCapture(e.pointerId);
-    const { left, top } = box!.getBoundingClientRect();
-    from = { x: e.clientX, y: e.clientY, left, top };
-  });
-  head.addEventListener("pointermove", (e) => {
-    if (!from || !head.hasPointerCapture(e.pointerId)) return;
-    Object.assign(box!.style, { left: `${Math.min(innerWidth - 80, Math.max(80 - box!.offsetWidth, from.left + e.clientX - from.x))}px`, top: `${Math.min(innerHeight - 40, Math.max(0, from.top + e.clientY - from.y))}px`, right: "auto", bottom: "auto" });
-  });
-  head.addEventListener("pointerup", () => { from = null; });
+  draggable(box, "header");
 }
 
 let mouse = { x: -1, y: -1 };

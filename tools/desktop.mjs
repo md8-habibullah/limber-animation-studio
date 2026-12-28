@@ -17,6 +17,8 @@ const root = resolve(fileURLToPath(import.meta.url), "..", "..");
 const at = (...names) => join(root, ...names);
 const own = JSON.parse(readFileSync(at("package.json"), "utf8"));
 const page = own.homepage.replace(/#.*$/, "");
+/** The name without the address behind it. */
+const author = own.author.replace(/ \(.*$/, "");
 /** Tries out an update with a version that does not exist yet. */
 const version = process.env.LIMBER_VERSION ?? own.version;
 const need = createRequire(at("desktop/package.json"));
@@ -27,7 +29,7 @@ for (const mode of ["production", "door"]) {
   if (made.status) process.exit(made.status);
 }
 const app = at("dist-desktop");
-writeFileSync(join(app, "package.json"), `${JSON.stringify({ name: "limber", productName: "Limber", version, private: true, type: "module", main: "main.mjs", description: "Animation studio for 3D characters", author: own.author, license: own.license, homepage: page }, null, 2)}\n`);
+writeFileSync(join(app, "package.json"), `${JSON.stringify({ name: "limber", productName: "Limber", version, private: true, type: "module", main: "main.mjs", description: "Animation studio for 3D characters", author: author, license: own.license, homepage: page }, null, 2)}\n`);
 cpSync(at("desktop/icon.png"), join(app, "icon.png"));
 const ai = at("release/desktop/ai");
 rmSync(at("release/desktop"), { recursive: true, force: true });
@@ -45,7 +47,7 @@ if (what === "installer") {
   const files = await build({
     targets: Platform.WINDOWS.createTarget("nsis"), projectDir: at("desktop"), publish: "never",
     config: {
-      appId: "dev.habibullah.limber", productName: "Limber", copyright: `© ${own.author}`, electronVersion: need("electron/package.json").version,
+      appId: "dev.habibullah.limber", productName: "Limber", copyright: `© ${author}`, electronVersion: need("electron/package.json").version,
       directories: { app, output: at("release/made"), buildResources: at("desktop") },
       files: ["main.mjs", "preload.cjs", "icon.png", "package.json"], asar: true, npmRebuild: false, nodeGypRebuild: false,
       extraResources: [{ from: ai, to: "ai" }], electronLanguages: ["en-US"],

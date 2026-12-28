@@ -147,6 +147,7 @@ export function facePanel(studio: Studio, view: Viewport, media: Media): HTMLEle
     };
     const parts: readonly (HTMLElement | null | false)[] = [
       !face.shaped && h("p", { class: "hint" }, "This character has no face shapes. Its jaw or eyes can turn, and only that is shown."),
+      h("div", { class: "buttons" }, h("button", { title: "Brings the camera close. View, then The start, shows the whole body again", onclick: () => void studio.attempt(() => view.lookAtFace()) }, "Look at the face")),
       h("div", { class: "chips" }, ...(Object.keys(EXPRESSIONS) as Expression[]).filter(any).map((name) => h("button", { title: "Keys this face on the frame you see", onclick: () => void studio.attempt(() => keyFace(studio, expressionOf(name, strength), EXPRESSIONS[name][0])) }, EXPRESSIONS[name][0]))),
       slider({ label: "How strong", min: 0.1, max: 1, step: 0.05, value: strength, show: percent, onmove: (v) => { strength = v; } }),
       h("div", { class: "buttons" }, h("button", { title: "Keeps the face on this frame under a name", onclick: () => void studio.attempt(async () => { const name = await askName("Name for this face", "My face"); if (name) await savePose(studio, name, "face"); }) }, "Keep this face")),

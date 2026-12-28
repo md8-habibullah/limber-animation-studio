@@ -1,0 +1,156 @@
+<!doctype html>
+<meta charset="utf-8">
+<!--
+  Draws the film, the loops and the still pictures, one frame at a time, for tools/media.mjs.
+  All words and layouts of the media are here. Each scene is a function of time only.
+-->
+<style>
+  :root { --desk: #3a3f45; --stage: #4b5259; --well: #2c3035; --line: #565d65; --paper: #e9ecea; --ink: #1e2226; --soft: #b9c1c6; --blue: #7fb8da; --red: #e0523f; }
+  * { box-sizing: border-box; margin: 0; }
+  html, body { overflow: hidden; background: var(--desk); }
+  body { font: 600 32px/1.3 Barlow, sans-serif; color: var(--paper); font-variant-numeric: tabular-nums; }
+  #out { position: relative; overflow: hidden; background: var(--desk); }
+  .a { position: absolute; }
+  .shot { position: absolute; overflow: hidden; }
+  .shot img { position: absolute; left: 0; top: 0; transform-origin: 0 0; max-width: none; }
+  .fade { -webkit-mask-image: linear-gradient(90deg, transparent, #000 24%); mask-image: linear-gradient(90deg, transparent, #000 24%); }
+  .window { border-radius: 14px; box-shadow: 0 24px 70px #0006; outline: 1px solid var(--line); }
+  .key { display: inline-block; width: .42em; height: .42em; background: var(--red); transform: rotate(45deg); margin-right: .55em; vertical-align: .18em; }
+  h1 { font-weight: 800; letter-spacing: -0.02em; line-height: 1; }
+  .soft { color: var(--soft); font-weight: 500; }
+  .panel { position: absolute; background: var(--paper); color: var(--ink); border-radius: 12px; }
+  .term { position: absolute; background: var(--ink); border-radius: 12px; font: 500 22px/1.75 "DejaVu Sans Mono", ui-monospace, monospace; color: var(--paper); padding: 18px 24px; white-space: pre; }
+  .step { position: absolute; display: flex; gap: 16px; align-items: center; font-size: 30px; }
+  .step b { display: grid; place-items: center; width: 40px; height: 40px; flex: none; border-radius: 50%; background: var(--red); color: #fff; font-size: 22px; }
+  .tag { position: absolute; right: 24px; top: 24px; font-size: 19px; font-weight: 500; color: var(--soft); border: 1px solid var(--line); border-radius: 6px; padding: 3px 10px; }
+  .btn { display: inline-block; border-radius: 8px; padding: 10px 24px; font-size: 24px; background: var(--red); color: #fff; }
+</style>
+<div id="out"></div>
+<script>
+const out = document.getElementById("out");
+let work = "", counts = {};
+const BAR = 4 * 60 / 90; // The music: 90 beats a minute, four to the bar.
+const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
+const ease = (t) => { t = clamp(t); return t * t * (3 - 2 * t); };
+const mix = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t);
+
+const logo = (size) => `<svg width="${size}" height="${size}" viewBox="0 0 32 32"><rect width="32" height="32" rx="7" fill="#e9ecea"/><path d="M9 6v14q0 6 6 6h8" fill="none" stroke="#e0523f" stroke-width="5" stroke-linecap="round"/><circle cx="9" cy="18" r="3.4" fill="#7fb8da"/></svg>`;
+
+/** One frame of a recorded shot: the part `crop` [x, y, width, height] of its 1920x1080 picture, shown in `box`. */
+function shot(name, p, box, crop = [0, 0, 1920, 1080], cls = "") {
+  const n = Math.round(clamp(p) * (counts[name] - 1));
+  const [x, y, w, h] = box, k = Math.max(w / crop[2], h / crop[3]);
+  const left = -crop[0] * k + (w - crop[2] * k) / 2, top = -crop[1] * k + (h - crop[3] * k) / 2;
+  return `<div class="shot ${cls}" style="left:${x}px;top:${y}px;width:${w}px;height:${h}px"><img src="${work}/footage/${name}/${String(n).padStart(4, "0")}.jpg" style="width:1920px;height:1080px;transform:translate(${left}px,${top}px) scale(${k})"></div>`;
+}
+const at = (x, y, html, style = "") => `<div class="a" style="left:${x}px;top:${y}px;${style}">${html}</div>`;
+const steps = (list, x, y, gap, done) => list.map((text, i) => `<div class="step" style="left:${x}px;top:${y + i * gap}px;opacity:${0.25 + 0.75 * ease((done - i) * 4)}"><b>${i + 1}</b><span>${text}</span></div>`).join("");
+
+/* ---------- The film: 1920x1080, fifteen bars. The app above, the words and a timeline below. ---------- */
+const whole = [0, 0, 1920, 1080];
+const scenes = [
+  { bars: 2, draw: (p, t) => `<div class="a" style="inset:0;background:var(--stage)"></div>${shot("hero", p, [900, 0, 1020, 1080], [480, 0, 960, 1080], "fade")}
+      ${at(130, 290, `<div style="display:flex;align-items:center;gap:36px">${logo(150)}<h1 style="font-size:210px">Limber</h1></div>`, `opacity:${ease(t / 0.8)}`)}
+      ${at(138, 580, `<div style="font-size:58px;line-height:1.25">A 3D character animation studio<br>that runs in your browser</div>`, `opacity:${ease((t - 0.9) / 0.6)};white-space:nowrap`)}
+      ${at(138, 780, `<span class="key"></span>Free and open source`, `opacity:${ease((t - 2.4) / 0.6)};font-size:36px`)}` },
+  { bars: 2, say: "Pose it by hand", more: "Drag a hand, and the arm follows", shot: "pose", from: whole, to: [330, 40, 1240, 698] },
+  { bars: 1, say: "Start from 85 animations", more: "Walk, dance, fight and more", shot: "library", from: [0, 0, 1700, 956], to: [0, 0, 1500, 844] },
+  { bars: 1, say: "Change how it feels", more: "The same walk, sneaky, then tired", shot: "manner", from: [260, 0, 1660, 934], to: [420, 40, 1500, 844] },
+  { bars: 2, say: "Read movement from a video", more: "Here the video shows Limber's own mannequin.<br>Expect to clean up the result by hand.", shot: "video", from: whole, to: [320, 0, 1600, 900] },
+  { bars: 1, say: "Animals on four legs", more: "Horse, deer, dog, cat and bear, with seven gaits", shot: "animals", from: [300, 0, 1620, 911], to: [430, 30, 1420, 799] },
+  { bars: 1, say: "Faces that speak and blink", more: "Expressions, eyes and lips", shot: "faces", from: [420, 40, 1500, 844], to: [450, 60, 1320, 743] },
+  { bars: 1, say: "Push it over", more: "A fall worked out by physics", shot: "fall", from: [280, 20, 1540, 866], to: [380, 60, 1340, 754] },
+  { bars: 1, say: "Sprite sheets for 2D games", more: "Made from any animation", shot: "sprites", from: whole, to: [300, 0, 1620, 911] },
+  { bars: 1, say: "Export for your program", more: "FBX, GLB, BVH, VRMA, video and pictures", shot: "export", from: [640, 0, 1280, 720], to: [900, 0, 1020, 574] },
+  { bars: 1, say: "Or let your AI app do the work", more: "You watch it change, and you can stop it", shot: "ai", from: whole, to: [200, 0, 1600, 900] },
+  { bars: 1, draw: (p) => `<div class="a" style="inset:0;background:var(--stage)"></div>${shot("hero", 0.35 + p * 0.3, [1270, 0, 650, 1080], [635, 0, 650, 1080], "fade")}
+      ${at(130, 150, `<div style="display:flex;align-items:center;gap:28px">${logo(100)}<h1 style="font-size:130px">Limber</h1></div>`)}
+      ${at(134, 370, `<div style="font-size:30px" class="soft">Open it in your browser</div><div style="font-size:44px">md8-habibullah.github.io/limber-animation-studio</div>`)}
+      ${at(134, 530, `<div style="font-size:30px" class="soft">Windows app and source code</div><div style="font-size:44px">github.com/md8-habibullah/limber-animation-studio</div>`)}
+      ${at(134, 760, `<span class="key"></span>No account. Your work stays on your computer.`, "font-size:34px")}` },
+];
+function film(time) {
+  let start = 0, scene;
+  for (scene of scenes) { if (time < start + scene.bars * BAR - 1e-6) break; start += scene.bars * BAR; }
+  const long = scene.bars * BAR, t = time - start, p = t / long;
+  if (scene.draw) return scene.draw(p, t);
+  const box = [160, 30, 1600, 900], crop = mix(scene.from, scene.to, ease(p * 1.3 - 0.15));
+  const slide = ease(t / 0.35), total = 15 * BAR;
+  let ruler = `<div class="a" style="left:160px;top:1048px;width:1600px;height:2px;background:var(--line)"></div>`;
+  for (let beat = 0; beat <= 60; beat++) ruler += at(160 + beat * (1600 / 60), beat % 4 ? 1045 : 1040, "", `width:2px;height:${beat % 4 ? 8 : 18}px;background:var(--line)`);
+  ruler += at(160 + 1600 * time / total - 2, 1032, "", "width:4px;height:34px;background:var(--red);border-radius:2px");
+  return `${shot(scene.shot, p, box, crop, "window")}${ruler}
+    ${at(160, 954, `<span class="key"></span>${scene.say}`, `font-size:46px;font-weight:700;opacity:${slide};translate:${(1 - slide) * -20}px 0;white-space:nowrap`)}
+    ${at(960, 958, `<div class="soft" style="font-size:25px;line-height:1.25">${scene.more}</div>`, `width:800px;text-align:right;opacity:${slide}`)}`;
+}
+
+/* ---------- The loops of the README and the page. p runs from 0 to 1. ---------- */
+const typed = (text, t) => text.slice(0, Math.max(0, Math.floor(t)));
+const title = (text) => at(30, 22, text, "font-size:34px;font-weight:800") + '<div class="tag">Illustration</div>';
+const LOOPS = {
+  hero: { size: [960, 540], seconds: 5, fps: 12, quality: 62, draw: (p) => p < 0.6 ? shot("library", p / 0.6, [0, 0, 960, 540]) : shot("animals", (p - 0.6) / 0.4, [0, 0, 960, 540]) },
+  pose: { size: [640, 420], seconds: 5, fps: 12, quality: 65, draw: (p) => shot("pose", p, [0, 0, 640, 420], [450, 60, 912, 598]) },
+  video: { size: [640, 360], seconds: 4, fps: 12, quality: 60, draw: (p) => shot("video", p, [0, 0, 640, 360], [450, 0, 1470, 827]) },
+  animals: { size: [640, 420], seconds: 4, fps: 12, quality: 65, draw: (p) => shot("animals", p, [0, 0, 640, 420], [450, 100, 912, 598]) },
+  ai: { size: [960, 440], seconds: 5, fps: 10, quality: 68, draw: (p) => {
+    const ask = "Make this walk look tired, then export it.", t = p * 5;
+    return `${shot("ai", (t - 1.3) / 3.4, [300, 24, 636, 392], [0, 0, 1754, 1080], "window")}
+      ${at(24, 28, "You write to your AI app", "font-size:18px;color:var(--soft)")}
+      <div class="panel" style="left:24px;top:62px;width:250px;padding:16px 18px;font-size:24px;line-height:1.35;min-height:130px">${typed(ask, t * 36)}</div>
+      ${at(24, 232, `<span class="key"></span>Limber does it`, `font-size:26px;opacity:${ease((t - 1.4) * 3)}`)}
+      ${at(24, 282, "You watch, and can<br>stop or undo it.", `font-size:21px;font-weight:500;color:var(--soft);opacity:${ease((t - 2) * 3)}`)}`;
+  } },
+  windows: { size: [960, 440], seconds: 5, fps: 10, quality: 80, draw: (p) => {
+    const t = p * 5, part = t < 1.6 ? 0 : t < 3.5 ? 1 : 2;
+    const panel = [
+      `<div style="font-size:28px">Limber-Setup.exe</div><div style="height:14px;margin-top:40px;border-radius:7px;background:#c9cfcc"><div style="height:14px;border-radius:7px;background:var(--red);width:${ease(t / 1.2) * 100}%"></div></div><div style="margin-top:24px;font-size:22px;font-weight:500">${t < 1.2 ? "Downloading" : "Downloaded. Open it."}</div>`,
+      `<div style="font-size:28px">Unknown publisher</div><div style="margin-top:12px;font-size:21px;font-weight:500">Windows warns about this because the installer is not signed.</div><div style="margin-top:26px;font-size:23px"><span style="${t > 2.3 ? "background:var(--blue);" : ""}border-radius:6px;padding:4px 8px;text-decoration:underline">More info</span></div><div style="margin-top:18px;text-align:right"><span class="btn" style="opacity:${t > 2.6 ? 1 : 0.2};outline:${t > 3 ? "4px solid var(--blue)" : "none"}">Run anyway</span></div>`,
+      `<div style="display:grid;justify-items:center;gap:14px;padding-top:4px">${logo(100)}<div style="font-size:32px">Limber opens</div><div style="font-size:21px;font-weight:500;text-align:center">On your desktop and in the start menu.<br>Works without internet.</div></div>`,
+    ][part];
+    return `${title("Install on Windows")}
+      ${steps(["Download the installer", "More info, then Run anyway", "Limber opens"], 30, 130, 80, part + 0.3)}
+      <div class="panel" style="left:500px;top:90px;width:430px;height:310px;padding:30px">${panel}</div>`;
+  } },
+  run: { size: [960, 440], seconds: 5, fps: 10, quality: 75, draw: (p) => {
+    const t = p * 5;
+    const lines = [["git clone https://github.com/md8-habibullah/", 0.1], ["    limber-animation-studio.git", 0.7], ["cd limber-animation-studio", 1.2], ["npm install", 1.8], ["npm run dev", 2.3]];
+    let text = lines.map(([line, from], i) => t < from ? "" : `${i === 1 ? "" : "<span style='color:var(--blue)'>$</span> "}${typed(line, (t - from) * 70)}`).join("\n");
+    if (t > 2.8) text += `\n\n<span style="color:var(--blue)">Then open</span> http://127.0.0.1:5190`;
+    const open = ease((t - 3.2) * 3);
+    return `${title("Clone it and run it")}
+      <div class="term" style="left:30px;top:90px;width:900px;height:320px">${text}</div>
+      ${open ? `<div class="a" style="left:${540 + (1 - open) * 40}px;top:188px;opacity:${open}">${shot("library", (t - 3.2) / 1.8, [0, 0, 364, 205], [0, 0, 1920, 1080], "window")}</div>` : ""}`;
+  } },
+};
+
+/* ---------- Still pictures ---------- */
+const STILLS = {
+  social: { size: [1280, 640], draw: () => `<div class="a" style="inset:0;background:var(--stage)"></div>${shot("hero", 0.18, [720, 0, 560, 640], [550, 0, 820, 937], "fade")}
+    ${at(80, 120, `<div style="display:flex;align-items:center;gap:24px">${logo(100)}<h1 style="font-size:136px">Limber</h1></div>`)}
+    ${at(84, 310, "3D character animation<br>in your browser", "font-size:52px;line-height:1.2;white-space:nowrap")}
+    ${at(84, 482, `<span class="key"></span>Free, open source, with a Windows app`, "font-size:30px;white-space:nowrap")}` },
+  poster: { size: [1600, 900], draw: () => `${shot("pose", 0.45, [0, 0, 1600, 900], [330, 40, 1240, 698])}<div class="a" style="inset:0;background:#1e222666"></div>
+    ${at(690, 290, `<svg width="220" height="220" viewBox="0 0 100 100"><circle cx="50" cy="50" r="49" fill="#e0523f"/><path d="M39 28l34 22-34 22z" fill="#fff"/></svg>`)}
+    ${at(0, 570, "Watch Limber in 40 seconds", "width:1600px;text-align:center;font-size:62px;font-weight:800;text-shadow:0 2px 12px #000a")}` },
+};
+
+window.setup = (options) => { ({ work, counts } = options); };
+window.plan = () => ({ film: { size: [1920, 1080], seconds: 15 * BAR }, loops: Object.fromEntries(Object.entries(LOOPS).map(([n, l]) => [n, { size: l.size, seconds: l.seconds, fps: l.fps, quality: l.quality }])), stills: Object.fromEntries(Object.entries(STILLS).map(([n, s]) => [n, { size: s.size }])) });
+let last = "";
+/** Puts one frame on the page and waits until its pictures are there. `t` is seconds in the film, or 0 to 1 in a loop. */
+window.draw = async (name, t = 0) => {
+  const html = name === "film" ? film(t) : LOOPS[name] ? LOOPS[name].draw(t) : STILLS[name].draw();
+  const [w, h] = name === "film" ? [1920, 1080] : (LOOPS[name] ?? STILLS[name]).size;
+  out.style.width = w + "px";
+  out.style.height = h + "px";
+  if (html === last) return false;
+  const next = document.createElement("div");
+  next.innerHTML = html;
+  await Promise.all([...next.querySelectorAll("img")].map((i) => i.decode()));
+  out.replaceChildren(...next.childNodes);
+  last = html;
+  await document.fonts.ready;
+  await new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(ok)));
+  return true;
+};
+</script>

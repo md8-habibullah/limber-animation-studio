@@ -50,7 +50,7 @@ An animal on four legs gets a skeleton too.
    ![The joints of a dog from two sides](images/unrigged-4-animal.webp)
 
 3. Look at it from its left. Drag a dot if it is not on its joint. With **Move both sides together**, the other leg follows.
-4. If it looks to the right or away, press **Turn it round** until it looks to the left in the second picture.
+4. If it looks to the right or away, press **Turn it a quarter** until it looks to the left in the second picture.
 5. Press **Give it a skeleton**.
 
 It walks at once. Its walk, trot and gallop are in **My animations**. Moves of people do not fit an animal, and it needs four legs that stand apart.

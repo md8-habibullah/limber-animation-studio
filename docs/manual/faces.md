@@ -20,7 +20,7 @@ No face shapes? Limber says so. Two things still work:
 
 ![The Face tool](images/faces-1-tool.webp)
 
-1. Go to a frame and open **Face**.
+1. Go to a frame and open **Face**. **Look at the face** brings the camera close. To see the whole body again, open **View** and press **The start**.
 2. Set **How strong** (2), then press an expression (1), such as **Happy**.
 3. Go to the frame where it should end, and press another one, or **Neutral**.
 

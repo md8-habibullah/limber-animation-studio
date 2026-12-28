@@ -10,7 +10,7 @@ Film yourself or a friend, and the character does the same: body, hands and face
 | Keep the whole body in the picture, from head to feet | Hidden parts have to be guessed |
 | Good light, and clothes that differ from the wall | The edges of arms and legs can be seen |
 | Stand facing the camera, or a little turned | From the side, one arm hides behind the body |
-| Hold the phone at the height of the belly, and level | Otherwise he seems to lean |
+| Hold the phone at the height of the belly, and level | Otherwise the person seems to lean |
 
 Films of a few seconds are best. One part can be 60 seconds long at most.
 
@@ -34,11 +34,11 @@ These work at once, without reading the video again:
 
 | Setting | It does |
 |---|---|
-| **Calm** | Takes out trembling. Lower it for a dance or a punch, raise it when he stands and talks |
+| **Calm** | Takes out trembling. Lower it for a dance or a punch, raise it for someone who stands and talks |
 | **Hold planted feet** | A foot that stands does not slide |
-| **Stay on the spot** | He does not walk away. Games often want this |
-| **Begin facing forward** | Turns everything so that he starts toward you |
-| **Camera looked down by** | Move it when he leans although the person stood upright |
+| **Stay on the spot** | The character does not walk away. Games often want this |
+| **Begin facing forward** | Turns everything so that the character starts toward you |
+| **Camera looked down by** | Move it when the character leans although the person stood upright |
 
 Red places on the timeline show where something was hidden. The list under the settings says what. Click a line to go there, and correct the pose by hand as on [Posing by hand](posing.md).
 

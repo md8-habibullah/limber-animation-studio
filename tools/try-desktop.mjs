@@ -120,6 +120,10 @@ try {
   ({ page, quit, app, gone, driver } = await start(join(files, "project.limber")));
   await page.until("document.title.startsWith('project, ')", "the project that was opened with a double-click", 20_000);
   check("opens a project with a double-click", (await title(page)).includes("Jog"), await title(page));
+  // A quick hand saves the very moment a box closes.
+  await page.key("k", "KeyK", 2);
+  await page.run("document.querySelector('.finder input').value = 'Jog'; document.querySelector('.finder input').dispatchEvent(new Event('input'));");
+  await page.key("Enter", "Enter");
   await page.key("S", "KeyS", 10);
   await page.until("document.querySelector('.note')?.textContent.startsWith('Saved project.limber')", "saving to the same file");
   check("saves to the same file again without asking", !existsSync(join(files, "project 2.limber")));

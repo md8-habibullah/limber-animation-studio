@@ -15,7 +15,7 @@ These tools show a preview first. The character moves the new way, but nothing i
 3. Change it with the sliders (2):
    - **Timing** cuts the animation, speeds it up, holds its last frame or plays it backward.
    - **How much each part moves** makes the arms, back, head and legs move more or less.
-   - **How he holds himself** leans, crouches and spreads the arms.
+   - **Posture** leans, crouches and spreads the arms.
    - **Direction** lets a walk go sideways or backward.
 4. Press **Keep the changes** (3).
 

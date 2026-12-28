@@ -45,7 +45,7 @@ export function storyPanel(studio: Studio, view: Viewport, board: Board, scene: 
       view.setMover({
         object: proxy, turn: turning,
         during: () => { const { place, yaw } = now(); view.live = { pose: moveBody(studio.body, new Pose(studio.rig).copy(start), from.place, yaw - from.yaw, place), frame: 0 }; },
-        done: () => { const { place, yaw } = now(); view.live = null; studio.open(placeMotion(studio.rig, studio.baked(), Math.round(studio.frame), place, yaw), "Move him"); pickOne("actor"); },
+        done: () => { const { place, yaw } = now(); view.live = null; studio.open(placeMotion(studio.rig, studio.baked(), Math.round(studio.frame), place, yaw), "Move it"); pickOne("actor"); },
       });
     } else if (next) {
       view.setMover({ object: next.group, turn: turning, size: sizing, done: () => { const yaw = yawOf(next.group); next.group.rotation.set(0, yaw, 0); showChosen(); } });

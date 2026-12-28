@@ -1,5 +1,31 @@
 # Changes
 
+## 0.4.3, 2026-12-28
+
+Help for newcomers.
+
+- A guide leads a new user through a first animation, one step at a time, with a mark on the button to press.
+- **How to**, on every panel, shows the steps for the tool that is open, with the same red numbers on the real buttons.
+- Every button, slider and list says what it does when the pointer rests on it, and which key does the same.
+- **Help**, at the top, holds the guide, the manual and the list of keys. **View** brings the camera back with the mouse.
+- Joints have the names people use, such as "Left hand". The names from the file stay beside them in the list of joints, and exported files keep them.
+- **Look at the face**, in the Face tool, brings the camera close to the expression.
+- A project file can get a name of its own in every browser. Before, some of them always saved `project.limber`.
+- After **Keep** a message says that **Save** puts the animation in My animations.
+- A new balloon in a comic begins beside the head and points at it.
+- There is a [page about Limber](https://md8-habibullah.github.io/limber-animation-studio/about/) with a film of 40 seconds.
+
+Put right.
+
+- An arrow or a ring can be dragged wherever you grab it. Before, the camera turned instead when another joint lay behind it.
+- A key that is dragged lands on the frame under the pointer. In a low window it could land one frame early.
+- What you changed in the last second before closing the page is kept.
+- The search box of the library is empty again when you change the tab, so it no longer hides your own animations.
+- **Setup** opens with your characters and the two ways to bring one in.
+- An animation that an animal refuses is no longer marked as the chosen one.
+- A key pressed at the moment a box closes is heard. Before, a quick save after choosing something under **Find** could be lost without a word.
+- On Windows, a file that a virus scanner still holds is saved a moment later instead of failing.
+
 ## 0.4.2, 2026-12-28
 
 The Windows app can be downloaded again. This version has everything new in 0.4.1 too: animals that bring their own skeleton, a better skeleton for animals without one, and many repairs.

@@ -20,12 +20,22 @@ export interface Settings {
 
 export const homeOf = (env: NodeJS.ProcessEnv = process.env): string => env.LIMBER_HOME || (process.platform === "win32" && env.APPDATA ? join(env.APPDATA, "Limber") : join(homedir(), ".limber"));
 
+/** On Windows a virus scanner holds a new file for a moment, and moving it fails until it lets go. */
+export function patiently(move: () => void, platform: string = process.platform, tries = 12): void {
+  for (let n = 1; ; n++) {
+    try { return move(); } catch (error) {
+      if (platform !== "win32" || n >= tries || !["EPERM", "EACCES", "EBUSY"].includes((error as NodeJS.ErrnoException).code ?? "")) throw error;
+      Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 10 * n);
+    }
+  }
+}
+
 /** Writes a file so that a crash leaves the old one or the new one, and never half of one. */
 export function writeWhole(path: string, data: string | Uint8Array, mode = 0o600): void {
   const beside = `${path}.${randomBytes(4).toString("hex")}.new`;
   try {
     writeFileSync(beside, data, { mode });
-    renameSync(beside, path);
+    patiently(() => renameSync(beside, path));
   } catch (error) {
     rmSync(beside, { force: true });
     throw error;

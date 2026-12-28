@@ -146,7 +146,7 @@ export function pairBones({ name, model, source, parts: known, why, canMake }: U
         h("p", { class: "hint" }, "Its left is on the right of the first picture when it faces you. For an animal, the front legs are its arms."),
         said, wrong, list,
         h("div", { class: "buttons" }, back,
-          h("button", { onclick: () => { turned.rotation.y += Math.PI / 2; place(); } }, "Turn it round"),
+          h("button", { onclick: () => { turned.rotation.y += Math.PI / 2; place(); } }, "Turn it a quarter"),
           h("button", { onclick: () => { turned.rotation.x -= Math.PI / 2; place(); } }, "Tip it")),
         h("div", { class: "buttons end" }, use, canMake && h("button", { title: "Its own bones are left out and new ones are made for its shape", onclick: () => { answer = "make"; box.close(); } }, "Make a new skeleton"), h("button", { class: "quiet-button", onclick: () => box.close() }, "Cancel"))));
     box.addEventListener("keydown", (e) => { if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z") { e.preventDefault(); undo(); } });

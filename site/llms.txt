@@ -1,0 +1,24 @@
+# Limber
+
+> A free, open-source 3D character animation studio. It runs in the browser or as a Windows app, on the user's own computer, without an account. AI apps can work in it through MCP.
+
+Limber brings in characters with a skeleton, gives a skeleton to those without one (people and animals on four legs), and lets a person or an AI app pose, change, join and export animations. It reads the movement of a person from a video on the user's own computer. It reads GLB, glTF, FBX, OBJ, DAE, VRM, USDZ and BVH, and writes FBX, GLB, BVH, VRMA, MP4, WebM and PNG. Exports are checked automatically in Blender and Godot. They have not been checked in Unity, Unreal and Maya yet.
+
+## Use it
+
+- [The app in the browser](https://md8-habibullah.github.io/limber-animation-studio/): a current Chrome, Edge or Brave
+- [About Limber, with a film](https://md8-habibullah.github.io/limber-animation-studio/about/)
+- [Windows app](https://github.com/md8-habibullah/limber-animation-studio/releases/latest/download/Limber-Setup.exe): the installer of the newest version
+
+## Learn it
+
+- [Manual](https://github.com/md8-habibullah/limber-animation-studio/blob/main/docs/manual/README.md): every tool, step by step, with pictures
+- [First animation](https://github.com/md8-habibullah/limber-animation-studio/blob/main/docs/manual/first-animation.md): ten steps for a beginner
+- [Working with an AI app](https://github.com/md8-habibullah/limber-animation-studio/blob/main/docs/manual/ai.md): how to connect Claude, ChatGPT, Cursor, Gemini, Antigravity and others
+
+## Project
+
+- [Source code](https://github.com/md8-habibullah/limber-animation-studio), MIT licence
+- [Changes](https://github.com/md8-habibullah/limber-animation-studio/blob/main/CHANGELOG.md)
+- [Privacy](https://github.com/md8-habibullah/limber-animation-studio/blob/main/PRIVACY.md)
+- Built by [MD. Habibullah Sharif](https://habibullah.dev)

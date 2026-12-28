@@ -1,0 +1,269 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Limber: free 3D character animation studio in your browser</title>
+<meta name="description" content="Pose, animate and export 3D characters in your browser or in the Windows app. Free and open source, no account, your work stays on your computer.">
+<meta name="author" content="MD. Habibullah Sharif">
+<link rel="author" href="https://habibullah.dev">
+<link rel="canonical" href="https://md8-habibullah.github.io/limber-animation-studio/about/">
+<meta name="theme-color" content="#3a3f45">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23E9ECEA'/%3E%3Cpath d='M9 6v14q0 6 6 6h8' fill='none' stroke='%23E0523F' stroke-width='5' stroke-linecap='round'/%3E%3Ccircle cx='9' cy='18' r='3.4' fill='%237FB8DA'/%3E%3C/svg%3E">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Limber">
+<meta property="og:title" content="Limber: free 3D character animation studio">
+<meta property="og:description" content="Pose, animate and export 3D characters in your browser or in the Windows app. Open source, no account.">
+<meta property="og:url" content="https://md8-habibullah.github.io/limber-animation-studio/about/">
+<meta property="og:image" content="https://md8-habibullah.github.io/limber-animation-studio/about/social.png">
+<meta property="og:image:width" content="1280">
+<meta property="og:image:height" content="640">
+<meta property="og:image:alt" content="Limber, 3D character animation in your browser, beside a walking mannequin">
+<meta property="og:video" content="https://md8-habibullah.github.io/limber-animation-studio/about/limber.mp4">
+<meta property="og:video:type" content="video/mp4">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Limber: free 3D character animation studio">
+<meta name="twitter:description" content="Pose, animate and export 3D characters in your browser or in the Windows app. Open source, no account.">
+<meta name="twitter:image" content="https://md8-habibullah.github.io/limber-animation-studio/about/social.png">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "SoftwareApplication",
+      "@id": "https://md8-habibullah.github.io/limber-animation-studio/#app",
+      "name": "Limber",
+      "description": "A 3D character animation studio that runs in the browser and as a Windows app: posing, animation from video, rigging, animals, faces, sprite sheets and export.",
+      "url": "https://md8-habibullah.github.io/limber-animation-studio/",
+      "applicationCategory": "MultimediaApplication",
+      "operatingSystem": "Windows, macOS, Linux",
+      "browserRequirements": "A current Chrome, Edge or Brave with WebGL",
+      "downloadUrl": "https://github.com/md8-habibullah/limber-animation-studio/releases/latest/download/Limber-Setup.exe",
+      "screenshot": "https://md8-habibullah.github.io/limber-animation-studio/about/social.png",
+      "isAccessibleForFree": true,
+      "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
+      "license": "https://github.com/md8-habibullah/limber-animation-studio/blob/main/LICENSE",
+      "sameAs": "https://github.com/md8-habibullah/limber-animation-studio",
+      "author": { "@id": "https://habibullah.dev/#person" }
+    },
+    {
+      "@type": "Person",
+      "@id": "https://habibullah.dev/#person",
+      "name": "MD. Habibullah Sharif",
+      "url": "https://habibullah.dev",
+      "sameAs": ["https://github.com/md8-habibullah"]
+    },
+    {
+      "@type": "VideoObject",
+      "name": "Limber in 40 seconds",
+      "description": "Posing, animation from a video, animals, faces, sprite sheets, export and an AI app at work, recorded in Limber.",
+      "thumbnailUrl": "https://md8-habibullah.github.io/limber-animation-studio/about/poster.webp",
+      "contentUrl": "https://md8-habibullah.github.io/limber-animation-studio/about/limber.mp4",
+      "uploadDate": "2026-12-28",
+      "duration": "PT40S",
+      "author": { "@id": "https://habibullah.dev/#person" }
+    }
+  ]
+}
+</script>
+<style>
+  @font-face { font-family: Barlow; font-weight: 500; font-display: swap; src: url(barlow-latin-500-normal.woff2) format("woff2"); }
+  @font-face { font-family: Barlow; font-weight: 700; font-display: swap; src: url(barlow-latin-700-normal.woff2) format("woff2"); }
+  @font-face { font-family: Barlow; font-weight: 800; font-display: swap; src: url(barlow-latin-800-normal.woff2) format("woff2"); }
+  :root { --desk: #3a3f45; --well: #2c3035; --line: #6a727b; --paper: #e9ecea; --ink: #1e2226; --soft: #c3cacf; --blue: #a5cfe8; --red: #e0523f; --red-deep: #c23d2b; color-scheme: dark; }
+  * { box-sizing: border-box; margin: 0; }
+  html { scroll-behavior: smooth; }
+  body { background: var(--desk); color: var(--paper); font: 500 18px/1.55 Barlow, system-ui, sans-serif; overflow-wrap: break-word; }
+  a { color: var(--blue); text-underline-offset: 3px; }
+  a:hover { color: var(--paper); }
+  :focus-visible { outline: 3px solid var(--blue); outline-offset: 3px; }
+  .wrap { width: min(1080px, 100% - 40px); margin-inline: auto; }
+  h1, h2, h3 { line-height: 1.08; letter-spacing: -0.012em; text-wrap: balance; }
+  h1 { font-weight: 800; font-size: clamp(40px, 7vw, 76px); }
+  h2 { font-weight: 800; font-size: clamp(28px, 4vw, 42px); margin-bottom: 18px; }
+  h3 { font-weight: 700; font-size: 24px; margin-bottom: 8px; }
+  p, li { max-width: 68ch; }
+  header { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 18px 0; }
+  .brand { display: flex; align-items: center; gap: 10px; font-size: 24px; font-weight: 700; color: var(--paper); text-decoration: none; }
+  nav { display: flex; gap: 22px; flex-wrap: wrap; }
+  nav a { color: var(--paper); }
+  .intro { padding: 36px 0 30px; }
+  .intro p { font-size: 22px; color: var(--soft); margin-top: 18px; }
+  .ways { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 28px; }
+  .button { display: inline-flex; align-items: center; min-height: 50px; padding: 0 22px; border-radius: 8px; border: 2px solid var(--paper); color: var(--paper); font-weight: 700; text-decoration: none; }
+  .button.main { background: var(--red-deep); border-color: var(--red-deep); color: #fff; }
+  .button:hover { background: var(--paper); border-color: var(--paper); color: var(--ink); }
+  video, img { display: block; max-width: 100%; height: auto; }
+  video { width: 100%; aspect-ratio: 16 / 9; background: var(--well); border-radius: 10px 10px 0 0; }
+
+  /* The film's own timeline: the red line follows it, and each key jumps to a part. */
+  .timeline { background: var(--well); border-radius: 0 0 10px 10px; padding: 0 16px 14px; }
+  .ruler { position: relative; height: 34px; background: repeating-linear-gradient(90deg, var(--line) 0 2px, transparent 2px calc((100% - 2px) / 15)) bottom / 100% 10px no-repeat; border-bottom: 2px solid var(--line); }
+  .ruler i { position: absolute; top: 6px; bottom: -2px; left: 0; width: 3px; margin-left: -1px; background: var(--red); border-radius: 2px; }
+  .keys { display: flex; flex-wrap: wrap; gap: 8px; padding: 12px 0 0; list-style: none; }
+  .keys li { margin: 0; }
+  .keys button { font: inherit; font-size: 16px; color: var(--paper); background: none; border: 1px solid var(--line); border-radius: 6px; min-height: 36px; padding: 4px 12px; cursor: pointer; }
+  .keys button::before { content: ""; display: inline-block; width: 7px; height: 7px; margin: 0 8px 1px 0; rotate: 45deg; background: var(--red); }
+  .keys button:hover, .keys button[aria-current="true"] { background: var(--paper); border-color: var(--paper); color: var(--ink); }
+
+  section { padding: 76px 0 0; }
+  .show { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 36px; align-items: center; margin-top: 40px; }
+  .show:nth-of-type(even) > picture { order: 2; }
+  .show img { width: 100%; border-radius: 10px; background: var(--well); }
+  .show p { color: var(--soft); }
+  .wide { margin-top: 28px; }
+  .wide img { width: 100%; border-radius: 10px; border: 1px solid var(--line); }
+  ol, ul { padding-left: 22px; }
+  li { margin-top: 8px; }
+  pre { background: var(--ink); border-radius: 10px; padding: 18px 20px; overflow-x: auto; font: 500 15px/1.7 ui-monospace, "DejaVu Sans Mono", Consolas, monospace; margin-top: 14px; }
+  .note { color: var(--soft); margin-top: 14px; }
+  footer { margin-top: 90px; background: var(--well); padding: 34px 0 44px; }
+  footer ul { display: flex; flex-wrap: wrap; gap: 8px 26px; list-style: none; padding: 0; }
+  footer p { margin-top: 18px; color: var(--soft); font-size: 16px; }
+  @media (max-width: 720px) {
+    body { font-size: 17px; }
+    header { flex-direction: column; align-items: flex-start; }
+    .show { grid-template-columns: minmax(0, 1fr); gap: 16px; }
+    .show:nth-of-type(even) > picture { order: 0; }
+    section { padding-top: 56px; }
+  }
+  @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <a class="brand" href="./"><svg width="34" height="34" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="7" fill="#e9ecea"/><path d="M9 6v14q0 6 6 6h8" fill="none" stroke="#e0523f" stroke-width="5" stroke-linecap="round"/><circle cx="9" cy="18" r="3.4" fill="#7fb8da"/></svg>Limber</a>
+    <nav aria-label="This page">
+      <a href="#does">What it does</a>
+      <a href="#install">Install</a>
+      <a href="#ai">AI apps</a>
+      <a href="https://github.com/md8-habibullah/limber-animation-studio">GitHub</a>
+    </nav>
+  </header>
+
+  <main>
+    <div class="intro">
+      <h1>Animate 3D characters in your browser</h1>
+      <p>Limber is a free, open-source studio for posing, changing and exporting character animations. No account. What you make stays on your computer.</p>
+      <div class="ways">
+        <a class="button main" href="../">Open Limber</a>
+        <a class="button" href="https://github.com/md8-habibullah/limber-animation-studio/releases/latest/download/Limber-Setup.exe">Download for Windows</a>
+        <a class="button" href="#run">Run it from the code</a>
+      </div>
+    </div>
+
+    <video id="film" controls playsinline preload="metadata" poster="poster.webp" aria-label="Limber in 40 seconds, with music">
+      <source src="limber.mp4" type="video/mp4">
+      <a href="limber.mp4">Download the film</a>
+    </video>
+    <div class="timeline">
+      <div class="ruler" aria-hidden="true"><i id="head"></i></div>
+      <ul class="keys" aria-label="Parts of the film">
+        <li><button type="button" data-t="5.34">Posing</button></li>
+        <li><button type="button" data-t="10.67">Library</button></li>
+        <li><button type="button" data-t="16">From a video</button></li>
+        <li><button type="button" data-t="21.34">Animals</button></li>
+        <li><button type="button" data-t="24">Faces</button></li>
+        <li><button type="button" data-t="29.34">Sprites</button></li>
+        <li><button type="button" data-t="32">Export</button></li>
+        <li><button type="button" data-t="34.67">AI apps</button></li>
+      </ul>
+    </div>
+
+    <section id="does">
+      <h2>What you can do with it</h2>
+      <div class="show">
+        <picture><source media="(prefers-reduced-motion: reduce)" srcset="still-pose.webp"><img src="pose.webp" width="640" height="420" loading="lazy" alt="A hand of the mannequin is dragged upward and the arm follows"></picture>
+        <div><h3>Pose by hand</h3><p>Turn or drag joints, copy and flip poses, and stack edits in layers. There are 85 animations to start from, and three characters, one of them with a face.</p></div>
+      </div>
+      <div class="show">
+        <picture><source media="(prefers-reduced-motion: reduce)" srcset="still-video.webp"><img src="video.webp" width="640" height="360" loading="lazy" alt="The movement read from a video is played by the character"></picture>
+        <div><h3>Start from a video</h3><p>Film a person and Limber reads the movement of body, hands and face on your computer. It is a good start that you then clean up by hand. The recording here reads a video of Limber's own mannequin.</p></div>
+      </div>
+      <div class="show">
+        <picture><source media="(prefers-reduced-motion: reduce)" srcset="still-animals.webp"><img src="animals.webp" width="640" height="420" loading="lazy" alt="A horse trots and then gallops"></picture>
+        <div><h3>Animals and your own models</h3><p>Horses, deer, dogs, cats and bears come with seven gaits. Bring in a rigged model, or a plain shape on two or four legs and Limber gives it a skeleton.</p></div>
+      </div>
+      <p class="note">Also in the box: faces that speak and blink, falls worked out by physics, weapons and props, sprite sheets, storyboards and comic pages. Export writes FBX, GLB, BVH, VRMA, MP4, WebM and PNG.</p>
+    </section>
+
+    <section id="install">
+      <h2>Install on Windows</h2>
+      <ol>
+        <li><a href="https://github.com/md8-habibullah/limber-animation-studio/releases/latest/download/Limber-Setup.exe">Download Limber-Setup.exe</a> and open it.</li>
+        <li>Windows warns about an unknown publisher, because the installer is not signed. Choose <b>More info</b>, then <b>Run anyway</b>.</li>
+        <li>Limber opens. It is on your desktop and in the start menu, and works without internet.</li>
+      </ol>
+      <div class="wide"><picture><source media="(prefers-reduced-motion: reduce)" srcset="still-windows.webp"><img src="windows.webp" width="960" height="440" loading="lazy" alt="Illustration of the three steps of installing on Windows"></picture></div>
+      <p class="note">Rather not install? <a href="../">Open it in a current Chrome, Edge or Brave.</a> Firefox and Safari have not been tried.</p>
+    </section>
+
+    <section id="run">
+      <h2>Clone it and run it on your own computer</h2>
+      <p>On Windows, macOS or Linux, with <a href="https://nodejs.org">Node.js</a> 22.12 or newer. Only <code>npm install</code> needs the internet.</p>
+<pre><code>git clone https://github.com/md8-habibullah/limber-animation-studio.git
+cd limber-animation-studio
+npm install
+npm run dev</code></pre>
+      <p class="note">Then open http://127.0.0.1:5190.</p>
+      <div class="wide"><picture><source media="(prefers-reduced-motion: reduce)" srcset="still-run.webp"><img src="run.webp" width="960" height="440" loading="lazy" alt="Illustration of a terminal running the four commands, then Limber in a browser"></picture></div>
+      <h3 style="margin-top:36px">Publish your own copy</h3>
+      <ol>
+        <li>Press <b>Fork</b> on <a href="https://github.com/md8-habibullah/limber-animation-studio">the repository</a>.</li>
+        <li>In your copy, open <b>Actions</b> and allow the workflows.</li>
+        <li>In <b>Settings</b>, then <b>Pages</b>, set the source to <b>GitHub Actions</b>.</li>
+        <li>In <code>.github/workflows/pages.yml</code>, delete the line that begins with <code>if:</code>, and save the change on the main branch.</li>
+      </ol>
+      <p class="note">Your app is then at https://your-name.github.io/your-repository-name/, and each visitor's work stays in their own browser.</p>
+    </section>
+
+    <section id="ai">
+      <h2>Let your AI app work in it</h2>
+      <p>Write what you want in your own words. The AI app brings in your character, changes the animation, looks at pictures of the result and writes the file. You can watch, stop or undo it.</p>
+      <div class="wide"><picture><source media="(prefers-reduced-motion: reduce)" srcset="still-ai.webp"><img src="ai.webp" width="960" height="440" loading="lazy" alt="A request is typed, and Limber changes the walk while a bar offers to stop it"></picture></div>
+      <p class="note">It works through MCP. Claude Code has been tried. ChatGPT, Codex, Cursor, Antigravity, Gemini CLI and the Claude desktop app have set-up steps written from their own documentation. What the AI app asks for, such as pictures of your character, goes to the company behind it.</p>
+      <p class="note"><a href="https://github.com/md8-habibullah/limber-animation-studio/blob/main/docs/manual/ai.md">Set up your AI app</a></p>
+    </section>
+
+    <section id="good">
+      <h2>Good to know</h2>
+      <ul>
+        <li>Limber has no account, no analytics and no server on the internet. <a href="https://github.com/md8-habibullah/limber-animation-studio/blob/main/PRIVACY.md">Privacy</a></li>
+        <li>Exported files are checked automatically in Blender and Godot. Unity, Unreal and Maya imports have not been opened there yet.</li>
+        <li>Animation from a video, and skeletons made for plain shapes, need a look and some repair by hand.</li>
+      </ul>
+      <div class="ways">
+        <a class="button main" href="../">Open Limber</a>
+        <a class="button" href="https://github.com/md8-habibullah/limber-animation-studio/blob/main/docs/manual/README.md">Read the manual</a>
+      </div>
+    </section>
+  </main>
+</div>
+
+<footer>
+  <div class="wrap">
+    <ul>
+      <li><a href="https://github.com/md8-habibullah/limber-animation-studio">Source code</a></li>
+      <li><a href="https://github.com/md8-habibullah/limber-animation-studio/releases/latest">Downloads</a></li>
+      <li><a href="https://github.com/md8-habibullah/limber-animation-studio/issues/new/choose">Report a problem</a></li>
+      <li><a href="https://github.com/md8-habibullah/limber-animation-studio/blob/main/LICENSE">MIT licence</a></li>
+    </ul>
+    <p>Characters and animations by <a href="https://quaternius.com">Quaternius</a>, CC0. The music of the film was made for it from code.</p>
+  </div>
+</footer>
+
+<script>
+  const film = document.getElementById("film"), head = document.getElementById("head");
+  const keys = [...document.querySelectorAll(".keys button")];
+  const follow = () => {
+    head.style.left = (100 * film.currentTime) / (film.duration || 40) + "%";
+    const now = keys.filter((k) => film.currentTime >= Number(k.dataset.t) - 0.05).pop();
+    for (const k of keys) k.setAttribute("aria-current", String(k === now && film.currentTime > 0));
+  };
+  film.addEventListener("timeupdate", follow);
+  film.addEventListener("seeked", follow);
+  for (const key of keys) key.addEventListener("click", () => { film.currentTime = Number(key.dataset.t); void film.play(); });
+</script>
+</body>
+</html>

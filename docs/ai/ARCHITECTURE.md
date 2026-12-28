@@ -99,6 +99,16 @@ AI app  <-- MCP -->  bridge/main  -->  bridge/hub  <-- http on 127.0.0.1 -->  ui
 
 The messages between hub and page are in `bridge/wire.ts`. Raise `SPEAKS` there when one changes in a way that older pages can't read.
 
+## Help inside the app
+
+- **Hints.** `ui/hints.ts` shows them for the pointer and for the Tab key. The words come from a control's own `title`, which commands fill in with their key, or by its label from the list in `ui/hintwords.ts`. A new control needs one or the other.
+- **How to.** `CARDS` in `ui/guide.ts` holds the steps for each panel, tool, tab and view of the timeline. Each step names the control its number lies on. A new tool needs a card.
+- **The guide for newcomers** is `firstSteps` in the same file. A step is done when the studio says so, not when a button was pressed.
+- **The manual** is opened by F1 on the page in the `data-help` of the panel under the pointer.
+- Joints are shown by the names people use (`Humanoid.nameOf`), and written to files by their own.
+
+`tests/guide.test.ts` and the walkthrough (`tools/look-help.mjs`) fail when a tool has no card, a number has nowhere to lie or a control has no hint.
+
 ## The Windows app
 
 `desktop/main.ts` shows the same built page in a window, at the address `limber://app`. That address never changes, so storage stays. The page finds `window.limberDesktop` and asks through it; `ui/computer.ts` is the only file that knows the difference between a browser and the app.
@@ -170,6 +180,7 @@ Checked against npm on 2026-12-28 and pinned exactly in `package.json`: three 0.
 - `npm test` runs the tests
 - `npm run look -- <folder>` walks through the running app in a hidden browser, checks it and saves pictures. Add part of a name to run less, such as `story|comic`. Set `LIMBER_BROWSER` to the program of a Chrome, Edge or Brave. Without it, `~/.local/bin/brave-tool` is used.
 - `npm run manual` takes the pictures of the manual from the running app. Add part of a name to take fewer.
+- `npm run media` records the clips of the README, the public page and its film again. [MEDIA.md](MEDIA.md) says how to change them.
 - `npm run build` makes the files to host, in `dist`. Any plain file server will do, at the top of a site or in a folder. `.github/workflows/pages.yml` puts them on GitHub Pages.
 - `npm run pack` builds the app and the program for AI apps, and packs `limber.mcpb`, `limber-ai.zip` and `limber-skill.zip` into `release`.
 - `npm run ai` uses the packed program as AI apps do, with a real browser. `LIMBER_LOUD=1` shows what the program says.

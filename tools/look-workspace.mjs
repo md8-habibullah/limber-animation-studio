@@ -5,6 +5,8 @@ import { writeFileSync } from "node:fs";
 
 export function workspace({ out, saved, file, near, project }) {
   const CTRL = 2, SHIFT = 8, ALT = 1;
+  /** How long a film may take to be read, which is long on a computer without a graphics card at hand. */
+  const reading = Math.max(110_000, Number(process.env.LIMBER_SECONDS ?? 0) * 850);
   /** Where a joint is on a frame, in metres: to its left, up, forward. */
   const place = (page, joint, frame) => page.run(`const { studio } = limber; const b = studio.body.find(${JSON.stringify(joint)}); return studio.poseAt(${frame}, limber.view.settle()).getWorldPos(b < 0 ? studio.rig.need(${JSON.stringify(joint)}) : b).toArray()`);
   const keysAt = (page) => page.run("const all = new Set(limber.studio.spots.map((s) => s.frame)); return [...all].sort((a, b) => a - b).join()");
@@ -425,7 +427,7 @@ export function workspace({ out, saved, file, near, project }) {
       await page.press("Read the movement", ".tools");
       await page.wait(300);
       expect("it can be stopped", await page.run("return [...document.querySelectorAll('.tools button')].some((b) => b.offsetParent && b.textContent === 'Stop')"));
-      await page.until("limber.studio.preview", "the movement", 110_000);
+      await page.until("limber.studio.preview", "the movement", reading);
       await page.run("limber.studio.setPlaying(false); limber.studio.seek(7)");
       await page.drawn();
       await page.shot(`${out}/54-read.png`);
@@ -451,7 +453,7 @@ export function workspace({ out, saved, file, near, project }) {
       await page.until("!document.querySelector('.video-picture').hidden", "the video");
       await page.press("Everyone in the picture", ".tools");
       await page.press("Read the movement", ".tools");
-      await page.until("limber.studio.preview", "the movements", 110_000);
+      await page.until("limber.studio.preview", "the movements", reading);
       await page.run("limber.studio.setPlaying(false); limber.studio.seek(4)");
       await page.drawn();
       await page.shot(`${out}/55-two.png`);
