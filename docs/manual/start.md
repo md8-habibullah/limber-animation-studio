@@ -6,11 +6,11 @@ There are three ways. All of them have the same tools.
 
 | Way | Choose it when |
 |---|---|
-| [The Windows app](#the-windows-app) | You use Windows. It is the easiest, works without internet, and opens Blender's files. |
-| [In your browser](#in-your-browser) | You want to look at it first, or you use a Mac or Linux |
+| The app: [Windows](#on-windows), [Mac](#on-a-mac), [Linux](#on-linux) | You want to work with it. It is the easiest, works without internet, and opens Blender's files. |
+| [In your browser](#in-your-browser) | You want to look at it first |
 | [From its files](#from-its-files) | You want to change Limber itself |
 
-## The Windows app
+## On Windows
 
 **You need:** Windows 10 or 11, 64-bit, and 500 MB of free space. Nothing else has to be installed.
 
@@ -26,6 +26,30 @@ Good to know:
 - Files from Blender (`.blend`) open directly, if Blender is installed on the same computer.
 - **To update,** press **Ctrl+K**, type *new version* and press Enter. Then press **Look for a new version**. Limber looks for one only when you ask, and it never goes to the internet otherwise.
 - **To remove it,** use *Installed apps* in the settings of Windows. What you made stays in `%APPDATA%\Limber`. Delete that folder too if you want it gone.
+
+## On a Mac
+
+**You need:** macOS 13 (Ventura) or newer, and 500 MB of free space.
+
+1. Choose **About This Mac** in the Apple menu. It says which chip your Mac has.
+2. Download Limber for an [Apple chip, M1 or newer](https://github.com/md8-habibullah/limber-animation-studio/releases/latest/download/Limber-mac-apple-silicon.dmg), or for an [Intel chip](https://github.com/md8-habibullah/limber-animation-studio/releases/latest/download/Limber-mac-intel.dmg).
+3. Open the file, and drag Limber to Applications.
+4. Open Limber in Applications. The first time, macOS says it cannot check Limber, and doesn't open it. macOS does this with every app whose maker has not paid to be registered with Apple. Close the message.
+5. Open **System Settings**, then **Privacy & Security**. Scroll down, press **Open Anyway** beside Limber, and confirm it. From then on it opens like any other app.
+
+What you make is kept in the hidden folder `.limber` in your home folder. **To update,** look for a new version as on Windows, download it, and drag it to Applications in place of the old one. **To remove it,** drag Limber to the Trash.
+
+## On Linux
+
+**You need:** a 64-bit computer with a desktop, and 500 MB of free space.
+
+| Your Linux | Download | Then |
+|---|---|---|
+| Ubuntu, Debian, Mint | [Limber-linux-x64.deb](https://github.com/md8-habibullah/limber-animation-studio/releases/latest/download/Limber-linux-x64.deb) | Open it, or run `sudo apt install ./Limber-linux-x64.deb` in its folder. Limber is among your programs from then on. |
+| Fedora, Arch, openSUSE and others | [Limber-linux-x64.AppImage](https://github.com/md8-habibullah/limber-animation-studio/releases/latest/download/Limber-linux-x64.AppImage) | Allow it to run: right-click it, choose **Properties**, and tick that it may run as a program, or type `chmod +x Limber-linux-x64.AppImage`. Then open it. Keep the file where it is, because that file is the whole app. |
+| The same on an ARM computer | [.deb](https://github.com/md8-habibullah/limber-animation-studio/releases/latest/download/Limber-linux-arm64.deb) or [AppImage](https://github.com/md8-habibullah/limber-animation-studio/releases/latest/download/Limber-linux-arm64.AppImage) | As above |
+
+What you make is kept in the hidden folder `.limber` in your home folder. **To update,** look for a new version as on Windows, and download it. A new `.deb` is installed over the old one, and a new AppImage takes the place of the old file. **To remove it,** run `sudo apt remove limber`, or delete the AppImage.
 
 ## In your browser
 
@@ -83,6 +107,8 @@ Leave the terminal open while you work. To stop Limber, press Ctrl+C in it.
 | You see | Do this |
 |---|---|
 | "Windows protected your PC" | Choose **More info**, then **Run anyway** |
+| A Mac says that Limber cannot be opened or checked | Open **System Settings**, **Privacy & Security**, scroll down and press **Open Anyway** |
+| The AppImage does nothing when you open it | It is not allowed to run yet. See [On Linux](#on-linux). |
 | Your virus scanner holds the installer back | Allow it, or use Limber in your browser. Scanners distrust new programs without a signature. |
 | `npm` is not recognized | Install Node.js, then open a **new** terminal |
 | Running scripts is disabled | You are in PowerShell. Use `cmd` as in step 5. |

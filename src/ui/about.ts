@@ -17,6 +17,11 @@ export function showAbout(studio: Studio): void {
     try {
       const newer = await desktop!.ask("newer", null);
       if (!newer) { news.replaceChildren(h("p", {}, "This is the newest version.")); return; }
+      if (!newer.itself) {
+        const then = newer.from.endsWith(".dmg") ? "Open it, and drag Limber to Applications in place of the old one." : newer.from.endsWith(".deb") ? "Open it, and it is installed in place of this one." : "Use the new file in place of the old one.";
+        news.replaceChildren(h("p", {}, `Version ${newer.version} is there (${Math.round(newer.size / 1e6)} MB). ${then} Your work stays.`), h("p", {}, link("Download it", newer.from), ", ", link("what is new", `${PAGE}/releases/latest`)));
+        return;
+      }
       const go = h("button", { class: "primary", onclick: () => void studio.attempt(async () => {
         go.disabled = true;
         desktop!.onfetch((done) => { go.textContent = `Fetching it, ${percent(done)}`; });

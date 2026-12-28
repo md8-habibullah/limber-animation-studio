@@ -27,7 +27,7 @@ A loop ends on a copy of its first frame, so a player never shows that frame twi
 | `src/labs` | One file per tool. Depends on `core` only. |
 | `src/ui` | Panels, timeline, viewport and controls. `studio.ts` holds the state; panels listen to it and never to each other. |
 | `bridge` | The program that AI apps start. It runs in Node and uses `src/commands`, `core/bundle` and `core/tables` only. |
-| `desktop` | The Windows app: its main program, the small door to the page (`preload.ts`, and `said.ts` with what can be asked), updates, icons. Its two large tools have a `package.json` of their own, so nobody else has to install them. |
+| `desktop` | The app for Windows, Mac and Linux: its main program, the small door to the page (`preload.ts`, and `said.ts` with what can be asked), updates, icons. Its two large tools have a `package.json` of their own, so nobody else has to install them. |
 | `skills/limber` | The written guide for AI apps, as a skill. `how_to` reads the same files. |
 | `public/library` | Bundled CC0 characters and animations. Built by `npm run library`. |
 | `tests` | Vitest tests for `core`, `labs`, `commands` and `bridge`. |
@@ -109,7 +109,7 @@ The messages between hub and page are in `bridge/wire.ts`. Raise `SPEAKS` there 
 
 `tests/guide.test.ts` and the walkthrough (`tools/look-help.mjs`) fail when a tool has no card, a number has nowhere to lie or a control has no hint.
 
-## The Windows app
+## The desktop app
 
 `desktop/main.ts` shows the same built page in a window, at the address `limber://app`. That address never changes, so storage stays. The page finds `window.limberDesktop` and asks through it; `ui/computer.ts` is the only file that knows the difference between a browser and the app.
 
@@ -117,7 +117,10 @@ The messages between hub and page are in `bridge/wire.ts`. Raise `SPEAKS` there 
 - **AI apps.** The app is also the hub (`bridge/program.ts`), but does not count as an AI app. AI apps start `Limber.exe` as plain Node (`ELECTRON_RUN_AS_NODE`) with `resources/ai/limber.mjs`. While the window is closed, that starts `Limber.exe --hidden-page=…` in place of a browser.
 - **Stored work.** `ui/keeper.ts` stores the stage a moment after each change, and `main.ts` puts it back at the start. When the window closes, the page is asked to finish first.
 - **Blender.** `bridge/blender.ts` finds Blender and runs `open_blend.py` in it. For rigs with many steering bones, the script builds a new skeleton of the deforming ones and bakes every action onto it.
-- **Updates.** `desktop/update.ts` takes the installer from the newest release on GitHub, and starts it only if its checksum is the one GitHub gives.
+- **Updates.** `desktop/update.ts` looks at the newest release on GitHub. On Windows it takes the installer, and starts it only if its checksum is the one GitHub gives. Elsewhere it shows the link to the file that fits (`fileFor`).
+- **An AppImage** lies in a new place at every start, so nothing may remember a path inside it. AI apps start the file itself with `--for-ai`, and `passOn` in `main.ts` starts `limber.mjs` from inside. `appImage` in `bridge/engine.ts` tells our own file from that of an AI app that is an AppImage too.
+- **What people download** is made by `npm run desktop -- installer`, on a computer of each kind. `.github/workflows/desktop.yml` makes all of them, installs and uses each one (`tools/try-installer.mjs`, `tools/try-package.mjs`), and is part of the release too, which stays a draft until every one works. A branch whose name begins with `try/` runs it without touching `main`.
+- **Signatures.** None is paid for. A Mac app has the free kind (`identity: "-"`), without which newer Macs call it damaged.
 
 `npm run desktop -- start` builds and starts it. Run `npm run pack` and, once, `npm ci && npx install-electron --no` in `desktop` before.
 

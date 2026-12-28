@@ -1,6 +1,6 @@
 # Limber
 
-> A free, open-source 3D character animation studio. It runs in the browser or as a Windows app, on the user's own computer, without an account. AI apps can work in it through MCP.
+> A free, open-source 3D character animation studio. It runs in the browser or as an app for Windows, Mac and Linux, on the user's own computer, without an account. AI apps can work in it through MCP.
 
 Limber brings in characters with a skeleton, gives a skeleton to those without one (people and animals on four legs), and lets a person or an AI app pose, change, join and export animations. It reads the movement of a person from a video on the user's own computer. It reads GLB, glTF, FBX, OBJ, DAE, VRM, USDZ and BVH, and writes FBX, GLB, BVH, VRMA, MP4, WebM and PNG. Exports are checked automatically in Blender and Godot. They have not been checked in Unity, Unreal and Maya yet.
 
@@ -9,6 +9,8 @@ Limber brings in characters with a skeleton, gives a skeleton to those without o
 - [The app in the browser](https://md8-habibullah.github.io/limber-animation-studio/): a current Chrome, Edge or Brave
 - [About Limber, with a film](https://md8-habibullah.github.io/limber-animation-studio/about/)
 - [Windows app](https://github.com/md8-habibullah/limber-animation-studio/releases/latest/download/Limber-Setup.exe): the installer of the newest version
+- Mac app: [Apple chip](https://github.com/md8-habibullah/limber-animation-studio/releases/latest/download/Limber-mac-apple-silicon.dmg), [Intel chip](https://github.com/md8-habibullah/limber-animation-studio/releases/latest/download/Limber-mac-intel.dmg)
+- Linux app: [.deb](https://github.com/md8-habibullah/limber-animation-studio/releases/latest/download/Limber-linux-x64.deb), [AppImage](https://github.com/md8-habibullah/limber-animation-studio/releases/latest/download/Limber-linux-x64.AppImage), and for ARM [.deb](https://github.com/md8-habibullah/limber-animation-studio/releases/latest/download/Limber-linux-arm64.deb), [AppImage](https://github.com/md8-habibullah/limber-animation-studio/releases/latest/download/Limber-linux-arm64.AppImage)
 
 ## Learn it
 

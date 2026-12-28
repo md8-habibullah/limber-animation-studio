@@ -6,7 +6,7 @@ Limber has no account, no analytics and no server on the internet.
 - **What is kept.** Animations, characters with their pictures, storyboards and comic pages you save are stored in your browser's database, named `limber`, on your computer. So is your answer to which bone is which, so you are asked only once. Clearing the browser's data for the address removes them.
 - **Videos** are read by models that come with Limber and run on your computer. Pictures and faces in them go nowhere.
 - **What Limber sends.** Nothing. Once its own files have loaded, the app makes no calls to other servers. Its fonts and animations come with it.
-- **The Windows app** keeps the same things in `%APPDATA%\Limber`. It goes to the internet only when you press **Look for a new version**: it asks this project's page on GitHub for the newest version, and fetches the installer if you say so. GitHub then sees your IP address, as with any visit.
+- **The app for Windows, Mac and Linux** keeps the same things in `%APPDATA%\Limber` on Windows, and in the folder `.limber` in your home folder elsewhere. It goes to the internet only when you press **Look for a new version**: it asks this project's page on GitHub for the newest version, and fetches it if you say so. GitHub then sees your IP address, as with any visit.
 - **Blender.** When you open a `.blend` file, your own Blender is started out of sight to read it. Scripts inside the file are not run.
 - **If someone hosts Limber,** their web host sees ordinary visits, such as your IP address, as with any site. Your work still stays in your browser.
 

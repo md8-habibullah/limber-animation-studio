@@ -1,14 +1,14 @@
 /*
  * Uses the desktop app as a person and as an AI app would.
  *   node tools/try-desktop.mjs                    the app as `node tools/desktop.mjs` built it
- *   node tools/try-desktop.mjs <Limber.exe>       an installed one
+ *   node tools/try-desktop.mjs <its program>      an installed one, or a Linux AppImage
  * On Linux it runs without a screen. LIMBER_LOUD=1 shows what the app itself says.
  */
 import { spawn } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
-import { dirname, join, resolve } from "node:path";
+import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { Client } from "@modelcontextprotocol/client";
 import { StdioClientTransport } from "@modelcontextprotocol/client/stdio";
@@ -20,7 +20,10 @@ const root = resolve(fileURLToPath(import.meta.url), "../..");
 const installed = process.argv[2] ? resolve(process.argv[2]) : null;
 const program = installed ?? createRequire(join(root, "desktop/package.json"))("electron");
 const own = installed ? [] : [join(root, "dist-desktop")];
-const ai = installed ? join(dirname(installed), "resources/ai/limber.mjs") : join(root, "release/desktop/ai/limber.mjs");
+/** On a computer without a screen. */
+const headless = process.platform === "linux" ? ["--ozone-platform=headless", "--use-angle=swiftshader"] : [];
+/** How AI apps start it, as the app itself tells them. */
+let forAi = null;
 const place = mkdtempSync(join(tmpdir(), "limber-desktop-"));
 const files = join(place, "files ü 動");
 mkdirSync(files);
@@ -34,7 +37,6 @@ const check = (what, good, seen = "") => { if (!good) wrong++; console.log(`${((
 const running = new Set();
 /** Starts the app and gives back its window. */
 async function start(...words) {
-  const headless = process.platform === "linux" ? ["--ozone-platform=headless", "--use-angle=swiftshader"] : [];
   const app = spawn(program, [...own, ...headless, "--enable-unsafe-swiftshader", "--remote-debugging-port=0", ...words], { env, stdio: ["ignore", "ignore", "pipe"] });
   running.add(app);
   const gone = new Promise((ok) => app.once("exit", (code) => { running.delete(app); ok(code); }));
@@ -51,7 +53,7 @@ async function start(...words) {
 }
 async function asAi(name) {
   const client = new Client({ name, version: "1" });
-  await client.connect(new StdioClientTransport({ command: program, args: [ai, "--folder", files], env: { ...env, ELECTRON_RUN_AS_NODE: "1", ...(!installed && { LIMBER_DESKTOP: own[0] }) }, stderr: process.env.LIMBER_LOUD ? "inherit" : "ignore" }));
+  await client.connect(new StdioClientTransport({ command: forAi.command, args: [...(forAi.args[0] === "--for-ai" ? headless : []), ...forAi.args, "--folder", files], env: { ...env, ...forAi.env }, stderr: process.env.LIMBER_LOUD ? "inherit" : "ignore" }));
   return { client, call: async (tool, args = {}) => { const { content, isError } = await client.callTool({ name: tool, arguments: args }, { timeout: 300_000 }); return { text: content.filter((c) => c.type === "text").map((c) => c.text).join("\n"), pictures: content.filter((c) => c.type === "image").length, failed: Boolean(isError) }; } };
 }
 /** The window in use, for a picture of it when something goes wrong. */
@@ -63,6 +65,8 @@ try {
   let { page, quit, app, gone, driver } = await start();
   now = () => page;
   check("starts, with the page in its own place", (await page.run("return location.href")).startsWith("limber://app/"));
+  forAi = await page.run("return limberDesktop.about.start");
+  check("tells AI apps to start a file that stays where it is", existsSync(forAi.command) && !forAi.command.includes("/.mount_") && (!installed || resolve(forAi.command) === program), JSON.stringify(forAi));
   check("gives the page nothing of the computer", await page.run("return typeof require === 'undefined' && typeof process === 'undefined' && Boolean(window.limberDesktop)"));
   check("does not let the page choose where to write", await page.run(`try { await limberDesktop.ask("write", { place: ${JSON.stringify(join(files, "no.txt"))}, data: new Uint8Array(3) }); return false; } catch { return true; }`) && await page.run("try { await limberDesktop.ask('known', { place: 'x' }); return false; } catch { return true; }") && !existsSync(join(files, "no.txt")));
   check("lets nothing through to the internet", await page.run("return fetch('https://example.com').then(() => false, () => true)"));
@@ -129,7 +133,7 @@ try {
   check("saves to the same file again without asking", !existsSync(join(files, "project 2.limber")));
 
   // A second start hands its file to the window that is there.
-  const second = spawn(program, [...own, ...(process.platform === "linux" ? ["--ozone-platform=headless"] : []), join(files, "Hero.glb")], { env, stdio: "ignore" });
+  const second = spawn(program, [...own, ...headless.slice(0, 1), join(files, "Hero.glb")], { env, stdio: "ignore" });
   const code = await Promise.race([new Promise((ok) => second.once("exit", ok)), wait(9000).then(() => "late")]);
   await page.until("document.body.textContent.includes('Hero 2')", "the file of the second start", 20_000);
   check("a second start hands its file to the open window", code !== "late", code);
