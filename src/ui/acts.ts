@@ -32,7 +32,7 @@ import { stretches, stretchStops } from "../labs/tryout";
 import { characters, piecesOf, shownName } from "./characters";
 import { pagesPdf, readPictures, renderPage } from "./comic";
 import type { Acts, Answer, Asked, Made, Room } from "./desk";
-import { breathe, h } from "./dom";
+import { breathe, few, h } from "./dom";
 import { saveDirections } from "./edit";
 import { filmFile, type Given, modelFiles, openProject, packed, projectFile, setFor } from "./give";
 import { type Row, twinsIn, type Ways } from "./importer";
@@ -52,7 +52,6 @@ import { type Character, fitMotion, type Studio, type Work } from "./studio";
 
 const RAD = Math.PI / 180;
 const count = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
-const few = (names: readonly string[], most = 12) => (names.length > most ? `${names.slice(0, most).join(", ")} and ${names.length - most} more` : names.join(", "));
 const said = (n: number, places = 2) => String(Number(n.toFixed(places)));
 const jpeg = (canvas: HTMLCanvasElement): Promise<Blob> => new Promise((ok, fail) => canvas.toBlob((b) => (b ? ok(b) : fail(new Error("The picture could not be made."))), "image/jpeg", 0.88));
 /** A picture no larger than an AI can make use of. */
@@ -378,14 +377,14 @@ export function makeActs(room: Room): Acts {
         return "All layers are part of the animation now.";
       }
       const { layers } = studio;
-      const used = layers.filter((l) => l.rot.size || l.pos.size);
+      const used = layers.filter((l) => l.rot.size || l.pos.size || l.face.size);
       const found = layer ? layers.findLast((l) => l.name.toLowerCase() === layer.trim().toLowerCase()) : used.at(-1);
       if (!found) throw new Error(layer ? `There is no layer "${layer}". There are: ${few(used.map((l) => `"${l.name}"`)) || "none"}.` : "There is no layer yet. `pose` makes one.");
       const put = (to: Partial<typeof found>) => layers.map((l) => (l === found ? { ...l, ...to } : l));
       if (what === "delete") {
         const left = layers.filter((l) => l !== found);
         const picked = left.indexOf(layers[studio.layer]!);
-        change(asked, `Delete layer ${found.name}`, () => studio.setLayers("Delete layer", left.length ? left : [{ ...found, name: "Edits", rot: new Map(), pos: new Map() }], Math.max(0, picked)));
+        change(asked, `Delete layer ${found.name}`, () => studio.setLayers("Delete layer", left.length ? left : [{ ...found, name: "Edits", rot: new Map(), pos: new Map(), face: new Map() }], Math.max(0, picked)));
         return `The layer "${found.name}" is gone.`;
       }
       if (what === "strength") {
@@ -396,10 +395,11 @@ export function makeActs(room: Room): Acts {
       if (what === "shift") {
         if (!frames) throw new Error("Give `frames`: how many frames later, or less than 0 for earlier.");
         const { last } = studio;
-        const all = [...found.rot.values(), ...found.pos.values()].flat().map((k) => k.frame);
+        const all = [...found.rot.values(), ...found.pos.values(), ...found.face.values()].flat().map((k) => k.frame);
+        if (!all.length) throw new Error(`"${found.name}" has no keys to move.`);
         if (Math.min(...all) + frames < 0 || Math.max(...all) + frames > last) throw new Error(`Its keys lie on frames ${Math.min(...all)} to ${Math.max(...all)}. Moved by ${frames} they would leave the animation, which has frames 0 to ${last}.`);
-        const later = (m: typeof found.rot) => new Map([...m].map(([b, ks]) => [b, ks.map((k) => ({ ...k, frame: k.frame + frames }))] as const));
-        change(asked, `Shift ${found.name}`, () => studio.setLayers("Shift layer", put({ rot: later(found.rot), pos: later(found.pos) })));
+        const later = <W, K extends { readonly frame: number }>(m: ReadonlyMap<W, readonly K[]>) => new Map([...m].map(([b, ks]) => [b, ks.map((k) => ({ ...k, frame: k.frame + frames }))] as const));
+        change(asked, `Shift ${found.name}`, () => studio.setLayers("Shift layer", put({ rot: later(found.rot), pos: later(found.pos), face: later(found.face) })));
         return `The keys of "${found.name}" are ${Math.abs(frames)} frames ${frames > 0 ? "later" : "earlier"} now.`;
       }
       change(asked, `${what === "mute" ? "Mute" : "Unmute"} ${found.name}`, () => studio.setLayers("Mute layer", put({ mute: what === "mute" })));
@@ -871,8 +871,8 @@ export function makeActs(room: Room): Acts {
     async open_project(_, asked) {
       const [first] = asked.files ?? [];
       if (!first) throw new Error("There is no file at this path.");
-      await openProject(studio, board, hands, media, await first.open());
-      return `Opened it. What was in Limber already is still there. ${onStage()}`;
+      const kept = await openProject(studio, board, hands, media, await first.open());
+      return `Opened it. What was in Limber already is still there. ${kept && `${kept} `}${onStage()}`;
     },
     async save_storyboard() {
       if (!board.shots.length) throw new Error("The storyboard is empty.");

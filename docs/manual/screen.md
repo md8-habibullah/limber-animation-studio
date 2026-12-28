@@ -15,7 +15,7 @@
 | 4 | Timeline | Time from left to right. See [The timeline](timeline.md). |
 | 5 | Tools | The icons on the right edge. The panel beside them belongs to the tool you chose. |
 | 6 | Find | Type what you want to do. Ctrl+K opens it from anywhere. |
-| 7 | Simple | Hides what a beginner does not need. Press it again to see everything. |
+| 7 | Simple | Hides what a beginner does not need. It is on to begin with. Press it to see everything. |
 
 Point at any button to read what it does and which key it has. **F1** opens this manual on the page about whatever is under the pointer.
 
@@ -43,9 +43,10 @@ The **View** button on the stage holds more:
 
 ![The panel with the joints](images/screen-joints.webp)
 
-1. Click a dot in the picture (1), or a name in the list (3), to pick a joint. Hold Shift to pick several.
-2. Click a part under **Parts of the body** (2) to pick all its joints.
-3. Press **Only** beside a part to change nothing else. Poses, tools and animations from the library then work on that part alone. A sign on the stage reminds you. Click it to change the whole body again.
+1. Press **Animate** at the top. If **Simple** is on, press it once, so the list of joints appears.
+2. Click a dot in the picture (1), or a name in the list (3), to pick a joint. Hold Shift to pick several.
+3. Click a part under **Parts of the body** (2) to pick all its joints.
+4. Press **Only** beside a part to change nothing else. Poses, tools and animations from the library then work on that part alone. A sign on the stage reminds you. Press its × to change the whole body again.
 
 Pick two or more joints and press **Keep the picked joints as a group** to use them again later.
 
@@ -63,7 +64,7 @@ You can arrange each one yourself:
 - Drag the edge of a panel to make it wider.
 - Drag a panel by its title to another edge.
 - Right-click its title to hide it. **View** brings it back.
-- Press **+** beside the workspaces to keep an arrangement of your own.
+- Press **+** beside the workspaces to keep an arrangement of your own. It is there when **Simple** is off.
 - Ctrl+Shift+F hides everything but the character. The same keys bring the panels back.
 
 Something is lost? Open **View** and press **Put the panels back**.

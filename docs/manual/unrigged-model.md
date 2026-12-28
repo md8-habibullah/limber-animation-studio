@@ -3,13 +3,13 @@
 [Manual](README.md) / A model without a skeleton
 
 **You will get:** a plain model, like a statue, that walks, runs and dances.
-**You need:** a model of a body with two arms and two legs. GLB, FBX, OBJ, DAE and USDZ files work. The arms should be away from the body. Animals can't be done yet.
+**You need:** a model of a body with two arms and two legs, or of [an animal on four legs](#dogs-horses-and-other-animals). GLB, FBX, OBJ, DAE and USDZ files work. The arms should be away from the body.
 
 ![A statue that walks with its stick](images/unrigged-walk.webp)
 
 ## Bring it in
 
-1. Open the **Characters** tab and click **Unrigged model**. Choose the file, or the whole folder if its pictures lie beside it.
+1. Open the **Characters** tab and click **Unrigged model**. Choose the file. If its pictures lie beside it, use **Choose a folder** instead, and answer **Give it a skeleton** when Limber asks.
 2. Limber stands it up, turns it to face you, works out its size and finds its joints. Large models take a few seconds.
 
 ## Check the joints
@@ -53,7 +53,7 @@ An animal on four legs gets a skeleton too.
 4. If it looks to the right or away, press **Turn it round** until it looks to the left in the second picture.
 5. Press **Give it a skeleton**.
 
-It walks at once. Its walk, trot and gallop are in **My animations**. Moves of people do not fit an animal, and it needs four legs that stand apart. On an animal with very thick legs that touch each other, the skin between them can stretch.
+It walks at once. Its walk, trot and gallop are in **My animations**. Moves of people do not fit an animal, and it needs four legs that stand apart.
 
 ## If it looks wrong
 

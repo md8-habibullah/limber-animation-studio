@@ -3,6 +3,14 @@ import { Pose } from "../core/pose";
 import { check, h, pick, showBox } from "./dom";
 import type { Studio } from "./studio";
 
+/** Fingers, and bones that move nothing people would pose: the ends of others, and what a maker's program aims a limb by. */
+const SMALL = /^(thumb|index|middle|ring|pinky|mixamorig(Left|Right)Hand.)|leaf|_end$|^ik_|^socket|pole.?target/i;
+/** The joints that can be picked in the view and the panel. Those that are a part of the body always can. */
+export function posable({ rig, body }: Studio): number[] {
+  const parts = new Set([...body.pairs()].filter(([part]) => !/\d/.test(part)).map(([, bone]) => bone));
+  return rig.bones.flatMap((b, i) => (SMALL.test(b.name) && !parts.has(i) ? [] : [i]));
+}
+
 /** The joints on the other side of the body from the picked ones. */
 export function mirrorOf(studio: Studio): number[] {
   const twin = twins(studio.rig);

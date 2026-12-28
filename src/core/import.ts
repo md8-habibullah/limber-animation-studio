@@ -3,6 +3,7 @@ import { FBXLoader } from "three/addons/loaders/FBXLoader.js";
 import { type GLTF, GLTFLoader, type GLTFParser } from "three/addons/loaders/GLTFLoader.js";
 import { baseOf, endingOf, findBeside, type Piece, pieceOf, stemOf } from "./bundle";
 import { Humanoid } from "./humanoid";
+import { joinLooseFeet, jointStiffLegs } from "./loose";
 import { type Matched, matchParts, type Parts, skeletonKey } from "./match";
 import { type Motion, motionFromClip, repeats, sampleMotion, writeFrame } from "./motion";
 import { dressByName, inBrowser, mendMaterials, namesIn, Pictures, unpackTextures } from "./pictures";
@@ -47,6 +48,8 @@ export interface ReadOptions {
   readonly parts?: Parts | undefined;
   /** Looks up an answer given before for the same skeleton. */
   readonly remembered?: (key: string) => Promise<Parts | undefined>;
+  /** Also gives the takes in which nothing happens. */
+  readonly empty?: boolean;
 }
 
 interface Raw { scene: Object3D; clips: AnimationClip[]; parts?: Parts; unit?: number; notes?: Note[] }
@@ -262,7 +265,7 @@ function boneFrom(o: Object3D): Bone {
 }
 
 /** Finds everything that moves like a bone, and gives each one a name of its own. */
-function wakeBones(scene: Object3D, clips: readonly AnimationClip[]): void {
+function wakeBones(scene: Object3D, clips: readonly AnimationClip[], notes: Note[]): void {
   const moving = new Set(clips.flatMap((c) => c.tracks.filter((t) => /^(position|quaternion)$/.test(kindOf(t)) && varies(t)).map(nodeOf)));
   const isBone = (o: Object3D) => Boolean((o as Bone).isBone);
   let bones = 0;
@@ -288,9 +291,14 @@ function wakeBones(scene: Object3D, clips: readonly AnimationClip[]): void {
       const named = new Set(Object.values(match.parts));
       each(scene, (o) => { if (could(o) && (!(o as Mesh).isMesh || moving.has(o.name) || named.has(o.name))) boneFrom(o); });
     }
-  } else if (matchParts(readRig(named(scene)).rig).gaps.length) {
-    const match = body();
-    if (!match.gaps.length) { const names = new Set(Object.values(match.parts)); each(scene, (o) => { if (could(o) && (!(o as Mesh).isMesh || names.has(o.name))) boneFrom(o); }); }
+  } else {
+    named(scene);
+    if (joinLooseFeet(scene, clips)) notes.push({ kind: "fixed", text: "Its feet hung from nothing, so they were joined to its legs." });
+    const known = () => !matchParts(readRig(scene).rig).gaps.length;
+    if (!known() && !(jointStiffLegs(scene, clips) && known())) {
+      const match = body();
+      if (!match.gaps.length) { const names = new Set(Object.values(match.parts)); each(scene, (o) => { if (could(o) && (!(o as Mesh).isMesh || names.has(o.name))) boneFrom(o); }); }
+    }
   }
   // Some files move a whole body by the node its skeleton hangs from.
   each(scene, (o) => { if (could(o) && moving.has(o.name) && !(o as Mesh).isMesh && has(o, "isBone")) boneFrom(o); });
@@ -380,10 +388,10 @@ const UNITS: Record<number, string> = { 0.01: "centimetres", 0.0254: "inches", 0
 const metres = (v: number) => (v >= 100 ? Math.round(v) : Number(v.toPrecision(3))).toString();
 
 /** The scale that makes a body a likely height, when what the file says does not. */
-export function likelyScale(tall: number, said = 1): number {
+export function likelyScale(tall: number, said = 1, animal = false): number {
   if (tall * said > 0.15 && tall * said < 12) return said;
   // Around 70 is a grown person in inches, as older game engines count, and a toddler in centimetres.
-  if (tall > 55 && tall < 85) return 0.0254;
+  if (tall > 55 && tall < 85 && !animal) return 0.0254;
   return SIZES.find((s) => tall * s >= 0.5 && tall * s <= 3.2) ?? 1.75 / tall;
 }
 
@@ -413,7 +421,7 @@ function settle(model: Group, source: RigSource, unit: number, clip: Motion | nu
   const placed = (part: string) => at(part).applyQuaternion(fix.quaternion);
   const feet = ["foot_l", "foot_r", "toe_l", "toe_r"].filter((p) => body.find(p) >= 0);
   const tall = (placed("head").y - Math.min(...feet.map((p) => placed(p).y))) * 1.14;
-  const scale = tall > 1e-9 ? likelyScale(tall, unit) : 1;
+  const scale = tall > 1e-9 ? likelyScale(tall, unit, body.fourLegged) : 1;
   fix.scale.setScalar(scale);
   if (scale !== 1 && scale !== unit) notes.push({ kind: "fixed", text: UNITS[scale] ? `It was made in ${UNITS[scale]}. It is now ${(tall * scale).toFixed(2)} m tall.` : `It measured ${metres(tall * unit)} m, so it was sized to ${(tall * scale).toFixed(2)} m.` });
 
@@ -463,12 +471,15 @@ function settle(model: Group, source: RigSource, unit: number, clip: Motion | nu
 /** Swaps left and right when the feet say the names are the wrong way round. */
 function rightWayRound(rig: Rig, parts: Parts, notes: Note[]): Parts {
   const body = new Humanoid(new Rig(rig.bones, parts));
-  if (body.find("toe_l") < 0 || body.find("toe_r") < 0) return parts;
+  const four = body.fourLegged;
+  if (!four && (body.find("toe_l") < 0 || body.find("toe_r") < 0)) return parts;
   const rest = new Pose(rig);
   const at = (p: string) => rest.getWorldPos(body.need(p));
   const up = at("thigh_l").add(at("thigh_r")).sub(at("foot_l")).sub(at("foot_r")).normalize();
   const ahead = at("thigh_l").sub(at("thigh_r")).cross(up).normalize();
-  const toes = at("toe_l").add(at("toe_r")).sub(at("foot_l")).sub(at("foot_r"));
+  // An animal's heel can stand ahead of its paw, but its front legs are always ahead.
+  const front = four ? "hand" : "toe";
+  const toes = at(`${front}_l`).add(at(`${front}_r`)).sub(at("foot_l")).sub(at("foot_r"));
   toes.addScaledVector(up, -toes.dot(up));
   if (toes.length() < 1e-6 || toes.normalize().dot(ahead) > -0.6) return parts;
   notes.push({ kind: "fixed", text: "Its left and right were named the other way round." });
@@ -520,7 +531,7 @@ export async function readModel(piece: Piece, beside: readonly Piece[] = [], opt
   const { scene, parts: own, ...opened } = await open(piece, beside);
   const { model, clips, notes, unit } = opened;
   const file = `"${baseOf(piece.path)}"`;
-  wakeBones(scene, clips);
+  wakeBones(scene, clips, notes);
   if (!has(model, "isBone")) throw new NeedsSkeleton(`${file} has no skeleton.`, opened, null, null);
 
   const first = readRig(model);
@@ -549,7 +560,7 @@ export async function readModel(piece: Piece, beside: readonly Piece[] = [], opt
     });
     return pose.update();
   };
-  const real = playable(clips, source.rig);
+  const real = playable(clips, source, options.empty);
   settle(model, source, unit, real[0] ? motionFromClip(real[0], source, 30, false, loaded()) : null, notes);
   source = readRig(model, parts);
 
@@ -557,22 +568,47 @@ export async function readModel(piece: Piece, beside: readonly Piece[] = [], opt
   if (real.some((c) => c.tracks.some((t) => kindOf(t) === "scale" && varies(t) && source.rig.find(nodeOf(t)) >= 0))) notes.push({ kind: "missing", text: "Some of its bones stretch as it moves. The stretching is left out." });
   return {
     ...opened, source, hasMesh, how,
-    motions: () => real.map((c, i) => {
-      const motion = middle(source.rig, { ...motionFromClip(c, source, 30, false, loaded()), name: clipName(c.name, opened.name, i, real.length) });
-      return { ...motion, loop: repeats(motion) };
-    }),
+    motions: () => {
+      const made: Motion[] = [];
+      real.forEach((c, i) => {
+        const motion = middle(source.rig, { ...motionFromClip(c, source, 30, false, loaded()), name: clipName(c.name, opened.name, i, real.length) });
+        const twins = made.filter((m) => m.name.replace(/ \d+$/, "") === motion.name || m.name === motion.name);
+        // Some files hold every animation twice, once for the skeleton's old name.
+        if (twins.some((m) => alike(m, motion))) return;
+        made.push({ ...motion, ...(twins.length && { name: `${motion.name} ${twins.length + 1}` }), loop: repeats(motion) });
+      });
+      return made;
+    },
   };
 }
 
-/** The clips that move the body. A file's empty takes are left out, unless a single pose is all there is. */
-function playable(clips: readonly AnimationClip[], rig: Rig): AnimationClip[] {
-  const mine = clips.filter((c) => c.tracks.some((t) => /^(position|quaternion)$/.test(kindOf(t)) && rig.find(nodeOf(t)) >= 0));
-  const long = mine.filter((c) => c.duration > 0.02);
-  return long.length ? long : mine.slice(0, 1);
+/** The clips that move the body, from their first moment on. A file's empty takes are left out, unless there is nothing else. */
+function playable(clips: readonly AnimationClip[], source: RigSource, empty = false): AnimationClip[] {
+  const mine = clips.filter((c) => c.tracks.some((t) => /^(position|quaternion)$/.test(kindOf(t)) && source.rig.find(nodeOf(t)) >= 0));
+  for (const c of mine) {
+    // Cut from a longer timeline, one can begin at second 40. The body would stand still until then.
+    const start = Math.min(...c.tracks.map((t) => t.times[0]!));
+    if (start > 1e-4) { for (const t of c.tracks) t.shift(-start); c.resetDuration(); }
+  }
+  if (empty) return mine;
+  const real = mine.filter((c) => c.duration > 0.02 || poses(c, source));
+  return real.length ? real : mine.slice(0, 1);
+}
+/** Whether a take of a single frame holds a pose, and not only the body at rest. */
+function poses(clip: AnimationClip, source: RigSource): boolean {
+  const q = new Quaternion();
+  return clip.tracks.some((t) => { const at = kindOf(t) === "quaternion" ? source.rig.find(nodeOf(t)) : -1; return at >= 0 && source.objects[at]!.quaternion.angleTo(q.fromArray(t.values)) > 0.05; });
+}
+
+/** Whether two takes are one, but for what is lost when a program writes them out. */
+function alike(a: Motion, b: Motion): boolean {
+  if (a.frames !== b.frames || a.pos.some((v, i) => Math.abs(v - b.pos[i]!) > 0.02)) return false;
+  for (let i = 0; i < a.rot.length; i += 4) if (Math.abs(a.rot[i]! * b.rot[i]! + a.rot[i + 1]! * b.rot[i + 1]! + a.rot[i + 2]! * b.rot[i + 2]! + a.rot[i + 3]! * b.rot[i + 3]!) < 1 - 3e-5) return false;
+  return true;
 }
 
 function clipName(own: string, file: string, n: number, of: number): string {
-  const name = own.split("|").filter((w) => w && !/^(armature|layer\d*|base ?layer)$/i.test(w)).join(" ").trim();
+  const name = [...new Set(own.split("|"))].filter((w) => w && !/^(.*armature|layer\d*|base ?layer)$/i.test(w)).join(" ").trim();
   if (name && !/^(mixamo\.com|take ?\d+|animation ?\d*|default|anim|scene|unreal take|action)$/i.test(name) && of > 1) return name;
   return of > 1 ? `${file} ${n + 1}` : file;
 }

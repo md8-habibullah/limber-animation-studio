@@ -159,8 +159,8 @@ export async function lookAt(video: HTMLVideoElement, look: Look): Promise<Seen[
   };
   const count = Math.max(2, Math.round((look.to - look.from) * look.fps) + 1);
   /** Everyone who is followed, with where they were last. */
-  interface Track { at: readonly [number, number] | null; readonly frames: SeenFrame[] }
-  const tracks: Track[] = look.everyone ? [] : [{ at: look.who ? [look.who[0] * wide, 1 - look.who[1]] : null, frames: [] }];
+  interface Track { at: readonly [number, number] | null; /** For how many pictures nobody was found. */ lost: number; readonly frames: SeenFrame[] }
+  const tracks: Track[] = look.everyone ? [] : [{ at: look.who ? [look.who[0] * wide, 1 - look.who[1]] : null, lost: 0, frames: [] }];
   clock += 1000;
   let alone = 0;
   for (let f = 0; f < count; f++) {
@@ -179,15 +179,17 @@ export async function lookAt(video: HTMLVideoElement, look: Look): Promise<Seen[
     }
     const hips = (p: SeenPerson) => [(p.flat[46]! + p.flat[48]!) / 2, (p.flat[47]! + p.flat[49]!) / 2] as const;
     const tall = (p: SeenPerson) => { let [low, high] = [9, -9]; for (let i = 1; i < 66; i += 2) { low = Math.min(low, p.flat[i]!); high = Math.max(high, p.flat[i]!); } return high - low; };
-    if (look.everyone && !tracks.length) for (const p of people) tracks.push({ at: hips(p), frames: Array.from({ length: f }, () => NOBODY) });
+    if (look.everyone && !tracks.length) for (const p of people) tracks.push({ at: hips(p), lost: 0, frames: Array.from({ length: f }, () => NOBODY) });
     const free = new Set(people);
     const found: SeenPerson[] = [];
     for (const track of tracks) {
       const { at } = track;
       const off = (p: SeenPerson) => { const [x, y] = hips(p); return at ? Math.hypot(x - at[0], y - at[1]) : -tall(p); };
       const near = [...free].sort((a, b) => off(a) - off(b))[0];
-      // Somebody far away from where they were is somebody else.
-      const same = near && (!at || off(near) < Math.max(0.25, tall(near) * 0.6)) ? near : null;
+      // Somebody far away from where they were is somebody else, unless one is alone and was out of the picture for a while.
+      const back = !look.everyone && people.length === 1 && track.lost > look.fps / 2;
+      const same = near && (!at || back || off(near) < Math.max(0.25, tall(near) * 0.6)) ? near : null;
+      track.lost = same ? 0 : track.lost + 1;
       if (same) { track.at = hips(same); free.delete(same); found.push(same); }
       track.frames.push(closely(same));
     }

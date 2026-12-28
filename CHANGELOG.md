@@ -1,5 +1,33 @@
 # Changes
 
+## 0.4.1, 2026-12-28
+
+Animals that bring their own skeleton.
+
+- **An animal on four legs keeps its skeleton and its animations.** Limber finds the legs by where they stand, whatever the bones are called. Horses, cows, deer, dogs and foxes from well-known free packs come in with all their animations.
+- Many characters are made with feet that hang from nothing. They are joined to the legs, and their animations stay as they were. Blocky animals with one bone for each leg get a knee and a foot.
+- A walk, trot or gallop made here works on them: the feet are put on the floor for each animal's own legs.
+- An animation that a file holds twice under two names comes in once.
+
+A better skeleton for models of animals without one.
+
+- Which end is the front, where the back and the tail begin and where the feet are is found much more surely. It was tried on 79 free models.
+- The skin bends more smoothly where the legs meet the body.
+- Some animals turned round and tucked up their front legs after they got their skeleton. They don't any more.
+
+Put right.
+
+- Mirroring swaps the sides of skeletons whose bones are called `LegL` and `LegR`, or have no names that tell the side.
+- A key set on a joint under an additive layer keeps the pose you see. Deleting a key at one end of a loop deletes its twin at the other end.
+- Keys that are dragged together stop together at the ends of the timeline.
+- Opening a project no longer brings back an older version of what you changed since, and says what it kept.
+- Animations that begin late in their file, or hold a single pose, come in as they should.
+- A film with gaps, where the person was hidden for a while, no longer gives broken numbers at Calm 0. A person who comes back elsewhere in the picture is found again.
+- When a Limber window goes to sleep or closes, the work of an AI app goes on in another one.
+- With folders chosen for AI apps, a `.blend` file cannot take along pictures from outside them.
+- The Windows installer is made and tried on GitHub before the release is shown.
+- The manual was checked against the app, step by step, and corrected.
+
 ## 0.4.0, 2026-12-28
 
 Animation from a video.

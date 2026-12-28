@@ -13,7 +13,7 @@
 
 1. Type `walk` in the search box (1).
 2. Click **Walk** (2). The character starts walking.
-3. Press **Play** (3) or Space to stop and start it. Stop it now.
+3. Press **Pause** (3) or Space to stop it, and again to go on. Stop it now.
 
 ## Change it
 

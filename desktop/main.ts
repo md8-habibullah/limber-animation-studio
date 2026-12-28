@@ -57,8 +57,9 @@ function runHidden(address: string): void {
     await window.loadURL(address).catch(() => app.exit(1));
     // When the program that wanted it is gone, it is of no use to anyone.
     let missed = 0;
+    const { origin, hash } = new URL(address);
     setInterval(() => {
-      net.fetch(`${new URL(address).origin}/limber/hello?nonce=stay`).then((r) => { missed = r.ok ? 0 : missed + 1; }, () => { missed++; }).finally(() => { if (missed > 1) app.exit(0); });
+      net.fetch(`${origin}/limber/hello?nonce=stay&hidden=${hash.slice("#hidden=".length)}`).then(async (r) => { missed = r.ok && ((await r.json()) as { yours?: boolean }).yours ? 0 : missed + 1; }).catch(() => { missed++; }).finally(() => { if (missed > 1) app.exit(0); });
     }, 3000);
   });
 }

@@ -67,22 +67,27 @@ export function evenOut(values: Float32Array, wide: number, sure: Float32Array, 
     const spread = near.map((v) => Math.abs(v - mid)).sort((a, b) => a - b)[near.length >> 1]!;
     if (Math.abs(values[f * wide + k]! - mid) > 4 * spread + 0.015) calm[f * wide + k] = mid;
   }
+  // Where nothing was seen, it goes straight from what was seen before to what was seen after.
+  let last = -1;
+  for (let f = 0; f <= frames; f++) {
+    if (f < frames && !(sure[f]! > 0)) continue;
+    for (let g = last + 1; g < f; g++) for (let k = 0; k < wide; k++) {
+      const [before, after] = [last < 0 ? f : last, f < frames ? f : last];
+      if (after < 0 || before >= frames) continue;
+      const [a, b] = [calm[before * wide + k]!, calm[after * wide + k]!];
+      calm[g * wide + k] = a + (b - a) * ((g - last) / (f - last));
+    }
+    last = f;
+  }
   const out = new Float32Array(values.length);
   const reach = Math.max(1, Math.ceil(sigma * 3));
+  const s = sigma || 1e-3;
   for (let f = 0; f < frames; f++) {
     let all = 0;
-    // Where nothing was seen for longer than the reach, it looks further.
-    for (let r = reach; ; r *= 2) {
-      all = 0;
-      const s = sigma * (r / reach) || 1e-3;
-      out.fill(0, f * wide, (f + 1) * wide);
-      for (let g = Math.max(0, f - r); g <= Math.min(frames - 1, f + r); g++) {
-        const w = Math.exp(-((g - f) ** 2) / (2 * s * s)) * sure[g]! ** 2;
-        if (!w) continue;
-        all += w;
-        for (let k = 0; k < wide; k++) out[f * wide + k]! += w * calm[g * wide + k]!;
-      }
-      if (all > 1e-9 || r > frames) break;
+    for (let g = Math.max(0, f - reach); g <= Math.min(frames - 1, f + reach); g++) {
+      const w = Math.exp(-((g - f) ** 2) / (2 * s * s)) * (sure[g]! > 0 ? sure[g]! ** 2 : 0.04);
+      all += w;
+      for (let k = 0; k < wide; k++) out[f * wide + k]! += w * calm[g * wide + k]!;
     }
     if (all > 0) for (let k = 0; k < wide; k++) out[f * wide + k]! /= all;
   }

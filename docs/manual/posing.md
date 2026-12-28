@@ -13,7 +13,7 @@
 3. Click a circle on the body. Three rings appear (2).
 4. Drag a ring. The joint turns, and a key appears on the timeline.
 
-For an exact turn, type it: press X, Y or Z, then a number, then Enter. The three fields at the top of the panel (3) do the same.
+For an exact turn, type it: press X, Y or Z, then a number, then Enter. That adds to the turn it has. The three fields at the top of the panel (3) show and set its whole turn from the resting pose.
 
 ## Move a hand or a foot
 
@@ -54,7 +54,7 @@ The last two are hidden while **Simple** is on.
 |---|---|
 | The joint does not turn | Press Pause. Joints can't be turned while the animation plays. |
 | "Keep or discard" | A tool shows a preview. Press its **Keep** or **Discard** button first. |
-| Only a part of the body changes | Click the sign on the stage that begins with "Only" |
+| Only a part of the body changes | Press the × on the sign on the stage that begins with "Only" |
 | The change can be seen on every frame | One key holds for the whole animation. Press K on a frame before and on one after, then turn the joint between them. |
 
 **Next:** [The timeline, curves and keys](timeline.md)

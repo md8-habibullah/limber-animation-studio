@@ -34,7 +34,7 @@ For a web page, load the GLB with three.js, Babylon.js or model-viewer. For VRM 
 2. Choose **Just to watch or post**. **MP4** plays everywhere.
 3. Choose how wide it is and how often it plays, then press **Export file**.
 
-**PNG pictures** gives you one picture a frame with a clear background. For the sprite sheet of a 2D game, use **Sprites** in the Labs instead.
+**PNG pictures** gives you one picture a frame with a clear background. For the sprite sheet of a 2D game, use the **Sprites** tool instead.
 
 ## More choices
 

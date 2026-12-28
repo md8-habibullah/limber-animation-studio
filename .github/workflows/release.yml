@@ -34,12 +34,13 @@ jobs:
         run: |
           awk -v v="${TAG#v}" '/^## /{on = index($2, v ",") == 1} on && !/^## /' CHANGELOG.md > notes.md
           test -s notes.md
+      # It stays a draft until the Windows app is in it, so nobody finds a release without its installer.
       - name: Make the release, or add the files to the one that is there
         run: |
-          gh release view "$TAG" > /dev/null 2>&1 || gh release create "$TAG" --title "Limber ${TAG#v}" --notes-file notes.md --verify-tag
+          gh release view "$TAG" > /dev/null 2>&1 || gh release create "$TAG" --title "Limber ${TAG#v}" --notes-file notes.md --verify-tag --draft
           gh release upload "$TAG" release/limber.mcpb release/limber-ai.zip release/limber-skill.zip --clobber
 
-  # The Windows app, built and tried on a Windows computer, then added to the same release.
+  # The Windows app, built and tried on a Windows computer, then added to the same release, which everyone sees from then on.
   windows:
     needs: release
     runs-on: windows-latest
@@ -65,5 +66,5 @@ jobs:
           mv release/Limber-Setup.exe try/newer.exe
           npm run desktop -- installer
       - run: npm run try-installer -- release/Limber-Setup.exe try/newer.exe 99.0.0
-      - run: gh release upload "$TAG" release/Limber-Setup.exe --clobber
+      - run: gh release upload "$TAG" release/Limber-Setup.exe --clobber && gh release edit "$TAG" --draft=false
         shell: bash

@@ -17,6 +17,12 @@ export class Shelf {
   private readonly marks = new Map<string, Mark>();
   constructor(private readonly folder: string) {
     mkdirSync(folder, { recursive: true, mode: 0o700 });
+    this.load();
+  }
+  /** Reads what is there. Of several programs one keeps the shelf at a time, so this is done again when it is this one's turn. */
+  load(): void {
+    const { folder } = this;
+    this.marks.clear();
     for (const name of readdirSync(folder)) {
       if (!name.endsWith(".mark")) continue;
       try {

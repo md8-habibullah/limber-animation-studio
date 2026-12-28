@@ -4,7 +4,7 @@ import type { Motion } from "../core/motion";
 import { readRig, type Rig } from "../core/rig";
 import type { BeastKept, SavedCharacter } from "../core/store";
 import { type AnimalShape, GAITS, type GaitId, gaitMotion, NATURAL } from "../labs/animals";
-import { BEAST_JOINTS, type Beast, findBeast, giveBeastSkeleton, standBeast } from "../labs/beast";
+import { BEAST_JOINTS, type Beast, findBeast, giveBeastSkeleton, type Spots, standBeast } from "../labs/beast";
 import type { Marks, Place } from "../labs/joints";
 import { type Skin, skinsOf, solidOf, type Stand, type Surface, surfaceOf } from "../labs/skins";
 import type { Solid } from "../labs/solid";
@@ -20,6 +20,9 @@ const NAMES: Record<string, string> = {
   clavicle: "Shoulder blade", upperarm: "Shoulder", lowerarm: "Elbow", hand: "Wrist of the front leg", paw: "Front paw",
 };
 const nameOf = (id: string) => { const [, part, side] = /^(.+?)(?:_([lr]))?$/.exec(id)!; return (NAMES[id] ?? NAMES[part!] ?? id) + (side ? `, its ${side === "l" ? "left" : "right"}` : ""); };
+/** Joints of a model that is made larger or smaller. */
+const scaled = (at: Spots, by: number) => new Map([...at].map(([n, p]) => [n, p.clone().multiplyScalar(by)] as const));
+const keptAt = (at: Spots): BeastKept["at"] => Object.fromEntries(BEAST_JOINTS.map((n) => [n, at.get(n)!.toArray() as Place]));
 const LINES = [["tail_04", "tail_03", "tail_02", "tail_01", "pelvis", "spine_01", "spine_02", "spine_03", "neck_01", "neck_02", "head"],
   ...["l", "r"].flatMap((s) => [["pelvis", "thigh", "calf", "foot", "ball"], ["spine_03", "clavicle", "upperarm", "lowerarm", "hand", "paw"]].map(([from, ...rest]) => [from!, ...rest.map((n) => `${n}_${s}`)]))];
 
@@ -38,7 +41,7 @@ function look(what: Unrigged, stand: Stand, kept?: BeastKept): Standing {
 async function keep(model: Group, what: Unrigged, { stand, found }: Standing, before?: SavedCharacter): Promise<SavedCharacter> {
   const picture = await portraitOf(model);
   const name = before ? shownName(before) : what.name;
-  const beast: BeastKept = { at: Object.fromEntries(BEAST_JOINTS.map((n) => [n, found.at.get(n)!.toArray() as Place])), shape: { ...found.shape, name } };
+  const beast: BeastKept = { at: keptAt(found.at), shape: { ...found.shape, name } };
   return {
     id: before?.id ?? crypto.randomUUID(), savedAt: before?.savedAt ?? Date.now(), name, path: `${name}.glb`, ...(picture && { picture }),
     file: new Blob([(await exportGlb(model, readRig(model), [], { mesh: true })) as BlobPart]),
@@ -52,9 +55,10 @@ export async function beastAlone(what: Unrigged, plan: { turns?: number; height?
   await breathe();
   const was = before?.rigged;
   let stand = was?.beast ? was.stand : standBeast(what.model);
+  const larger = (plan.height ?? stand.height) / stand.height;
   if (plan.turns) stand = { ...stand, round: (stand.round + plan.turns) % 4 };
   if (plan.height) stand = { ...stand, height: plan.height };
-  const standing = look(what, stand, was?.beast && !plan.turns && !plan.height ? was.beast : undefined);
+  const standing = look(what, stand, was?.beast && !plan.turns ? { ...was.beast, at: Object.fromEntries(Object.entries(was.beast.at).map(([n, p]) => [n, p.map((v) => v * larger) as unknown as Place])) } : undefined);
   const at = new Map(standing.found.at);
   for (const [name, p] of Object.entries(plan.joints ?? {})) {
     if (!at.has(name) || name === "root") throw new Error(`A four-legged animal has no joint "${name}". It has: ${BEAST_JOINTS.join(", ")}.`);
@@ -95,18 +99,18 @@ export function rigBeast(what: Unrigged, before?: SavedCharacter): Promise<Saved
     if (both && twin !== id) at.set(twin, at.get(twin)!.clone().add(new Vector3(-by.x, by.y, by.z)));
     refresh();
   };
-  const stood = (stand: Stand | null, kept?: BeastKept) => attempt(async () => {
+  const stood = (stand: Stand | null, kept?: BeastKept, older: readonly Map<string, Vector3>[] = []) => attempt(async () => {
     said.textContent = "Looking for the legs, the back and the head…";
     go.disabled = true;
     await breathe();
     now = look(what, stand ?? standBeast(what.model), kept);
     at = new Map(now.found.at);
-    past.length = 0;
+    past.splice(0, past.length, ...older);
     view.show(now.skins.map((s) => new Mesh(s.geometry, s.material)), now.stand.height);
     refresh();
-    tall.replaceChildren(slider({ label: "Height with the head", min: 0.1, max: 4, step: 0.01, value: now.stand.height, show: (v) => `${v.toFixed(2)} m`, onset: (v) => void stood({ ...now.stand, height: v }) }));
+    tall.replaceChildren(slider({ label: "Height with the head", min: 0.1, max: 4, step: 0.01, value: now.stand.height, show: (v) => `${v.toFixed(2)} m`, onset: (v) => { const by = v / now.stand.height; void stood({ ...now.stand, height: v }, { shape: now.found.shape, at: keptAt(scaled(at, by)) }, past.map((p) => scaled(p, by))); } }));
     const sure = now.found.sure || kept;
-    said.textContent = sure ? "Drag a dot if it is not on its joint. Zoom with the wheel." : "Four legs, a back and a head were not seen clearly. Turn it until it looks to the left in the first picture, or put the dots in place yourself.";
+    said.textContent = sure ? "Drag a dot if it is not on its joint. Zoom with the wheel." : "Four legs, a back and a head were not seen clearly. Turn it until it looks to the left in the picture from the side, or put the dots in place yourself.";
     said.classList.toggle("wrong", !sure);
     go.disabled = false;
   });

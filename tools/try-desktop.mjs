@@ -46,7 +46,7 @@ async function start(...words) {
   });
   const driver = await drive(address);
   const page = await driver.first(40_000);
-  await page.until("document.querySelector('.timeline, footer') && document.title.includes('in Limber')", "the studio to be there", 40_000);
+  await page.until("document.body.dataset.ready && document.title.includes('in Limber')", "the studio to be there", 40_000);
   return { app, page, gone, driver, quit: async () => { await page.call("Page.close").catch(() => {}); return Promise.race([gone, wait(9000).then(() => "late")]); } };
 }
 async function asAi(name) {
@@ -83,14 +83,15 @@ try {
 
   // A crash of the page costs nothing.
   let was = await title(page);
-  await page.run("return void 0");
+  await page.run("document.body.dataset.crashing = 'yes'");
   await page.press("Pose");
   await page.key("f", "KeyF");
   await page.run("document.querySelector('.finder')?.close?.()");
   page.call("Page.crash").catch(() => {});
-  await wait(1500);
+  // It is the same window before and after, and before it goes it still answers.
+  await page.until("!document.body.dataset.crashing", "the crash", 60_000).catch(() => {});
   page = await driver.first();
-  await page.until("document.title.includes('in Limber')", "the page to come back", 30_000);
+  await page.until("document.body.dataset.ready && document.title.includes('in Limber')", "the page to come back", 30_000);
   check("comes back after a crash, with what was on the stage", (await title(page)).includes("Jog") && await page.run("return document.querySelector('.note')?.textContent.includes('start again')"), `${was} / ${await title(page)}`);
 
   // An AI app while Limber is open: it works in the window the person sees.

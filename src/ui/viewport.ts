@@ -13,12 +13,12 @@ import { Pose } from "../core/pose";
 import { readRig, type RigSource } from "../core/rig";
 import { keyStyle } from "../commands/keys";
 import { h } from "./dom";
+import { posable } from "./picking";
 import { settings } from "./settings";
 import type { Studio } from "./studio";
 
 const BLUE = "#7fb8da";
 const RED = "#e0523f";
-const SMALL = /^(thumb|index|middle|ring|pinky|mixamorig(Left|Right)Hand.)|leaf|_end$|^ik_|^socket/i;
 
 export type DrawStyle = "full" | "clay" | "glass" | "wire" | "dark";
 /** The point a turn of the whole body goes round. */
@@ -65,7 +65,7 @@ export class Viewport {
   bones = false;
   pivot: Pivot = "joint";
   /** Set while a turn or a move is typed, or follows the mouse without a button held. */
-  private typed: { axis: 0 | 1 | 2 | null; text: string; from: { x: number; y: number } | null; by: number; off: Vector3 } | null = null;
+  private typed: { axis: 0 | 1 | 2 | null; text: string; from: { x: number; y: number } | null; by: number; off: Vector3; on: unknown; frame: number } | null = null;
   private boxing: { x: number; y: number; to: { x: number; y: number } } | "ready" | null = null;
   /** Shows what is typed. */
   private readonly told = h("p", { class: "typed", hidden: true });
@@ -136,8 +136,13 @@ export class Viewport {
     addEventListener("pointermove", (e) => this.followMouse(e));
     host.addEventListener("pointerdown", (e) => { if (!this.typed) return; e.stopPropagation(); e.preventDefault(); this.endTyping(e.button === 0); }, true);
     this.dress();
-    studio.on("character", () => this.dress());
-    studio.on(["motion", "frame", "selection", "mask", "paint", "settings"], () => { this.place(); this.redraw(); });
+    studio.on("character", () => { this.dropTyping(); this.dress(); });
+    studio.on(["motion", "frame", "selection", "mask", "paint", "settings"], () => {
+      // A turn that is being typed belongs to the frame and the work it began on.
+      if (this.typed && (this.typed.on !== studio.now || this.typed.frame !== Math.round(studio.frame))) this.dropTyping();
+      this.place();
+      this.redraw();
+    });
     new ResizeObserver(() => this.resize()).observe(host);
     this.resize();
     requestAnimationFrame(this.tick);
@@ -595,7 +600,7 @@ export class Viewport {
     this.place();
     this.start.copy(this.pose);
     this.grabbing = true;
-    this.typed = { axis, text: "", from: follow ? mouse : null, by: 0, off: new Vector3() };
+    this.typed = { axis, text: "", from: follow ? mouse : null, by: 0, off: new Vector3(), on: studio.now, frame: Math.round(studio.frame) };
     for (const { gizmo } of this.panes) gizmo.detach();
     this.showTyped();
   }
@@ -658,19 +663,23 @@ export class Viewport {
     this.told.hidden = false;
     this.redraw();
   }
-  private endTyping(keep: boolean): void {
-    const { typed } = this;
-    if (!typed) return;
+  private dropTyping(): void {
+    if (!this.typed) return;
     this.typed = null;
     this.told.hidden = true;
     this.grabbing = false;
+  }
+  private endTyping(keep: boolean): void {
+    const { typed } = this;
+    if (!typed) return;
+    this.dropTyping();
     if (keep && (typed.text || typed.from)) void this.studio.attempt(() => this.studio.keyPose("Pose", this.pose));
     this.place();
     this.redraw();
   }
 
   private handles(): number[] {
-    return this.studio.rig.bones.flatMap((b, i) => (!this.fingers && SMALL.test(b.name) ? [] : [i]));
+    return this.fingers ? [...this.studio.rig.bones.keys()] : posable(this.studio);
   }
   private onScreen(bone: number, pose = this.pose, { camera, box }: Pane = this.main): { x: number; y: number; shown: boolean } {
     const v = pose.getWorldPos(bone).project(camera);

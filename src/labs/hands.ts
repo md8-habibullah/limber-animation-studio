@@ -232,7 +232,7 @@ function linkPieces(at: Float32Array, corners: readonly number[], close: number,
 }
 
 /** The way along the skin to every point from the ones in `starts`. */
-function walk(at: Float32Array, near: Near, starts: readonly number[], wide: number): Float32Array {
+export function walk(at: Float32Array, near: Near, starts: readonly number[], wide: number): Float32Array {
   const way = new Float32Array(at.length / 3).fill(Infinity);
   // Lists of points about as far as each other, so the nearest are always taken first.
   const lists: number[][] = [];

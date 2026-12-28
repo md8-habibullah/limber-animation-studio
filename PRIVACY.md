@@ -18,6 +18,6 @@ This is off until you set it up yourself.
 - **What it doesn't get.** Your model files themselves. Limber reads them on this computer and tells the AI app what is in them. Through Limber it can't reach files outside the folders you allowed. If your AI app can open files on its own, that is up to its own settings.
 - **What is kept.** So that the open app and the AI see the same things, what you save in Limber is also stored in Limber's own folder: `%APPDATA%\Limber` on Windows, `.limber` in your home folder elsewhere. The key of your installation and the profile of the hidden browser are there too. Deleting that folder removes them.
 - **Your browser.** While Limber is closed, the program starts your Edge, Chrome, Brave or Chromium hidden, with an empty profile of its own. It can't see your tabs, history or passwords.
-- **Who can connect.** Only programs on this computer that have the key, and the websites you allowed.
+- **Who can connect.** Nothing from another computer, and of websites only the ones you allowed. AI apps on this computer connect with a key. The key keeps websites and other computers out. It does not keep out a program on this computer that sets out to connect, so on a computer that several people use at the same time, keep the AI connection off.
 
 `npm install` downloads the packages Limber is built from. That goes to the npm registry, before the app runs.

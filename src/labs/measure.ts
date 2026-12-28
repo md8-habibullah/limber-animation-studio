@@ -44,11 +44,8 @@ export function measure(rig: Rig, motion: Motion): Measured {
   const seconds = secondsOf(motion);
 
   const rest = new Pose(rig);
-  const toeOf = (c: { side: "l" | "r"; front: boolean }) => {
-    const end = body.need(`${c.front ? "hand" : "foot"}_${c.side}`);
-    const toe = c.front ? rig.bones.findIndex((b) => b.parent === end) : body.find(`toe_${c.side}`);
-    return toe >= 0 ? toe : end;
-  };
+  const stands = body.stands();
+  const toeOf = (c: { side: "l" | "r"; front: boolean }) => stands.find((s) => s.side === c.side && s.front === c.front)!.toe;
   // On someone who lies or sits on the floor, feet carry nothing and may slide.
   const tall = rest.getWorldPos(hip).y;
   const low = at.map((v) => v.y < tall * LYING);
@@ -72,7 +69,7 @@ export function measure(rig: Rig, motion: Motion): Measured {
   });
 
   let under: Measured["under"] = null;
-  const ends = (["l", "r"] as const).flatMap((side) => (body.fourLegged ? [false, true] : [false]).map((front) => toeOf({ side, front })));
+  const ends = stands.map((s) => s.toe);
   poses.forEach((p, frame) => { for (const toe of ends) { const cm = (rest.getWorldPos(toe).y - p.getWorldPos(toe).y) * 100; if (cm > 2 && cm > (under?.cm ?? 0)) under = { cm, frame }; } });
 
   const named = new Map<number, string>();

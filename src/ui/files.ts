@@ -25,6 +25,8 @@ export function exportButton(studio: Studio, view: Viewport, media: Media): HTML
   let target: TargetId | "" = old.target && old.target in TARGETS ? old.target : "";
   let what = "stage";
   let part: [number, number] | null = null;
+  /** The animation the part was chosen of. It says nothing about another one. */
+  let partOf: Motion | null = null;
   let folded = true;
   const box = h("div", { class: "popover", id: "export-box" });
   box.popover = "auto";
@@ -103,6 +105,7 @@ export function exportButton(studio: Studio, view: Viewport, media: Media): HTML
       const now: [number, number] = [...(part ?? [0, studio.last])];
       now[at] = Math.min(studio.last, Math.max(0, Math.round(input.valueAsNumber || 0)));
       part = now[0] === 0 && now[1] === studio.last ? null : now[0] <= now[1] ? now : [now[1], now[0]];
+      partOf = studio.motion;
       show();
     } });
     return h("label", { class: "pick" }, h("span", {}, label), input);
@@ -113,7 +116,7 @@ export function exportButton(studio: Studio, view: Viewport, media: Media): HTML
     const t: Target = TARGETS[target];
     const set = settings();
     const picture = isPicture(set.format);
-    if (part && part[1] > studio.last) part = null;
+    if (part && (partOf !== studio.motion || part[1] > studio.last)) part = null;
     const many = !picture && what !== "stage";
     const format = t.formats.length > 1 && pick("Format", t.formats.map((f) => [f, FORMATS[f]] as const), set.format, (format) => change({ format }));
     const frames = (picture || what === "stage") && h("div", { class: "inline" }, frameBox("First frame", 0), frameBox("Last frame", 1));
@@ -178,11 +181,11 @@ export class ProjectFile {
     return true;
   }
   async open(file: File, path: string | null = null): Promise<void> {
-    await openProject(this.studio, this.board, this.hands, this.media, file);
+    const kept = await openProject(this.studio, this.board, this.hands, this.media, file);
     this.place = path === null ? null : placeAt(path);
     this.savedAt = 0;
     this.onchange();
-    this.studio.say(`Opened ${file.name}. What was already in Limber is still here too.`);
+    this.studio.say(`Opened ${file.name}. ${kept || "What was already in Limber is still here too."}`);
   }
 }
 

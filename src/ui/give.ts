@@ -8,7 +8,7 @@ import { type Film, mp4Of } from "../core/mp4";
 import { type NameStyle, namesFor } from "../core/names";
 import { packProject, unpackProject } from "../core/project";
 import { inPlace, travelOf } from "../core/retarget";
-import { type CharacterRef, TABLES, type TableRow } from "../core/store";
+import { type Change, type CharacterRef, type Store, TABLES, type TableRow } from "../core/store";
 import type { Table } from "../core/tables";
 import type { Strip } from "../core/strips";
 import type { Paint } from "../labs/surface";
@@ -16,7 +16,7 @@ import { vrmaOf } from "../core/vrma";
 import { type VideoFrameData, webmOf } from "../core/webm";
 import { fileFrom, fileName, godotName, isBare, isPicture, type ModelFormat, type PictureFormat, readmeOf, type SheetItem, sheetOf, type Target, type TargetId, TARGETS } from "../labs/targets";
 import { characterOf, refOf } from "./characters";
-import { breathe } from "./dom";
+import { breathe, few } from "./dom";
 import { Photographer, pngOf, zipOf } from "./photo";
 import type { Hands } from "./hands";
 import type { KeptMedia, Media } from "./media";
@@ -129,7 +129,8 @@ export function apart(motions: readonly Motion[]): Motion[] {
   const seen = new Set<string>();
   return motions.map((m) => {
     let { name } = m;
-    for (let n = 2; seen.has(name.toLowerCase()); n++) name = `${m.name} ${n}`;
+    // Godot repeats what ends in "-loop", so the number goes before that.
+    for (let n = 2; seen.has(name.toLowerCase()); n++) name = m.name.replace(/(-loop)?$/, ` ${n}$1`);
     seen.add(name.toLowerCase());
     return name === m.name ? m : { ...m, name };
   });
@@ -230,7 +231,7 @@ export async function filmFile(studio: Studio, view: Viewport, format: PictureFo
 
 /** What is on the stage, in a file. The lists that are missing in files of earlier versions begin empty. */
 interface Stage { character: CharacterRef; motion: Motion; layers: readonly Layer[]; layer: number; held?: Grip; strips?: readonly Strip[]; paint?: Paint }
-interface Project extends Partial<{ [T in Table]: readonly TableRow<T>[] }> { stage: Stage; sound?: KeptMedia | null; video?: KeptMedia | null }
+interface Project extends Partial<{ [T in Table]: readonly TableRow<T>[] }> { stage: Stage; sound?: KeptMedia | null; video?: KeptMedia | null; /** When each thing last changed. Missing from files of 0.4.0 and before. */ changes?: readonly Change[] }
 
 export const stageOf = ({ now: { character, motion, layers, layer, held, strips, paint } }: Studio): Stage => ({ character: refOf(character), motion, layers, layer, held: { ...held, before: null }, strips, paint });
 /** Puts a stage back as it was. Things that were brought in to hold are not kept, so those hands are empty. */
@@ -252,15 +253,32 @@ export async function openStage(studio: Studio, hands: Hands, data: Uint8Array, 
 /** Everything in Limber as one project file. */
 export async function projectFile(studio: Studio, media: Media): Promise<Blob> {
   const rows = await Promise.all(TABLES.map(async (t) => [t, await studio.store.all(t)] as const));
-  const project = { stage: stageOf(studio), ...Object.fromEntries(rows), sound: media.sound, video: media.video } as Project;
+  const project = { stage: stageOf(studio), ...Object.fromEntries(rows), sound: media.sound, video: media.video, changes: await studio.store.changes() } as Project;
   return new Blob([(await packProject(project)) as BlobPart], { type: "application/zip" });
 }
 
-/** Puts everything a project file holds into Limber and its stage on the stage. */
-export async function openProject(studio: Studio, board: Board, hands: Hands, media: Media, file: Blob): Promise<void> {
+/** Puts the things of a project file beside those in Limber. What changed here since the file was saved stays as it is, and its names are given back. */
+export async function bringRows(store: Pick<Store, "one" | "put" | "changes">, p: Partial<{ [T in Table]: readonly TableRow<T>[] }> & { changes?: readonly Change[] }): Promise<string[]> {
+  const times = (all: readonly Change[]) => new Map(all.filter((c) => !c.gone).map((c) => [`${c.table}/${c.id}`, c.at]));
+  const [here, there] = [times(await store.changes()), times(p.changes ?? [])];
+  const kept: string[] = [];
+  for (const table of TABLES) for (const row of p[table] ?? []) {
+    const key = `${table}/${row.id}`;
+    // What was deleted here comes back: that is what one opens an old file for.
+    const mine = here.has(key) ? await store.one(table, row.id) : undefined;
+    const [now, then] = p.changes ? [here.get(key) ?? 0, there.get(key) ?? 0] : [mine?.savedAt ?? 0, row.savedAt];
+    if (mine && now >= then) { if (now > then) kept.push(nameOfRow(mine)); continue; }
+    await store.put(table, row as never);
+  }
+  return kept;
+}
+const nameOfRow = (row: object): string => { const { name, title, motion } = row as { name?: string; title?: string; motion?: Motion }; return motion?.name ?? name ?? title ?? "a shot"; };
+
+/** Puts everything a project file holds into Limber and its stage on the stage. Gives back what the person has to know about it. */
+export async function openProject(studio: Studio, board: Board, hands: Hands, media: Media, file: Blob): Promise<string> {
   const { store } = studio;
   const p = unpackProject(new Uint8Array(await file.arrayBuffer())) as Project;
-  for (const table of TABLES) for (const row of p[table] ?? []) await store.put(table, row as never);
+  const kept = await bringRows(store, p);
   await studio.loadSaved();
   await board.load();
   studio.emit("cast", "pages", "poses", "marks");
@@ -269,4 +287,5 @@ export async function openProject(studio: Studio, board: Board, hands: Hands, me
   studio.together("Open project", null, () => putStage(studio, hands, character, p.stage));
   if ("sound" in p) await media.setSound(p.sound ?? null);
   if ("video" in p) await media.setVideo(p.video ?? null);
+  return kept.length ? `You changed ${few([...new Set(kept)].map((n) => `"${n}"`))} after this file was saved, so ${kept.length === 1 ? "that stays as it is" : "those stay as they are"} now.` : "";
 }

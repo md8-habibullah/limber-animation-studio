@@ -2,7 +2,7 @@
 
 What gets built after version 0.1.0, in what order, and how we know each part is finished. Agreed points are under "Decided". Points that need an answer are under "Still open".
 
-**Where we are:** stages 0 to 4 are built. Stages 0 and 1 came with version 0.2.0, and stage 2 with 0.3.0. Stages 3 and 4 come with 0.4.0.
+**Where we are:** all stages are built, except the level "Better" of stage 6. Stages 0 and 1 came with version 0.2.0, stage 2 with 0.3.0, and stages 3 to 8 with 0.4.0. Version 0.4.1 adds animals that bring their own skeleton.
 
 ## Decided
 
@@ -222,7 +222,8 @@ A free film of a woman doing jumping jacks was read as well: arms, legs and rhyt
 
 ### Stage 8: the rest (animals and several people are built)
 
-- Rigging for four-legged animals. Built, and measured on the five animals of the app without their skeletons: joints are 1 to 4% of the leg height off on average. The skin moves softly on four of them. A bear's thick legs touch, and the skin between them is pulled too much. **Not tried yet:** models made by others.
+- Rigging for four-legged animals. Built, and measured on the five animals of the app without their skeletons: joints are 1 to 4% of the leg height off on average. The skin moves softly on all five, also between the thick legs of the bear. On 79 free models made by others, 78 were stood up the right way round. The one that was not, a galloping wolf, is reported as unsure, so the person is asked to look.
+- Four-legged animals that bring a skeleton. Built, and tried on 24 free files with up to 17 animations each. 21 are understood. The other three have no bones in their legs, and need a new skeleton.
 - Several people from one video. Built: up to four, each as an animation of its own.
 - Hosting the browser version somewhere other than GitHub Pages, if it is wanted. GitHub Pages is prepared in `.github/workflows/pages.yml`.
 

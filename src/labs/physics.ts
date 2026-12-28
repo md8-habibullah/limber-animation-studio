@@ -1,7 +1,7 @@
 import { Quaternion, Vector3 } from "three";
 import { standing } from "../core/blend";
 import { Humanoid, type Side } from "../core/humanoid";
-import { type Limb, solveLimb } from "../core/ik";
+import { solveLimb } from "../core/ik";
 import { type Motion, sampleMotion, writeFrame } from "../core/motion";
 import { Pose } from "../core/pose";
 import type { Rig } from "../core/rig";
@@ -154,21 +154,10 @@ const ON_FLOOR = 0.047;
 /** With the hips lower than this part of their height, someone lies or sits on the floor. The feet carry nothing then. */
 export const LYING = 0.4;
 
-/** The limbs a body stands on: two legs, or four. */
-function standsOn(body: Humanoid): { side: Side; front: boolean; limb: Limb; toe: number }[] {
-  const { rig } = body;
-  const under = (bone: number) => rig.bones.findIndex((b) => b.parent === bone);
-  return (body.fourLegged ? [false, true] : [false]).flatMap((front) => SIDES.map((side) => {
-    const limb = front ? body.arm(side) : body.leg(side);
-    const toe = front ? under(limb.end) : body.find(`toe_${side}`);
-    return { side, front, limb, toe: toe >= 0 ? toe : limb.end };
-  }));
-}
-
 function footTracks(rig: Rig, motion: Motion) {
   const body = new Humanoid(rig);
   const pose = new Pose(rig);
-  const feet = standsOn(body);
+  const feet = body.stands();
   const tall = pose.getWorldPos(body.need("pelvis")).y;
   const [near, wide] = [ON_FLOOR * tall, SAME_PLACE * tall];
   const rest = feet.map((f) => pose.getWorldPos(f.toe).y);
@@ -327,7 +316,7 @@ export function pinFeet(rig: Rig, motion: Motion, ease = 4): Motion {
 function moveHips(rig: Rig, motion: Motion, rise: readonly number[], keepFeet: (f: number) => boolean): Motion {
   const body = new Humanoid(rig);
   const hip = body.need("pelvis");
-  const stands = standsOn(body);
+  const stands = body.stands();
   const out = copyOf(motion);
   const pose = new Pose(rig);
   for (let f = 0; f < motion.frames; f++) {

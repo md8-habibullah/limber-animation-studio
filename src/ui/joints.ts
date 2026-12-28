@@ -7,9 +7,9 @@ import { draw } from "./bodyview";
 import { askName, h } from "./dom";
 import { icon } from "./icons";
 import { showMenu } from "./menu";
+import { posable } from "./picking";
 import type { Studio } from "./studio";
 
-const SMALL = /^(thumb|index|middle|ring|pinky|mixamorig(Left|Right)Hand.)|leaf|_end$|^ik_|^socket/i;
 const PLACE = "limber.groups";
 interface OwnGroup { readonly name: string; readonly joints: readonly string[] }
 const ownGroups = (): OwnGroup[] => { try { return JSON.parse(localStorage.getItem(PLACE) ?? "[]") as OwnGroup[]; } catch { return []; } };
@@ -84,7 +84,7 @@ export function jointsPanel(studio: Studio): HTMLElement {
     dots = new Map();
     const { rig, body } = studio;
     const four = body.fourLegged;
-    const bones = rig.bones.flatMap((b, i) => (SMALL.test(b.name) || i === body.find("root") ? [] : [i]));
+    const bones = posable(studio).filter((i) => i !== body.find("root"));
     const pose = new Pose(rig);
     const tall = Math.max(0.2, ...bones.map((b) => pose.getWorldPos(b).y));
     const scale = 200 / tall;

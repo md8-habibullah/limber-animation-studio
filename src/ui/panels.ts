@@ -181,6 +181,7 @@ export function fallPanel(studio: Studio, view: Viewport): HTMLElement {
     go.disabled = true;
     go.textContent = "Working out the fall…";
     await new Promise((ok) => setTimeout(ok, 20));
+    const was = studio.now;
     try {
       const base = studio.baked();
       const pose = studio.poseAt(start(), new Pose(studio.rig));
@@ -191,6 +192,8 @@ export function fallPanel(studio: Studio, view: Viewport): HTMLElement {
       const onto = settings.land === "any" ? null : await fallOnto(studio.rig, base, how, settings.land, breathe);
       if (settings.land !== "any" && !onto) throw new Error(`No push close to this one makes him land on his ${settings.land}. Try another frame, side or part of the body.`);
       let fall = onto?.motion ?? await simulateFall(studio.rig, base, how);
+      // Whoever went on to something else meanwhile does not want it there.
+      if (!go.isConnected || studio.now !== was) return;
       const landed = lyingOn(studio.rig, fall);
       if (settings.rise && landed === "back") fall = getUp(studio.rig, fall, studio.libraryMotion("LayToIdle"));
       if (settings.rise && landed !== "back") studio.say(`He landed on his ${landed}. The get-up animation starts from the back, so it was left off.`);

@@ -4,7 +4,7 @@
 
 **You will learn:** how to change a whole animation at once.
 
-These tools show a preview first. The character moves the new way, but nothing is changed until you press **Keep**. **Discard** forgets it.
+These tools show a preview first. The character moves the new way, but nothing is changed until you press **Keep the changes**. **Discard** forgets it.
 
 ## Shape
 
@@ -17,7 +17,7 @@ These tools show a preview first. The character moves the new way, but nothing i
    - **How much each part moves** makes the arms, back, head and legs move more or less.
    - **How he holds himself** leans, crouches and spreads the arms.
    - **Direction** lets a walk go sideways or backward.
-4. Press **Keep** (3).
+4. Press **Keep the changes** (3).
 
 **Save all eight directions** makes the eight walks a game needs, and puts them under **My animations**.
 
@@ -32,7 +32,7 @@ A light character and a heavy one move differently. Open **Weight** and drag:
 | **Smooth out jitter** | Calms a shaky recording |
 | **Real jump arcs** | Gives a jump the height that fits its time in the air |
 
-It also holds feet still that slide on the floor, and closes the gap when a loop jumps.
+Tick **Stop planted feet from sliding** to hold feet still that slide on the floor, and **Join the ends into a loop** to close the gap when a loop jumps.
 
 ## Join
 

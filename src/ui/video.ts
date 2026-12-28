@@ -89,6 +89,9 @@ export function videoPanel(studio: Studio, media: Media): HTMLElement {
 
   const take = (chosen: File) => void studio.attempt(async () => {
     const next = await openVideo(chosen);
+    // The one that is being read is let go first.
+    stop?.abort();
+    while (stop) await new Promise((ok) => setTimeout(ok, 50));
     if (video) closeVideo(video);
     [video, file, people, who] = [next, chosen, [], undefined];
     [picture.width, picture.height] = [640, Math.round((640 * next.videoHeight) / next.videoWidth)];

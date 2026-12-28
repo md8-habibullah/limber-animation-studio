@@ -5,6 +5,7 @@ import { Pose } from "./pose";
 import type { Rig } from "./rig";
 
 export type Side = "l" | "r";
+export interface Stand { readonly side: Side; readonly front: boolean; readonly limb: Limb; readonly toe: number }
 /** Which bone of a rig is which part of a person. */
 export class Humanoid {
   private readonly parts = new Map<string, number>();
@@ -58,6 +59,16 @@ export class Humanoid {
   }
   leg(side: Side): Limb {
     return { upper: this.need(`thigh_${side}`), lower: this.need(`calf_${side}`), end: this.need(`foot_${side}`), bend: new Vector3(0, 0, 1) };
+  }
+
+  /** The limbs a body stands on, two legs or four, each with the bone that touches the floor. */
+  stands(): Stand[] {
+    const under = (bone: number) => this.rig.bones.findIndex((b) => b.parent === bone);
+    return (this.fourLegged ? [false, true] : [false]).flatMap((front) => (["l", "r"] as const).map((side) => {
+      const limb = front ? this.arm(side) : this.leg(side);
+      const toe = front ? under(limb.end) : this.find(`toe_${side}`);
+      return { side, front, limb, toe: toe >= 0 ? toe : limb.end };
+    }));
   }
 
   /** Part names in order from the hips out, spine bones left out. */

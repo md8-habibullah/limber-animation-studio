@@ -50,6 +50,8 @@ if (what === "installer") {
       files: ["main.mjs", "preload.cjs", "icon.png", "package.json"], asar: true, npmRebuild: false, nodeGypRebuild: false,
       extraResources: [{ from: ai, to: "ai" }], electronLanguages: ["en-US"],
       fileAssociations: [{ ext: "limber", name: "Limber project", description: "Limber project", icon: at("desktop/file.ico") }],
+      // Limber looks for new versions by itself. Without this, the maker prepares files for its own way of updating, and fails.
+      publish: null,
       win: { icon: at("desktop/icon.ico"), target: [{ target: "nsis", arch: ["x64"] }] },
       nsis: { oneClick: true, perMachine: false, artifactName: "Limber-Setup.${ext}", createDesktopShortcut: true, createStartMenuShortcut: true, shortcutName: "Limber", runAfterFinish: true, deleteAppDataOnUninstall: false, differentialPackage: false },
       // AI apps start this program as plain Node, so that way in stays. The others are shut.

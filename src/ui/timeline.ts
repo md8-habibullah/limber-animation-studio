@@ -85,7 +85,8 @@ export class Timeline {
       if (this.strip && !studio.now.strips.some((s) => s.id === this.strip)) this.strip = null;
       this.readFeet();
     });
-    studio.on("character", () => { this.zoom = null; this.picked.clear(); });
+    // Copied keys belong to the joints of the skeleton they came from.
+    studio.on("character", () => { this.zoom = null; this.copied = null; this.picked.clear(); });
     studio.on("media", () => { this.showTools(); this.redraw(); });
     this.readFeet(0);
     new ResizeObserver(() => this.redraw()).observe(this.holder);
@@ -456,7 +457,12 @@ export class Timeline {
       const frames = (from: number) => Math.round(this.frameAt(x) - this.frameAt(from));
       switch (drag.what) {
         case "scrub": go(x); return;
-        case "keys": drag.by = Math.min(studio.last, Math.max(0, Math.round(this.frameAt(x)))) - drag.from; break;
+        case "keys": {
+          // Keys that are moved together stop together, or those at the end would fall into one.
+          const all = this.chosen().map((s) => s.frame);
+          drag.by = Math.min(studio.last - Math.max(drag.from, ...all), Math.max(-Math.min(drag.from, ...all), Math.round(this.frameAt(x)) - drag.from));
+          break;
+        }
         case "box": drag.toX = x; drag.toY = y; break;
         case "curve": { const at = this.scale(); drag.by = (drag.y - y) / (at(0) - at(1)); break; }
         case "strip": case "sound": drag.by = frames(drag.x); break;

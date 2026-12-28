@@ -64,7 +64,9 @@ const parts = {
     await page.drawn();
     if (!(await page.run("return limber.studio.layers[0].rot.size"))) throw new Error("The hand did not move.");
     const now = await spot(page, "hand_l");
-    await snap(page, "first-2-joint", [".bar", ".sheet-holder", ".tools", [284, 52, 1, 1]], [[1, ".sheet-holder", "corner"], [2, [now[0], now[1], 1, 1], "right"], [3, ".tools button :: Move", "top"], [4, ".tools input[type=range]", "right"]]);
+    // Frame 10 on the ruler of the timeline: the names take 132 pixels, with 12 beside them on both sides.
+    const ten = await page.run("const r = document.querySelector('.sheet-holder').getBoundingClientRect(), { frame, last } = limber.studio; return [r.x + 144 + (frame / last) * (r.width - 156), r.y + 11]");
+    await snap(page, "first-2-joint", [".bar", ".sheet-holder", ".tools", [284, 52, 1, 1]], [[1, [ten[0], ten[1], 1, 1], "right"], [2, [now[0], now[1], 1, 1], "right"], [3, ".tools button :: Move", "top"], [4, ".tools input[type=range]", "right"]]);
     await page.press("Export", ".top");
     await page.choose("Where is it going?", "unity");
     await snap(page, "first-3-export", [":popover-open", ".top button :: Export"], [[1, ":popover-open select", "left"], [2, ":popover-open button :: Export file", "left"]], 12);
@@ -139,7 +141,12 @@ const parts = {
     await snap(page, "screen", ["body"], [[1, ".spaces button :: Animate", "below"], [2, ".dock-joints .dock-head", "right"], [3, [560, 200, 1, 1], "middle"], [4, ".sheet-holder", "corner"], [5, ".rail", "left"], [6, ".top button :: Find", "below"], [7, ".top button :: Simple", "below"]]);
     await page.run("limber.studio.select(limber.studio.body.need('hand_l'))");
     await page.drawn();
-    await snap(page, "screen-joints", [".dock-joints"], [[1, ".body-map", "top"], [2, ".parts .row", "right"], [3, ".dock-joints summary :: All joints", "right"]]);
+    // Picking a joint scrolls the list to it, which moves the picture of the body out of sight.
+    // A higher window has room for the list too.
+    await page.call("Emulation.setDeviceMetricsOverride", { width: 1280, height: 1000, deviceScaleFactor: 1, mobile: false });
+    await page.wait(300);
+    await page.run("for (const e of [document.querySelector('.dock-joints'), ...document.querySelectorAll('.dock-joints *')]) e.scrollTop = 0");
+    await snap(page, "screen-joints", [".dock-joints"], [[1, ".body-map", "corner"], [2, ".parts .row", "middle"], [3, ".dock-joints summary :: All joints", "right"]]);
   },
   "the library": async (page) => {
     await page.run("limber.set({ simple: false, workspace: 'Browse' }); const s = document.querySelector('.library input[type=search]'); s.value = 'sword'; s.dispatchEvent(new Event('input'))");
@@ -321,7 +328,7 @@ const parts = {
       await own.run("document.querySelector('.bar .play').click()");
       const long = call("export", { format: "png" }).catch(() => {});
       await own.until("!document.querySelector('.at-work').hidden", "the bar", 8000);
-      await snap(own, "ai-2-work", ["body"], [[1, ".at-work", "left"], [2, ".at-work button", "below"], [3, ".top button :: Undo", "below"]]);
+      await snap(own, "ai-2-work", ["body"], [[1, ".at-work", "left"], [2, ".at-work button", "below"], [3, ".top button :: Undo", "left"]]);
       await own.press("Stop", ".at-work");
       await long;
     } finally { await client.close(); }

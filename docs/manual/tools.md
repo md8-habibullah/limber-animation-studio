@@ -13,7 +13,7 @@ The character goes limp and falls as a real body would.
 1. Open **Fall**. Drag on the round picture (1) to choose where the push comes from.
 2. Choose what is pushed, how hard, and on which side the character lands (2).
 3. Press the button that begins the fall (3).
-4. Tick the box for getting up if the character should stand up again.
+4. Leave **Get up afterwards** ticked if the character should stand up again. That works when he lands on his back.
 5. Press **Keep the fall**.
 
 **Holds his pose** at 0 is a faint. Higher values are a stumble with stiff limbs.
@@ -24,7 +24,7 @@ The character goes limp and falls as a real body would.
 
 1. Open **Hold** and choose a thing, or import one of your own.
 2. The fingers close by themselves. Set how far with **Closed fingers**.
-3. Drag it into place. **Size** makes it bigger or smaller.
+3. Open **Adjust the grip** and move it into place with **Sideways**, **Along the grip** and **Forward**. **Tip**, **Twist** and **Roll** turn it, and **Size** makes it bigger or smaller.
 4. **Hold it with both hands** brings the other hand to it.
 5. Press **Keep the grip**.
 
@@ -51,7 +51,7 @@ For 2D games. Limber draws the character from as many sides as you need and puts
 
 Horse, deer, dog, cat and bear, each with its real gaits.
 
-1. Open **Animals**, choose one and press **Bring in**.
+1. Open **Animals**, choose one and press the button under it, such as **Bring in a horse**.
 2. Choose a gait, such as walk, trot or gallop.
 3. Change stride, tempo, head and tail with the sliders.
 4. Press **Keep this gait**.
@@ -74,6 +74,6 @@ Click a picture on the storyboard to bring its scene back.
 2. Open **Comic** and choose a paper size and the number of panels.
 3. Click a panel, then a picture.
 4. Add balloons, type their text and drag them into place.
-5. Save the page as a picture, or all pages as a PDF.
+5. Save the page as a picture, or press **All pages as PDF** or **All pages as PNG**.
 
 **Next:** [Colors and pictures on a character](surface.md)

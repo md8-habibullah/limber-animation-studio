@@ -1,19 +1,39 @@
 import { Quaternion } from "three";
 import { FACE_TWINS } from "./face";
+import { twinByName } from "./match";
 import { type Motion, sampleMotion, writeFrame } from "./motion";
 import { Pose } from "./pose";
 import type { Rig } from "./rig";
 
-/** The bone on the other side, or the bone itself when it is in the middle. */
+const known = new WeakMap<Rig, number[]>();
+/**
+ * For each bone the one on the other side, or the bone itself when it is in the middle. What the
+ * parts of the body say comes first, then the names, then where the bones stand.
+ */
 export function twins(rig: Rig): number[] {
-  return rig.bones.map(({ name }, i) => {
-    const other = name
-      .replace(/(^|[_.\- ])([lr])$/i, (_, gap: string, s: string) => gap + ({ l: "r", r: "l", L: "R", R: "L" })[s])
-      .replace(/Left|Right/, (s) => (s === "Left" ? "Right" : "Left"))
-      .replace(/(^|CC_Base_)([LR])_/, (_, front: string, s: string) => `${front}${s === "L" ? "R" : "L"}_`);
-    const at = rig.find(other);
-    return at < 0 ? i : at;
+  let all = known.get(rig);
+  if (all) return all;
+  const parts = Object.entries(rig.parts ?? {});
+  const sides = new Map(parts.flatMap(([part, name]) => {
+    const other = /_[lr]$/.test(part) ? rig.parts![part.replace(/_([lr])$/, (_, s: string) => (s === "l" ? "_r" : "_l"))] : undefined;
+    return other ? [[rig.find(name), rig.find(other)] as const] : [];
+  }));
+  const middle = new Set(parts.filter(([p]) => !/_[lr]$/.test(p)).map(([, name]) => rig.find(name)));
+  const rest = new Pose(rig);
+  const at = rig.bones.map((_, i) => rest.getWorldPos(i));
+  const near = 0.02 * Math.max(...at.map((p) => p.y), 0.1);
+  const across = (i: number) => (Math.abs(at[i]!.x) < near ? i : at.findIndex((p, k) => k !== i && Math.hypot(p.x + at[i]!.x, p.y - at[i]!.y, p.z - at[i]!.z) < near));
+  all = rig.bones.map((_, i) => {
+    if (middle.has(i)) return i;
+    const other = sides.get(i) ?? twinByName(rig, i);
+    if (other >= 0) return other;
+    const by = across(i);
+    return by >= 0 && !sides.has(by) ? by : i;
   });
+  // Two bones that do not name each other are no pair.
+  all = all.map((k, i) => (all![k] === i ? k : i));
+  known.set(rig, all);
+  return all;
 }
 
 /** Swaps left and right. The body must stand facing along Z at rest, as every rig read here does. */

@@ -3,7 +3,7 @@
 [Manual](README.md) / A character that has a skeleton
 
 **You will get:** your own character on the stage, moved by any animation in the library. It keeps the skeleton it came with.
-**You need:** a character file. GLB, FBX and VRM are the usual ones. Characters from Mixamo, Unreal, Unity, Reallusion, VRoid and Blender's Rigify are known.
+**You need:** a character file. GLB, FBX and VRM are the usual ones. Characters from Mixamo, Unreal, Unity, Reallusion, VRoid and Blender's Rigify are known. Animals on four legs that have a skeleton work too.
 
 Not sure whether your model has a skeleton? Use this way. Limber tells you if it has none.
 
@@ -26,9 +26,18 @@ The buttons under the tiles (2) belong to the character on the stage:
 
 | Button | Does |
 |---|---|
-| Take its animations | Copies the animations in its file to **My animations**. Up to five are copied when you bring it in, and more when you ask for them. |
+| Take its animations | Copies the animations in its file to **My animations**. With up to five, this happens by itself when you bring it in. With more, none are copied until you ask. |
 | Pair its bones | Opens the screen below, to see or change which bone is which |
-| Its pieces | Shows and hides parts, such as a helmet or a second weapon |
+| Its 2 pieces | Shows and hides parts, such as a helmet or a second weapon. It is there when the character has more than one, and says how many. |
+
+## Animals
+
+A horse, dog, cow or other animal on four legs keeps its skeleton and its own animations. Limber finds its legs by where they stand, whatever the bones are called.
+
+- Its animations are in **My animations**. If it has more than five, press **Take its animations** first.
+- The timeline shows four feet: left and right, hind and front. Pose it, make keys and send it out as you would a person.
+- For a new walk, trot or gallop, bring in one of the [animals that Limber has](tools.md#animals), choose its gait and press **Keep this gait**. Then click the tile of your own animal. It goes on in that gait, with its feet on the floor.
+- Animations of people do not fit it.
 
 ## If Limber asks "Which bone is which?"
 
@@ -49,7 +58,7 @@ Its left is on the right of the picture, because it faces you. The wheel zooms, 
 |---|---|
 | "… has no skeleton" | Choose **Give it a skeleton** and go on with [A model without a skeleton](unrigged-model.md) |
 | It is gray, or has no pictures on it | The pictures are in other files. Bring in the whole folder or the ZIP. |
-| It holds many weapons at once | Open **Its pieces** and untick the ones you don't want |
+| It holds many weapons at once | Open the list of its pieces under the tiles and untick the ones you don't want |
 | An arm or a leg moves like another part | Press **Pair its bones** and correct that part |
 | The joints are right but the skin folds badly | That comes from its maker's work. To replace it, bring the file in again under **Unrigged model** and choose **Make a new one**. |
 

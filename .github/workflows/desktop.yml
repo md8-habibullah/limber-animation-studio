@@ -61,8 +61,10 @@ jobs:
         working-directory: desktop
       # Chromium keeps its pages apart with a feature that Ubuntu switches off for programs it does not know.
       - run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+      # A page is made to crash on purpose, and Ubuntu would take minutes to write down all of its memory.
+      - run: sudo sysctl -w kernel.core_pattern=core && sudo systemctl stop apport.service || true
       - run: npm run pack
       - run: npm run desktop
-      - run: npm run try-desktop
+      - run: ulimit -c 0 && npm run try-desktop
         env:
           LIMBER_LOUD: 1

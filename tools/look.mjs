@@ -1,7 +1,7 @@
 /* Opens the running app, uses it as a person would, and saves pictures. Run: npm run look -- <folder> [part of a name, or several with | between]. On a slow computer, set LIMBER_AT_ONCE to 2 and LIMBER_SECONDS to 200. */
 import { execFileSync } from "node:child_process";
 import { createServer } from "node:http";
-import { existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { strToU8, unzipSync, zipSync } from "fflate";
 import { withPages } from "./browser.mjs";
@@ -19,6 +19,18 @@ const file = async (page, name) => {
   for (let n = 0; n < 100; n++, await page.wait(100)) if (existsSync(path) && statSync(path).size) return path;
   throw new Error(`${name} was not saved.`);
 };
+
+/** Has a page save a project, and moves the file out of the way of the other pages, which save theirs under the same name. */
+let projects = 0;
+let saving = Promise.resolve();
+const project = (page) => (saving = saving.catch(() => {}).then(async () => {
+  rmSync(`${saved}/project.limber`, { force: true });
+  await page.press("Project", ".top");
+  await page.press("Save project", ".popover");
+  const path = `${saved}/project-${++projects}.limber`;
+  renameSync(await file(page, "project.limber"), path);
+  return path;
+}));
 
 /** Stands for another computer, and counts who asks it for anything. */
 let asked = 0;
@@ -610,20 +622,18 @@ const parts = {
     await page.press("Save", ".top");
     await page.name("Kept");
     await page.until("limber.studio.saved.length", "the saved animation");
-    await page.press("Project", ".top");
-    await page.press("Save project", ".popover");
-    const project = await file(page, "project.limber");
+    const kept = await project(page);
     await page.run("return limber.studio.forget(limber.studio.saved[0])");
     await page.run("limber.studio.openClip('Walk_Loop')");
     await page.press("Project", ".top");
-    await page.pickFiles(project, () => page.press("Open project", ".popover"));
+    await page.pickFiles(kept, () => page.press("Open project", ".popover"));
     await page.until("limber.studio.saved.length === 1", "the project to open");
     await page.drawn();
     const back = await page.run("return `${limber.studio.motion.name}, ${limber.studio.saved.map((s) => s.motion.name)}`");
     expect("a project file brings the stage and the saved work back", back === "Kept, Kept", back);
   },
 };
-Object.assign(parts, workspace({ out, saved, file, near }));
+Object.assign(parts, workspace({ out, saved, file, near, project }));
 /** These keep things in the browser, so they get an address, and with it storage, of their own. */
 for (const [n, name] of ["comic", "shape and join", "video and project", "files", "skeleton for a statue", "moving the cast and keeping an animal", "a pack in a ZIP", "pairing bones by hand", "dropping a folder", "a walk from nothing, with the mouse", "a walk from nothing, with the keyboard only", "panels and views", "strips, curves and sound", "in between, poses and surface", "a part of the body, preferences and the manual", "a face that speaks", "animation from a video", "two people in a film"].entries()) Object.assign(parts[name], { url: `http://${n ? `${"abcdefghijklmnopqrstuv"[n - 1]}.` : ""}localhost:5190/` });
 

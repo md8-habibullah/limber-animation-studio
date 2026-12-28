@@ -35,6 +35,8 @@ Files: `npm run engines -- engine-files`, then folder `01_person_unity`, `02_per
 
 | Program and version | Date | By | Result |
 |---|---|---|---|
+| Blender 4.5.18, 5.2.6, 5.3.1 | 2026-12-28 | GitHub | Every file opens, all bones in place |
+| Godot 4.4.1, 4.8 | 2026-12-28 | GitHub | Every file opens, all bones in place, loops run |
 | Unity | | | Not tried yet |
 | Unreal Engine | | | Not tried yet |
 | Maya | | | Not tried yet |

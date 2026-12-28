@@ -1,5 +1,6 @@
 import { Quaternion, Vector3 } from "three";
 import { Humanoid } from "./humanoid";
+import { solveLimb } from "./ik";
 import { type Motion, restMotion, sampleMotion, writeFrame } from "./motion";
 import { Pose } from "./pose";
 import type { Rig } from "./rig";
@@ -16,7 +17,8 @@ function facing(rest: Pose, body: Humanoid): Quaternion {
 /**
  * Moves a motion from one body to another. Each part turns in the world as the first body's part
  * does, measured from a shared rest pose, so A-pose and T-pose skeletons agree. Travel is scaled by
- * hip height so that long and short legs both keep their feet near the ground.
+ * hip height so that long and short legs both keep their feet near the ground. Animals differ much
+ * more in how their legs are built, so their feet are also put where the first one's were.
  */
 export function retarget(motion: Motion, from: Rig, to: Rig): Motion {
   const a = new Humanoid(from);
@@ -70,6 +72,21 @@ export function retarget(motion: Motion, from: Rig, to: Rig): Motion {
   const moved = (pose: Pose, i: number, j: number) =>
     pose.getWorldPos(i).sub(restA.getWorldPos(i)).multiplyScalar(scale).applyQuaternion(yaw).add(restB.getWorldPos(j));
 
+  const [feetA, feetB] = b.fourLegged ? [a.stands(), b.stands()] : [[], []];
+  const plant = (seen: Pose, made: Pose): void => {
+    for (let n = 0; n < 3; n++) {
+      let short = 0;
+      feetB.forEach(({ limb, toe }, i) => {
+        const goal = moved(seen, feetA[i]!.toe, toe);
+        solveLimb(made, limb, made.getWorldPos(limb.end).sub(made.getWorldPos(toe)).add(goal));
+        // Only a foot on the floor pulls the body down to it.
+        if (seen.getWorldPos(feetA[i]!.toe).y - restA.getWorldPos(feetA[i]!.toe).y < 0.05 * restA.getWorldPos(hipA).y) short = Math.max(short, made.getWorldPos(toe).y - goal.y);
+      });
+      if (short < 1e-3) return;
+      made.setWorldPos(hipB, made.getWorldPos(hipB).add(new Vector3(0, -short, 0)));
+    }
+  };
+
   const out = { ...restMotion(to, motion.name, motion.frames, motion.fps), loop: motion.loop };
   const seen = new Pose(from);
   const made = new Pose(to);
@@ -83,6 +100,7 @@ export function retarget(motion: Motion, from: Rig, to: Rig): Motion {
       made.setWorldRot(p.to, yaw.clone().multiply(turn).multiply(yawBack).multiply(p.rest));
       if (p.to === hipB) made.setWorldPos(hipB, moved(seen, hipA, hipB));
     }
+    if (feetB.length) plant(seen, made);
     writeFrame(out, f, made);
   }
   return out;

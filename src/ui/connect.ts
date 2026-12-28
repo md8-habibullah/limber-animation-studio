@@ -13,7 +13,7 @@ type Step = string | { readonly say: string; readonly copy: string } | Node;
 interface App { readonly id: string; readonly name: string; readonly steps: (start: Start) => readonly Step[] }
 
 const quoted = (path: string) => (/[\s&()]/.test(path) ? `"${path}"` : path);
-const inJson = ({ command, args, env }: Start, more: readonly string[] = []) => JSON.stringify({ mcpServers: { limber: { command, args: [...args, ...more], ...(Object.keys(env).length && { env }) } } }, null, 2);
+const inJson = ({ command, args, env }: Start, more: readonly string[] = []) => JSON.stringify({ mcpServers: { limber: { type: "stdio", command, args: [...args, ...more], ...(Object.keys(env).length && { env }) } } }, null, 2);
 /** The words of the start as a terminal takes them, and its settings each after `flag`. */
 const inTerminal = ({ command, args }: Start) => [command, ...args].map(quoted).join(" ");
 const envs = ({ env }: Start, flag: string) => Object.entries(env).map(([k, v]) => `${flag} ${k}=${quoted(v)} `).join("");
@@ -36,7 +36,7 @@ const APPS: readonly App[] = [
   { id: "chatgpt", name: "ChatGPT", steps: (start) => [...FIRST(), { say: `Add this to the file ${WINDOWS ? "%USERPROFILE%\\.codex\\config.toml" : "~/.codex/config.toml"}. The ChatGPT desktop app and Codex both read it.`, copy: `[mcp_servers.limber]\ncommand = ${JSON.stringify(start.command)}\nargs = ${JSON.stringify(start.args)}\nstartup_timeout_sec = 30\ntool_timeout_sec = 600${Object.keys(start.env).length ? `\n\n[mcp_servers.limber.env]\n${Object.entries(start.env).map(([k, v]) => `${k} = ${JSON.stringify(v)}`).join("\n")}` : ""}` }, "Start the app again and write: What is open in Limber?"] },
   { id: "cursor", name: "Cursor", steps: JSON_STEPS(WINDOWS ? "%USERPROFILE%\\.cursor\\mcp.json" : "~/.cursor/mcp.json") },
   { id: "gemini", name: "Gemini", steps: (start) => ["Gemini CLI is for company plans and paid API keys. With a personal Google account, use Antigravity instead.", ...FIRST(), { say: "Run this in a terminal:", copy: `gemini mcp add --scope user ${envs(start, "-e")}limber ${inTerminal(start)}` }, "Start Gemini CLI again and write: What is open in Limber?"] },
-  { id: "antigravity", name: "Antigravity", steps: (start) => [...FIRST(), Object.keys(start.env).length ? { say: "In Antigravity, open the settings for MCP servers, choose to edit the file, and put this in:", copy: inJson(start) } : { say: "Run this in a terminal:", copy: `agy mcp add limber ${inTerminal(start)}` }, "Start it again and write: What is open in Limber?"] },
+  { id: "antigravity", name: "Antigravity", steps: (start) => [...FIRST(), { say: "Run this in a terminal:", copy: `agy mcp add ${envs(start, "-e")}limber -- ${inTerminal(start)}` }, "Start it again and write: What is open in Limber?"] },
   { id: "other", name: "Others and Ollama", steps: (start) => [...FIRST(), { say: "Most apps that know MCP take this in their settings:", copy: inJson(start) }, { say: "A small model that runs on your own computer does better with fewer tools. Add --simple for it:", copy: inJson(start, ["--simple"]) }] },
 ];
 

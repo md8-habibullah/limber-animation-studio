@@ -42,7 +42,7 @@ These work at once, without reading the video again:
 
 Red places on the timeline show where something was hidden. The list under the settings says what. Click a line to go there, and correct the pose by hand as on [Posing by hand](posing.md).
 
-Then use the other tools as with any animation: **Turn into keys** in Between gives you a few keys to work with, and **Repeat smoothly** in Weight closes a loop.
+Then use the other tools as with any animation: **Turn into keys** in Between gives you a few keys to work with, and **Join the ends into a loop** in Weight closes a loop.
 
 ## What it cannot do
 

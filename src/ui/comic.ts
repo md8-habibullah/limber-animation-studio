@@ -229,7 +229,7 @@ export function comicPanel(studio: Studio, stage: HTMLElement, board: Board): HT
     for (const id of [...pictures.keys()]) if (!board.shots.some((s) => s.id === id)) pictures.delete(id);
     if (!desk.hidden) { show(); void studio.attempt(load); }
   });
-  studio.on("pages", () => { pages = []; at = panel = 0; balloon = null; });
+  studio.on("pages", () => { pages = []; at = panel = 0; balloon = null; if (!desk.hidden) tools.dispatchEvent(new Event("shown")); });
   new ResizeObserver(draw).observe(stage);
   return tools;
 }

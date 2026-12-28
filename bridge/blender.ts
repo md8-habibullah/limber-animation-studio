@@ -50,8 +50,8 @@ export async function findBlender(): Promise<string | null> {
 }
 
 export const NO_BLENDER = "Only Blender can read .blend files, and Limber did not find it on this computer. Install Blender, or open the file elsewhere and use File, Export, glTF 2.0.";
-/** Turns a .blend file into a GLB. `from` is its path, or what is in it. */
-export async function readBlend(from: string | Uint8Array, signal?: AbortSignal): Promise<Buffer> {
+/** Turns a .blend file into a GLB. `from` is its path, or what is in it. Pictures that lie beside it come along, from `folders` only if they are given. */
+export async function readBlend(from: string | Uint8Array, signal?: AbortSignal, folders: readonly string[] | null = null): Promise<Buffer> {
   const program = await findBlender();
   if (!program) throw new Error(NO_BLENDER);
   const folder = mkdtempSync(join(tmpdir(), "limber-blend-"));
@@ -61,7 +61,7 @@ export async function readBlend(from: string | Uint8Array, signal?: AbortSignal)
     writeFileSync(helper, script);
     let heard = "";
     try {
-      const said = await run(program, ["--background", "--factory-startup", "--disable-autoexec", file, "--python-exit-code", "1", "--python", helper, "--", out], { signal, timeout: 5 * 60_000, windowsHide: true, maxBuffer: 64 * 1024 * 1024 });
+      const said = await run(program, ["--background", "--factory-startup", "--disable-autoexec", file, "--python-exit-code", "1", "--python", helper, "--", out, JSON.stringify(folders)], { signal, timeout: 5 * 60_000, windowsHide: true, maxBuffer: 64 * 1024 * 1024 });
       heard = said.stdout + said.stderr;
     } catch (error) {
       const { killed, stdout = "", stderr = "", message } = error as Error & { killed?: boolean; stdout?: string; stderr?: string };

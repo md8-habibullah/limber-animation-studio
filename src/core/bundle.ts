@@ -72,7 +72,8 @@ export async function sortFiles(files: readonly Piece[], blend?: (piece: Piece) 
   return shelf;
 }
 
-const plain = (path: string) => { try { return decodeURIComponent(path); } catch { return path; } };
+/** A name as it is written in ZIPs here. A Mac writes "é" as two signs. */
+const plain = (path: string) => { try { return decodeURIComponent(path).normalize("NFC"); } catch { return path.normalize("NFC"); } };
 
 /** Finds the file a model means. Makers' own folders are rarely kept, so the name decides when the path does not. */
 export function findBeside(model: string, wanted: string, beside: readonly Piece[]): Piece | null {
@@ -84,7 +85,7 @@ export function findBeside(model: string, wanted: string, beside: readonly Piece
   const name = baseOf(asked).toLowerCase();
   const stem = stemOf(name);
   if (!name) return null;
-  const low = beside.map((p) => ({ p, path: p.path.toLowerCase() }));
+  const low = beside.map((p) => ({ p, path: p.path.normalize("NFC").toLowerCase() }));
   const nearest = (found: typeof low) => {
     const shared = (path: string) => { let n = 0; while (n < path.length && path[n] === exact[n]) n++; return n; };
     return found.sort((a, b) => shared(b.path) - shared(a.path))[0]?.p ?? null;

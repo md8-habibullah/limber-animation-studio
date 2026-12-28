@@ -75,7 +75,7 @@ export class Hub implements Runner {
     this.server = createServer((q, a) => void this.answer(q, a));
     this.server.keepAliveTimeout = 65_000;
     this.server.requestTimeout = 0;
-    set.engine.onquit = () => { for (const g of this.guests) if (g.hidden) g.end(); };
+    set.engine.onquit = () => { for (const g of [...this.guests]) if (g.hidden) this.part(g); };
   }
 
   /** Begins to listen, or says that the port is taken. */
@@ -87,6 +87,8 @@ export class Hub implements Runner {
         this.server.off("error", taken);
         this.server.on("error", (e) => this.set.say(`The connection had a problem: ${e.message}`));
         this.port = port;
+        // Another program may have kept the shelf until now.
+        this.set.shelf.load();
         ok(true);
       });
     });
@@ -118,10 +120,12 @@ export class Hub implements Runner {
       try { return await this.hand(job, guest); } catch (error) {
         // A tab the browser has put to sleep does not even begin. Someone else does it then.
         if (!(error instanceof Asleep) || tries > 1) throw error;
-        guest.end();
+        this.part(guest);
       }
     }
   }
+  /** Ends the connection to a page. It gets no more work from that moment on. */
+  private part(guest: Guest): void { this.guests.delete(guest); guest.end(); }
   /** The page the person used last, or else the hidden app. */
   private async someone(job: Job): Promise<Guest> {
     const open = () => [...this.guests].filter((g) => !g.hidden).sort((a, b) => b.used - a.used)[0];
@@ -152,12 +156,14 @@ export class Hub implements Runner {
     return new Promise<Result>((ok, fail) => {
       const id = randomUUID();
       const asleep = setTimeout(() => { if (!running.begun) running.fail(new Asleep()); }, 8000);
+      let late: NodeJS.Timeout | undefined;
       const stop = () => {
         guest.send({ type: "stop", id });
         // Most work stops at once. What cannot be stopped is left to end by itself, and nobody waits for it.
-        setTimeout(() => running.fail(new Error("It was stopped.")), 10_000).unref();
+        late = setTimeout(() => running.fail(new Error("It was stopped.")), 10_000).unref();
       };
-      const over = () => { clearTimeout(asleep); job.signal?.removeEventListener("abort", stop); if (this.now === running) this.now = null; engine.busy(false); if (this.guests.size > 1) this.dismiss(); };
+      let ended = false;
+      const over = () => { if (ended) return; ended = true; clearTimeout(asleep); clearTimeout(late); job.signal?.removeEventListener("abort", stop); if (this.now === running) this.now = null; engine.busy(false); if (this.guests.size > 1) this.dismiss(); };
       const running: Running = { id, job, guest, begun: false, end: (r) => { over(); ok(r); }, fail: (e) => { over(); fail(e); } };
       this.now = running;
       job.signal?.addEventListener("abort", stop, { once: true });
@@ -233,7 +239,9 @@ export class Hub implements Runner {
     if (what === "GET hello") {
       const nonce = ask("nonce").slice(0, 100);
       // Each side can check that the other knows its key, before it says anything that matters.
-      json({ limber: SPEAKS, version: this.set.version, proof: home.proof(ask("as") === "program" ? home.key("program") : this.pageKey(origin), helloWord(this.port, nonce)) });
+      // A hidden app that a program before this one started is told that nobody needs it any more.
+      const hidden = ask("hidden");
+      json({ limber: SPEAKS, version: this.set.version, ...(hidden && { yours: this.set.engine.owns(hidden) }), proof: home.proof(ask("as") === "program" ? home.key("program") : this.pageKey(origin), helloWord(this.port, nonce)) });
       return;
     }
     const mine = this.own.includes(origin) && (q.headers["sec-fetch-site"] ?? "same-origin") === "same-origin";
@@ -338,10 +346,10 @@ export class Hub implements Runner {
     const hidden = Boolean(token) && engine.owns(token);
     if (token && !hidden) throw new Refused(410, "This hidden page is from before.");
     a.writeHead(200, { "content-type": "text/event-stream", "x-accel-buffering": "no" });
-    const guest: Guest = { id: id || randomUUID(), hidden, origin, used: Date.now(), storing: false, send: (news) => { a.write(`data: ${JSON.stringify(news)}\n\n`); }, end: () => a.end() };
-    for (const g of this.guests) if (g.id === guest.id) g.end();
+    const guest: Guest = { id: id || randomUUID(), hidden, origin, used: Date.now(), storing: false, send: (news) => { if (!a.writableEnded) a.write(`data: ${JSON.stringify(news)}\n\n`); }, end: () => a.end() };
+    for (const g of [...this.guests]) if (g.id === guest.id) this.part(g);
     this.guests.add(guest);
-    const beat = setInterval(() => a.write(":\n\n"), 10_000);
+    const beat = setInterval(() => { if (!a.writableEnded) a.write(":\n\n"); }, 10_000);
     q.socket.setNoDelay(true);
     a.on("close", () => {
       clearInterval(beat);
@@ -350,6 +358,7 @@ export class Hub implements Runner {
       if (!hidden) this.left = Date.now();
       if (this.now?.guest === guest) this.now.fail(new Error(LEFT));
     });
+    a.on("error", () => a.destroy());
     guest.send({ type: "hello", apps: this.apps, folders: this.set.folders, program: this.set.program, shelf: shelf.all, stage: shelf.stage });
     if (!hidden) this.dismiss();
     for (const look of this.arrival.splice(0)) look();
@@ -422,7 +431,7 @@ body{margin:0;min-height:100vh;display:grid;place-items:center;background:#3a3f4
   async close(): Promise<void> {
     if (this.closing) return;
     this.closing = true;
-    for (const g of this.guests) if (g.hidden) await this.sendAway(g); else { g.send({ type: "bye" }); g.end(); }
+    for (const g of this.guests) if (g.hidden) await this.sendAway(g); else { g.send({ type: "bye" }); this.part(g); }
     this.server.close();
     await this.set.engine.stop();
     this.server.closeAllConnections();

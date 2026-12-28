@@ -1,4 +1,5 @@
 import { Vector3 } from "three";
+import { fourLegs } from "./fourlegs";
 import { Pose } from "./pose";
 import type { Rig } from "./rig";
 
@@ -326,7 +327,33 @@ export function matchParts(rig: Rig): Matched {
     const best = sound(rig, both) && fits(rig, both, shape) ? both : withSpine(rig, shape);
     if (sound(rig, best)) return { parts: named(rig, best), how: "shape", gaps: [] };
   }
+  const animal = byLegs(rig, names);
+  if (animal) return { parts: named(rig, animal), how: "shape", gaps: [] };
   return { parts: named(rig, names), how: "names", gaps: NEEDED.filter((p) => !names.has(p)) };
+}
+/** An animal, from its head's name and its four legs. */
+function byLegs(rig: Rig, names: Found): Found | null {
+  const plain = plainNames(rig);
+  const called = (word: RegExp) => plain.findIndex((n) => word.test(n) && !/(?:end|nub|tip|top|ik|ctrl|target)$/i.test(n));
+  let head = names.get("head") ?? called(/head|skull/i);
+  if (head < 0) head = called(/neck/i);
+  const neck = names.get("neck");
+  const made = (h: number): Found | null => {
+    const legs = fourLegs(rig, h);
+    const found = legs && withSpine(rig, new Map([...legs, ["head", h], ...(neck !== undefined && neck !== h && rig.isUnder(h, neck) ? [["neck", neck] as const] : [])]));
+    return found && sound(rig, found) ? found : null;
+  };
+  if (head >= 0) return made(head);
+  // Without a name, the head is up from where the front legs begin. Skeletons start at the hips, so the tail is not.
+  const rest = new Pose(rig);
+  const ends = rig.bones.map((_, i) => i).filter((i) => !rig.bones.some((b) => b.parent === i)).map((i) => (/_end$|nub$/i.test(rig.bones[i]!.name) ? rig.bones[i]!.parent : i)).filter((i) => i >= 0);
+  for (const h of [...new Set(ends)].sort((a, b) => rest.getWorldPos(b).y - rest.getWorldPos(a).y)) {
+    const found = made(h);
+    if (!found) continue;
+    const [front, hind] = [shared(rig, found.get("upperarm_l")!, found.get("upperarm_r")!), shared(rig, found.get("thigh_l")!, found.get("thigh_r")!)];
+    if (front !== hind && rig.isUnder(front, hind) && rig.isUnder(h, front)) return found;
+  }
+  return null;
 }
 /** Whether the names put each needed part on the same limb as the shape does. */
 const fits = (rig: Rig, a: Found, b: Found) => NEEDED.every((p) => rig.isUnder(a.get(p)!, b.get(p)!) || rig.isUnder(b.get(p)!, a.get(p)!));
@@ -372,13 +399,19 @@ const SWAPS: readonly (readonly [RegExp, (m: string) => string])[] = [
   [/^[LRlr](?=[A-Z])/, (m) => ({ L: "R", R: "L", l: "r", r: "l" })[m]!],
   [/^[lr]/, (m) => (m === "l" ? "r" : "l")],
 ];
-/** The same bone on the other side of the body, by its name or else by its place, or -1. */
-export function twinOf(rig: Rig, bone: number): number {
+/** The bone with the other side's name, or -1. */
+export function twinByName(rig: Rig, bone: number): number {
   const { name } = rig.bones[bone]!;
   for (const [find, swap] of SWAPS) {
     const other = find.test(name) ? rig.find(name.replace(find, swap)) : -1;
     if (other >= 0 && other !== bone) return other;
   }
+  return -1;
+}
+/** The same bone on the other side of the body, by its name or else by its place, or -1. */
+export function twinOf(rig: Rig, bone: number): number {
+  const called = twinByName(rig, bone);
+  if (called >= 0) return called;
   const rest = new Pose(rig);
   const at = rig.bones.map((_, i) => rest.getWorldPos(i));
   const size = Math.max(...(["x", "y", "z"] as const).map((k) => Math.max(...at.map((p) => p[k])) - Math.min(...at.map((p) => p[k]))));

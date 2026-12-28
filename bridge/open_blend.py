@@ -1,14 +1,42 @@
 """Saves the file that is open in Blender as a GLB, for bringing it into Limber.
 
 Limber starts it like this:
-  blender --background --factory-startup --disable-autoexec FILE.blend --python-exit-code 1 --python open_blend.py -- OUT.glb
+  blender --background --factory-startup --disable-autoexec FILE.blend --python-exit-code 1 --python open_blend.py -- OUT.glb FOLDERS
+FOLDERS is a list in JSON of the folders pictures may come from, or null for all on this computer.
 """
+import json
+import os
 import re
 import sys
 import bpy
 
-out = sys.argv[sys.argv.index("--") + 1]
+out, folders = sys.argv[sys.argv.index("--") + 1:]
+folders = json.loads(folders)
 scene = bpy.context.scene
+
+
+def computer(path):
+    """The computer and folder a network path begins with, or nothing for a path on this one."""
+    parts = path.replace("\\", "/").split("/")
+    return parts[2:4] if parts[:2] == ["", ""] else []
+
+
+def is_allowed(path):
+    """Whether a picture outside the file may be read. Another computer is not even asked, unless the file itself lies there."""
+    if computer(path) and computer(path) != computer(bpy.data.filepath):
+        return False
+    if folders is None:
+        return True
+    real = os.path.normcase(os.path.realpath(path))
+    return any(real.startswith(os.path.join(os.path.normcase(os.path.realpath(f)), "")) for f in folders)
+
+
+for picture in list(bpy.data.images):
+    if picture.packed_file or picture.packed_files or not picture.filepath:
+        continue
+    if not is_allowed(bpy.path.abspath(picture.filepath, library=picture.library)):
+        print("LIMBER LEFT OUT", picture.name)
+        bpy.data.images.remove(picture)
 
 
 def curves(action):

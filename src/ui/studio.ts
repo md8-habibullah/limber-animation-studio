@@ -260,6 +260,7 @@ export class Studio {
     this.emit("play", "frame");
   }
   advance(seconds: number): void {
+    if (this.last < 1) { this.setPlaying(false); return; }
     const next = this.frame + seconds * this.shown.fps * this.speed;
     const [first, last] = this.playing_;
     if (next < last) this.frame = Math.max(next, first);
@@ -429,7 +430,15 @@ export class Studio {
   }
   /** Every key of the picked layer. */
   get spots(): readonly Spot[] { return spotsOf(this.layers[this.layer]!); }
-  dropKeys(spots: readonly Spot[]): void { this.onLayer(spots.length === 1 ? "Delete key" : "Delete keys", (l) => dropSpots(l, spots)); }
+  dropKeys(spots: readonly Spot[]): void {
+    const { last } = this;
+    this.onLayer(spots.length === 1 ? "Delete key" : "Delete keys", (l) => {
+      // The two ends of a loop got the same key, so they go together.
+      const same = (s: Spot, frame: number) => { const at = (f: number) => (["rot", "pos", "face"] as const).map((c) => l[c].get(c === "face" ? s.bone - faceRow(0) : s.bone)?.find((k) => k.frame === f)?.value.join() ?? "").join("|"); return at(frame) === at(s.frame); };
+      const twins = !this.motion.loop || !last ? [] : spots.filter((s) => s.frame === 0 || s.frame === last).map((s) => ({ ...s, frame: last - s.frame })).filter((t) => same({ ...t, frame: last - t.frame }, t.frame));
+      return dropSpots(l, [...spots, ...twins]);
+    });
+  }
   moveKeys(spots: readonly Spot[], to: (frame: number) => number, copy = false): void {
     const { last } = this;
     this.onLayer(copy ? "Copy keys" : spots.length === 1 ? "Move key" : "Move keys", (l) => moveSpots(l, spots, (f) => Math.min(last, Math.max(0, Math.round(to(f)))), copy));
@@ -467,7 +476,12 @@ export class Studio {
   async save(name: string): Promise<void> {
     await this.keep([this.baked(name)]);
     // What is on the stage is that animation now, so a file made of it carries this name.
-    if (!this.preview && name !== this.motion.name) { this.work = { ...this.work, motion: { ...this.motion, name } }; this.emit("motion"); }
+    if (!this.preview && name !== this.motion.name) {
+      const [motion, { held }] = [{ ...this.motion, name }, this.work];
+      // Hands that were closed on it can still be opened.
+      this.work = { ...this.work, motion, held: held.before?.closed === this.motion ? { ...held, before: { ...held.before, closed: motion } } : held };
+      this.emit("motion");
+    }
     this.say(`Saved "${name}" to My animations.`);
   }
   async forget(saved: SavedMotion): Promise<void> {

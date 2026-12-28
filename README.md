@@ -59,7 +59,7 @@ There are 85 animations to start from, and three characters, one of them with a 
 
 Open the **Characters** tab, or drop files, a folder or a ZIP anywhere on the window.
 
-- **Rigged character** is for a model that has a skeleton, such as one from Mixamo, Unreal, Unity or VRoid. It keeps its skeleton, and every animation works on it.
+- **Rigged character** is for a model that has a skeleton, such as one from Mixamo, Unreal, Unity or VRoid. It keeps its skeleton, and every animation works on it. Animals on four legs keep theirs too, with the animations in their file.
 - **Unrigged model** is for a plain shape. Limber finds its joints, you check them, and it gets a skeleton with fingers. A dog, a horse or another animal on four legs gets one too, with a walk, a trot and a gallop.
 
 ![A statue that was given a skeleton walks with its stick](docs/manual/images/unrigged-walk.webp)
@@ -119,10 +119,9 @@ More is in [the manual](docs/manual/trouble.md). For anything else, [open an iss
 
 - It has been used in Brave on Linux. Chrome and Edge are built on the same engine. Firefox and Safari have not been tried.
 - Exported files are read back and compared, and opened in Blender and Godot by [automatic checks](docs/ENGINE-CHECKS.md). Unity, Unreal and Maya still need people to look. Reports are welcome.
-- Making a skeleton works for bodies with two arms and two legs, and for animals on four legs. It is least sure of animals whose legs touch, and of figures with a very large head, a cape, or arms pressed to the body.
+- Making a skeleton works for bodies with two arms and two legs, and for animals on four legs. It is least sure of figures with a very large head, a cape, or arms pressed to the body.
 - An AI can misjudge a movement. Look at the result before you use it. Working with an AI has been tried with Claude Code. The other AI apps use the same standard and were set up from their own documentation.
 - Blender's own `.blend` files open in the Windows app when Blender is installed. In a browser, export a GLB from Blender instead.
-- There is no sound on the timeline.
 
 ## Host it
 

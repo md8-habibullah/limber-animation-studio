@@ -85,7 +85,7 @@ The ChatGPT desktop app and Codex read the same file.
    ```json
    {
      "mcpServers": {
-       "limber": { "command": "node", "args": ["C:\\Tools\\limber-ai\\limber.mjs"] }
+       "limber": { "type": "stdio", "command": "node", "args": ["C:\\Tools\\limber-ai\\limber.mjs"] }
      }
    }
    ```
@@ -167,14 +167,14 @@ Three habits give better results:
 | Files | It reads and writes only in the folders you allowed. |
 | Your old files | It doesn't write over them. A new file with a taken name gets a number, unless you allow replacing. |
 | Deleting | It can't delete a character, an animation or a shot without your click in Limber. |
-| Other programs | Only programs on this computer that have Limber's key can connect. |
+| Other programs | Nothing from another computer can connect, and of websites only the ones you allowed. A program on this computer could connect if it set out to. On a computer that several people use at the same time, keep the AI connection off. |
 | What leaves the computer | Limber sends nothing. Your AI app does: the names, numbers and pictures it asks for go to the company behind it. With a model on your own computer, they stay there. |
 
 It can make mistakes, and it can't judge movement as well as you do. Look at the result before you use it.
 
 ## Settings
 
-Write these after `limber.mjs`. In the Claude desktop app, the first two are in the settings of the extension.
+Write these after `limber.mjs`. In the Claude desktop app, the first two are in the settings of the extension. With Antigravity's `agy`, put `--` between the name and the command: `agy mcp add limber -- node …`.
 
 | Setting | Does |
 |---|---|

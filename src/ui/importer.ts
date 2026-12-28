@@ -1,5 +1,6 @@
 import type { Mesh, Object3D } from "three";
 import { baseOf, endingOf, type Piece, pieceOf, type Shelf, sortFiles } from "../core/bundle";
+import { Humanoid } from "../core/humanoid";
 import { has, NeedsSkeleton, type Note, openModel, type ReadModel, readModel } from "../core/import";
 import { NEEDED, type Parts, skeletonKey } from "../core/match";
 import type { Motion } from "../core/motion";
@@ -60,6 +61,7 @@ const HOW: Record<ReadModel["how"], string> = {
   shape: "with names Limber does not know. They were matched by the shape of the body, so look at it in an animation.",
   given: "paired the way you said.",
 };
+const FOUR = "It is an animal on four legs. The legs were told apart by where they stand, so look at it in an animation.";
 const count = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 const sizeOf = (bytes: number) => (bytes < 1e6 ? `${Math.max(1, Math.round(bytes / 1000))} KB` : `${(bytes / 1e6).toFixed(1)} MB`);
 
@@ -209,7 +211,7 @@ export class Importer {
     }
 
     const { rig } = got.source;
-    const notes: Note[] = [{ kind: "found", text: got.how === "file" ? `${count(rig.size, "bone")}. ${HOW.file}` : `${count(rig.size, "bone")}, ${HOW[got.how]}` }];
+    const notes: Note[] = [{ kind: "found", text: got.how === "file" ? `${count(rig.size, "bone")}. ${HOW.file}` : got.how === "shape" && new Humanoid(rig).fourLegged ? `${count(rig.size, "bone")}. ${FOUR}` : `${count(rig.size, "bone")}, ${HOW[got.how]}` }];
     const motions = got.motions().filter((m) => !got.hasMesh || m.frames > 2);
     const key = `${skeletonKey(rig)}|${pointsOf(got.model)}`;
     const again = batch.seen.get(key);
@@ -396,7 +398,7 @@ export function twinsIn(all: readonly Piece[]): (p: Piece) => Piece | null {
 function byHand(studio: Studio): Ways {
   return {
     choose, pair: pairBones, rig: (what, before) => rigCharacter(studio, what, before), change: (_, job) => job(),
-    bare: (name) => ask(`${name} has no skeleton`, "Limber can find where its joints are and give it one, so that it can move. If it is a sword or another thing to hold, bring it in under Weapons instead.", [["make", "Give it a skeleton"], ["keep", "Keep it for later"]]),
+    bare: (name) => ask(`${name} has no skeleton`, "Limber can find where its joints are and give it one, so that it can move. If it is a sword or another thing to hold, bring it in under Hold instead.", [["make", "Give it a skeleton"], ["keep", "Keep it for later"]]),
     clothed: (name) => ask(`${name} already has a skeleton`, "It fits, so the character can move as it is. A new skeleton would replace the work its maker put into it.", [["keep", "Keep its skeleton"], ["make", "Make a new one"]]),
     working(total) {
       let stop = false;

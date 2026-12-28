@@ -63,7 +63,7 @@ All of these are built.
 
 1. `core/bundle.ts` turns files, folders and ZIPs (`core/zip.ts`) into a shelf: models, animations, pictures beside them, and what can't be used and why.
 2. `core/import.ts` opens one. `openModel` reads any kind of file, finds its pictures and corrects its size. `readModel` also needs a skeleton, and puts it into a resting pose, upright and facing forward. Everything it finds, corrects or misses becomes a note for the report.
-3. `core/match.ts` says which bone is which part of a body: by known names, then by the shape of the skeleton. If parts are missing, `readModel` throws `NeedsSkeleton`, which carries the opened model.
+3. `core/match.ts` says which bone is which part of a body: by known names, then by the shape of the skeleton. An animal's four legs are found by where they stand (`core/fourlegs.ts`). Before that, `core/loose.ts` hangs loose feet from the legs, with their animations written anew, and gives legs of one bone a knee and a foot. If parts are missing, `readModel` throws `NeedsSkeleton`, which carries the opened model.
 4. `ui/importer.ts` asks the person only then: `ui/matcher.ts` pairs bones by hand, and `ui/rigger.ts` makes a new skeleton. A pairing is kept in the table `skeletons` under the names of the bones, so the same skeleton is known next time.
 
 ## How a skeleton is made
@@ -113,8 +113,10 @@ The messages between hub and page are in `bridge/wire.ts`. Raise `SPEAKS` there 
 
 ## Things that are easy to get wrong
 
-- An animal's bones use a person's part names (front legs are arms), so posing, IK, layers and export work on it unchanged. `Humanoid.fourLegged` tells them apart.
-- `retarget` lines limbs up by where they point. Collarbones, necks and feet are left out on purpose: skeletons put those joints in very different places.
+- An animal's bones use a person's part names (front legs are arms), so posing, IK, layers and export work on it unchanged. `Humanoid.fourLegged` tells them apart, and `Humanoid.stands()` gives the two or four limbs a body stands on.
+- What tells left from right on a person does not hold for an animal: its heels can stand ahead of its paws. Its front legs are always ahead of its hind legs, so those are asked.
+- three.js's `AnimationMixer` writes only values that changed since its last step. Don't put a pose back between two steps of one clip.
+- `retarget` lines limbs up by where they point. Collarbones, necks and feet are left out on purpose: skeletons put those joints in very different places. Between two animals it also puts all four feet where the first one had them.
 - A hand without separate fingers gets one chain, `middle_01` to `middle_03`, and closes as a mitten.
 - A limit in the fitting or binding code is a measured one. Before changing it, compare the found joints with the true ones on several rigged models, as `tests/autorig.test.ts` does.
 - `@mediapipe/tasks-vision` must stay at 0.10.35 or be read closely before it is raised: from 1.0.0 it sends usage numbers to Google. The walkthrough checks that nothing is asked for outside this computer while a video is read.

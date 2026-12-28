@@ -27,7 +27,7 @@ import { joinPanel, shapePanel } from "./ui/edit";
 import { listenForKeys, searchAll, showKeys, tip } from "./ui/keys";
 import { fallPanel, posePanel, weightPanel } from "./ui/panels";
 import { libraryPanel } from "./ui/library";
-import { Bridge, fromAi, isHidden } from "./ui/bridge";
+import { Bridge, isHidden } from "./ui/bridge";
 import { aiButton, showConnect, workBar } from "./ui/connect";
 import { Desk } from "./ui/desk";
 import { arrangePanels, BUILT_IN_SPACES, Dock, dropSpace, isShown, newSpace, openSpace, spaces, toolHere } from "./ui/dock";
@@ -105,7 +105,7 @@ async function start(): Promise<void> {
   const project = new ProjectFile(studio, board, hands, media);
   const openProject = () => void studio.attempt(async () => { const file = await chooseProject(); if (file) await importer.bringFiles([file], null); });
   importer.onproject = async (blob, person) => {
-    if (!person) { await openProjectFile(studio, board, hands, media, blob); return; }
+    if (!person) { const kept = await openProjectFile(studio, board, hands, media, blob); if (kept) studio.say(kept); return; }
     const file = blob instanceof File ? blob : new File([blob], "project.limber");
     await project.open(file, await placeOf(file));
   };
@@ -206,9 +206,9 @@ async function start(): Promise<void> {
   });
   await studio.attempt(async () => { await studio.loadSaved(); await board.load(); if (!isHidden) await media.load(); });
   acceptDrops(importer, studio);
-  // An AI's work comes with a stage of its own.
+  // An AI's work has a stage of its own. It comes on top of this one, so it can be undone.
   const keeper = isHidden ? null : new Keeper(studio, hands);
-  if (keeper && !fromAi && await keeper.back() && location.hash === "#again") studio.say("Limber had to start again. This is how it was a moment ago.");
+  if (keeper && await keeper.back() && location.hash === "#again") studio.say("Limber had to start again. This is how it was a moment ago.");
   if (location.hash === "#again") history.replaceState(null, "", location.pathname);
   addEventListener("pagehide", () => void keeper?.now());
 
@@ -337,6 +337,7 @@ async function start(): Promise<void> {
     ]);
   };
   bridge.begin();
+  document.body.dataset.ready = "yes";
   if (desktop) {
     const bring = ({ name, data, place }: Opened) => importer.bringFiles([fileAt(name, data, place)], null);
     desktop.onopen((file) => void bring(file));

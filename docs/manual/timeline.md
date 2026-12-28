@@ -44,7 +44,7 @@ To choose how it goes on from a key to the next one, pick the key and use the li
 Curves show how one joint turns. Each color is one direction.
 
 1. Pick a joint, then press F3.
-2. Drag a dot up or down to turn the joint more or less on that frame.
+2. A dot is a key. Drag it up or down to turn the joint more or less on that frame. No dot there? Go to the frame and press **K** to make one.
 3. Press **Moves** to see how the joint moves instead of how it turns.
 
 A smooth line is a smooth movement. A sharp corner is a jerk.
@@ -82,15 +82,15 @@ Press C to cut a strip at the red line. A strip for only a part of the body goes
 |---|---|
 | **Breakdown** | Mixes the key before and the key after |
 | **Toward a neighbor** | Moves the pose that is there toward one of them |
-| **Ease** | Takes a pose from a little later or earlier on the way |
+| **Ease** | Takes a pose from a little later or earlier on the way. It is there when **Simple** is off. |
 | **Push and pull** | Makes what is special about the pose stronger or weaker |
 | **Toward the resting pose** | Relaxes it |
 
 Below them:
 
 - **Earlier** and **Later** let the picked joints go ahead or follow. Hands that follow the arms a little later look alive.
-- **Hold each pose for** 2, 3 or 4 frames gives the look of drawn animation.
-- **Make keys** turns an animation with a pose on every frame into a few keys, so you can change it key by key.
+- **Hold each pose for** 2, 3 or 4 frames gives the look of drawn animation. It is there when **Simple** is off.
+- **Turn into keys** turns an animation with a pose on every frame into a few keys, so you can change it key by key.
 - **Clean keys** takes away keys that change nothing.
 
 ## Sound
@@ -103,6 +103,6 @@ Videos you export have the sound in them.
 
 ## A video to copy from
 
-Drop a video on the window. It plays in a small pane beside the character and follows the red line, so you can pose what you see. **Mirror** turns it round, and **Begins on frame** moves it in time.
+Drop a video on the window. It opens in the **Video** tool. Press **Read the movement** there, and then **Show the video beside him**. The video now plays in a small pane beside the character and follows the red line, so you can pose what you see. **Mirror** turns it round, and **Begins on frame** moves it in time.
 
 **Next:** [A walk made from nothing](walk.md)

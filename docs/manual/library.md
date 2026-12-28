@@ -18,7 +18,7 @@ Right-click an animation for more:
 |---|---|
 | **Play it after what is there** | Let it follow the animation on the stage |
 | **Use on a part of the body** | Take only the arms of it, for example, and keep the legs |
-| **Favorite** | Mark it. The star (3) does the same. |
+| **Favorite** | Mark it. The star (3) does the same. It appears when the mouse is over the tile. |
 | **Tags** | Give it words of your own, such as `boss fight` |
 
 **Show** (4) lists only your favorites, one kind of movement, or one of your tags.

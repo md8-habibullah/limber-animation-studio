@@ -28,7 +28,7 @@ export async function checkFile(file: Blob, name: string, rig: Rig, motions: rea
   const called = names.map((n) => n && readName(n));
   try {
     const parts = rig.parts && Object.fromEntries(Object.entries(rig.parts).flatMap(([part, bone]) => { const n = called[rig.find(bone)]; return n ? [[part, n]] : []; }));
-    read = await readModel(pieceOf(name, file), [], { ...(parts && { parts }) });
+    read = await readModel(pieceOf(name, file), [], { ...(parts && { parts }), empty: true });
   } catch (error) {
     return [`The file could not be opened again: ${error instanceof Error ? error.message : String(error)}`];
   }
@@ -40,7 +40,7 @@ export async function checkFile(file: Blob, name: string, rig: Rig, motions: rea
   const got = read.motions();
   const [a, b] = [new Pose(rig), new Pose(there)];
   for (const [n, m] of motions.entries()) {
-    const back = got.find((g) => g.name === m.name) ?? got[n];
+    const back = got.find((g) => g.name === m.name) ?? (got.length === motions.length ? got[n] : undefined);
     if (!back) { wrong.push(`The animation "${m.name}" is not in the file.`); continue; }
     if (Math.abs(secondsOf(back) - secondsOf(m)) > 1.5 / m.fps) wrong.push(`"${m.name}" is ${secondsOf(back).toFixed(2)} s long in the file, and should be ${secondsOf(m).toFixed(2)} s.`);
     let worst = { by: 0, bone: "", frame: 0 };

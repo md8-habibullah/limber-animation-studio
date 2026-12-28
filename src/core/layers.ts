@@ -123,21 +123,32 @@ export function applyLayers(layers: readonly Layer[], frame: number, pose: Pose)
   return pose.update();
 }
 
-/** Keys a bone on a layer so that, with only the layers under it playing, it lands on `wanted`. */
+/** Keys a bone on a layer so that it lands on `wanted`, with what the layers above add to it. */
 export function keyBone(
   layers: readonly Layer[], index: number, motion: Motion, rig: Rig,
   channel: Channel, bone: number, frame: number, wanted: readonly number[], ease: Ease = "smooth",
 ): Layer[] {
   const layer = layers[index];
   if (!layer) throw new Error("Pick a layer to key on.");
-  let value = [...wanted];
+  // What is added above comes on top again, so it is taken off first. A layer above that replaces the joint hides it.
+  let aim = [...wanted];
+  const above = playing(layers).filter((l) => layers.indexOf(l) > index && l.mode === "additive");
+  for (const over of above.reverse()) {
+    const keys = over[channel].get(bone);
+    if (!keys) continue;
+    const added = valueAt(keys, frame);
+    aim = channel === "rot"
+      ? new Quaternion().fromArray(aim).multiply(new Quaternion().slerp(new Quaternion().fromArray(added), over.weight).invert()).normalize().toArray()
+      : aim.map((v, k) => v - added[k]! * over.weight);
+  }
+  let value = aim;
   if (layer.mode === "additive") {
     const under = applyLayers(layers.slice(0, index), frame, sampleMotion(motion, frame, new Pose(rig)));
     if (channel === "rot") {
       value = new Quaternion().fromArray(under.rot, bone * 4).invert()
-        .multiply(new Quaternion().fromArray(wanted)).normalize().toArray();
-    } else if (channel === "face") value = [wanted[0]! - under.face[bone]!];
-    else value = wanted.map((v, k) => v - under.pos[bone * 3 + k]!);
+        .multiply(new Quaternion().fromArray(aim)).normalize().toArray();
+    } else if (channel === "face") value = [aim[0]! - under.face[bone]!];
+    else value = aim.map((v, k) => v - under.pos[bone * 3 + k]!);
   }
   return layers.map((l, i) => (i === index ? setKey(l, channel, bone, { frame, value, ease }) : l));
 }

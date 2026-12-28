@@ -24,7 +24,7 @@ Good to know:
 - Your work is stored by itself, a moment after each change. After a crash or a power cut, Limber opens as it was.
 - A double-click on a `.limber` project file opens it.
 - Files from Blender (`.blend`) open directly, if Blender is installed on the same computer.
-- **To update,** press **Ctrl+K**, type *new version* and press Enter. Limber looks for one only when you ask, and it never goes to the internet otherwise.
+- **To update,** press **Ctrl+K**, type *new version* and press Enter. Then press **Look for a new version**. Limber looks for one only when you ask, and it never goes to the internet otherwise.
 - **To remove it,** use *Installed apps* in the settings of Windows. What you made stays in `%APPDATA%\Limber`. Delete that folder too if you want it gone.
 
 ## In your browser
@@ -76,7 +76,7 @@ Leave the terminal open while you work. To stop Limber, press Ctrl+C in it.
 | 5 | Settings | What the tool you chose can do. |
 | 6 | Export | Saves the result for a game engine, a 3D program or as a video. |
 
-It looks like a lot? Press **Simple** at the top. It hides what you don't need in the beginning. [Finding your way around the screen](screen.md) explains the rest.
+**Simple** at the top is on to begin with. It hides what you don't need yet. Press it when you want to see everything. [Finding your way around the screen](screen.md) explains the rest.
 
 ## If it doesn't start
 

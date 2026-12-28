@@ -9,8 +9,8 @@ import { findBeast, giveBeastSkeleton, standBeast } from "../src/labs/beast";
 import { skinsOf, solidOf, surfaceOf } from "../src/labs/skins";
 
 /** An animal without its skeleton, turned some other way. */
-function statue(id: string, turn = 0): Group {
-  const from = buildAnimal(ANIMALS[id]!);
+function statue(id: string, turn = 0, shape = ANIMALS[id]!): Group {
+  const from = buildAnimal(shape);
   const out = new Group();
   from.traverse((o) => { if ((o as SkinnedMesh).isSkinnedMesh) { const g = (o as SkinnedMesh).geometry.clone(); g.deleteAttribute("skinIndex"); g.deleteAttribute("skinWeight"); out.add(new Mesh(g, (o as SkinnedMesh).material)); } });
   out.rotation.y = (turn * Math.PI) / 2;
@@ -58,8 +58,27 @@ for (const id of Object.keys(ANIMALS)) it(`gives a ${id} without bones a skeleto
   expect(new Humanoid(readRig(made).rig).fourLegged).toBe(true);
   for (const gait of ["walk", "trot", "gallop"] as const) {
     const mine = pulled(made, found.shape, gait);
-    // The legs of a bear are so thick that they touch, so its skin is pulled more.
-    expect(mine.worst).toBeLessThan(id === "bear" ? 0.4 : 0.18);
+    expect(mine.worst).toBeLessThan(0.12);
     expect(mine.sunk).toBeGreaterThan(-0.05);
+  }
+}, 60_000);
+
+/** Shapes of real animals that once were found the wrong way round or without their tail. */
+const REAL: Record<string, AnimalShape> = {
+  "fox with a thick hanging tail": { ...ANIMALS.dog!, tail: 0.55, tailRise: -50, tailThick: 0.055 },
+  "wolf with a low head": { ...ANIMALS.dog!, neckRise: 12, tail: 0.42, tailRise: -62, tailThick: 0.045 },
+  "cat with its tail up": { ...ANIMALS.cat!, tailRise: 80 },
+  "dog with its tail straight back": { ...ANIMALS.dog!, neckRise: 25, tail: 0.6, tailRise: 5, tailThick: 0.04 },
+};
+for (const [id, real] of Object.entries(REAL)) it(`sees which end of a ${id} is the front, and its tail`, async () => {
+  for (const turn of [0, 1, 2, 3]) {
+    const model = statue(id, turn, real);
+    const stand = standBeast(model);
+    const skins = skinsOf(model, stand);
+    const found = findBeast(solidOf(skins, stand.height, 90), id);
+    const at = new Map(joints(real).map((j) => [j.name, j.at]));
+    expect(found.at.get("head")!.z - found.at.get("pelvis")!.z, `turned ${turn}`).toBeGreaterThan(real.length * 0.8);
+    const way = (m: ReadonlyMap<string, Vector3>) => m.get("tail_04")!.clone().sub(m.get("pelvis")!);
+    expect(way(found.at).distanceTo(way(at)) / real.hip, `tail, turned ${turn}`).toBeLessThan(0.25);
   }
 }, 60_000);

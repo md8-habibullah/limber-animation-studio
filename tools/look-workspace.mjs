@@ -3,7 +3,7 @@ import { beast } from "./samples.mjs";
 import { execFileSync } from "node:child_process";
 import { writeFileSync } from "node:fs";
 
-export function workspace({ out, saved, file, near }) {
+export function workspace({ out, saved, file, near, project }) {
   const CTRL = 2, SHIFT = 8, ALT = 1;
   /** Where a joint is on a frame, in metres: to its left, up, forward. */
   const place = (page, joint, frame) => page.run(`const { studio } = limber; const b = studio.body.find(${JSON.stringify(joint)}); return studio.poseAt(${frame}, limber.view.settle()).getWorldPos(b < 0 ? studio.rig.need(${JSON.stringify(joint)}) : b).toArray()`);
@@ -245,14 +245,14 @@ export function workspace({ out, saved, file, near }) {
       await page.press("Save", ".top");
       await page.name("Two in a row");
       await page.until("limber.studio.saved.length", "the saved animation");
-      await page.press("Project", ".top");
-      await page.press("Save project", ".popover");
-      const project = await file(page, "project.limber");
+      const kept = await project(page);
       await page.run("return limber.media.setSound(null)");
       await page.run("limber.studio.openClip('Jog_Fwd_Loop')");
       await page.press("Project", ".top");
-      await page.pickFiles(project, () => page.press("Open project", ".popover"));
-      await page.until("limber.media.sound && limber.studio.now.strips.length === 2", "the project to open");
+      await page.pickFiles(kept, () => page.press("Open project", ".popover"));
+      await page.until("limber.media.sound && limber.studio.now.strips.length === 2", "the project to open").catch(async (e) => {
+        throw new Error(`${e.message}. ${await page.run("const { studio, media } = limber; return `${studio.motion.name}, ${studio.now.strips.length} strips, ${media.sound ? 'with' : 'no'} sound`")}`);
+      });
       expect("a project file brings strips and sound back", true);
     },
 

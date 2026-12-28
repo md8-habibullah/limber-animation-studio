@@ -118,5 +118,7 @@ export function chooseFiles(accept: string, many: boolean): Promise<File[]> {
 const door = new MessageChannel();
 const inside: (() => void)[] = [];
 door.port1.onmessage = () => inside.shift()?.();
+/** Names in a row, the first ones only when there are many. */
+export const few = (names: readonly string[], most = 12): string => (names.length > most ? `${names.slice(0, most).join(", ")} and ${names.length - most} more` : names.join(", "));
 /** Lets the page draw and answer between two pieces of long work. A timer would be slowed down in a tab nobody looks at. */
 export const breathe = (): Promise<void> => new Promise((ok) => { inside.push(ok); door.port2.postMessage(0); });

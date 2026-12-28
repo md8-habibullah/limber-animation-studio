@@ -15,6 +15,8 @@ It keeps its own skeleton, so the exported animation fits the user's original ch
 
 If the answer says that the bones are not understood, it lists them. Pair them with `pair_bones`: pelvis, head, and for both sides upper arm, lower arm, hand, thigh, calf and foot. The left side is enough if the right has matching names. Then open `Walk_Loop`, take pictures from the front and the left, and check that each limb moves where it should.
 
+An animal on four legs keeps its skeleton too. Its front legs have the names of arms: when you pair bones, shoulder, elbow and wrist of a front leg are upper arm, lower arm and hand. Animations of people do not fit it. For a walk or a gallop, use `make_animal`, and then put the user's animal on the stage: it goes on in that gait.
+
 If the character has animations of its own, `run_command` with `take_animations` copies them to My animations.
 
 ## Without a skeleton
