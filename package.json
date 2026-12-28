@@ -1,6 +1,6 @@
 {
   "name": "limber",
-  "version": "0.4.3",
+  "version": "1.0.0",
   "private": true,
   "type": "module",
   "description": "Free 3D character animation studio for the browser and Windows: posing, auto-rigging, animation from video, and export to Blender, Godot, Unity and Unreal",

@@ -1,5 +1,19 @@
 # Changes
 
+## 1.0.0, 2026-12-28
+
+The first full release. The app works as in 0.4.3, so projects, saved animations and settings stay as they are.
+
+- **On Windows:** download `Limber-Setup.exe` below and open it. Windows may warn about an unknown publisher, because the installer is not signed: choose **More info**, then **Run anyway**. Limber 0.4 finds this version by itself.
+- **On a Mac or Linux:** [open Limber in Chrome, Edge or Brave](https://md8-habibullah.github.io/limber-animation-studio/). There is nothing to install.
+- **For AI apps:** `limber.mcpb` is for the Claude desktop app, and `limber-ai.zip` is for the others. The [manual](https://github.com/md8-habibullah/limber-animation-studio/blob/main/docs/manual/ai.md) shows each step.
+- Yousuf Abdullah, whose idea Limber was, is named as collaborator.
+
+Good to know.
+
+- Exports are opened in Blender and Godot by a test. They have not been tried in Unity, Unreal or Maya yet.
+- Movement read from a video is a beginning that needs some work by hand.
+
 ## 0.4.3, 2026-12-28
 
 Help for newcomers.
