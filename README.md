@@ -176,4 +176,4 @@ Limber's code is free to use under the [MIT licence](LICENSE).
 
 The characters and animations are by [Quaternius](https://quaternius.com), free to use under CC0. See [their credits](public/library/CREDITS.md). Limber is built with [three.js](https://threejs.org) and [Rapier](https://rapier.rs). Videos are read with [MediaPipe](https://ai.google.dev/edge/mediapipe) and its models, under the Apache licence 2.0. The licences of all bundled software and fonts are in [public/licenses.txt](public/licenses.txt) and [bridge/licenses.txt](bridge/licenses.txt).
 
-Built by [MD. Habibullah Sharif](https://habibullah.dev).
+Built by [MD. Habibullah Sharif](https://habibullah.dev), in collaboration with Yousuf Abdullah, whose idea it was.

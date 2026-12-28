@@ -7,6 +7,9 @@
   "keywords": ["3d-animation", "character-animation", "auto-rigging", "retargeting", "motion-capture", "fbx", "glb", "threejs", "mcp", "gamedev"],
   "license": "MIT",
   "author": "MD. Habibullah Sharif (https://habibullah.dev)",
+  "contributors": [
+    "Yousuf Abdullah"
+  ],
   "repository": {
     "type": "git",
     "url": "git+https://github.com/md8-habibullah/limber-animation-studio.git"

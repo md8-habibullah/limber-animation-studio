@@ -21,4 +21,4 @@ Limber brings in characters with a skeleton, gives a skeleton to those without o
 - [Source code](https://github.com/md8-habibullah/limber-animation-studio), MIT licence
 - [Changes](https://github.com/md8-habibullah/limber-animation-studio/blob/main/CHANGELOG.md)
 - [Privacy](https://github.com/md8-habibullah/limber-animation-studio/blob/main/PRIVACY.md)
-- Built by [MD. Habibullah Sharif](https://habibullah.dev)
+- Built by [MD. Habibullah Sharif](https://habibullah.dev), in collaboration with Yousuf Abdullah, whose idea it was
