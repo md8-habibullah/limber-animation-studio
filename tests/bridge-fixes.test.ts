@@ -175,3 +175,35 @@ describe("a file that Windows still holds", () => {
     expect(() => patiently(linux.move, "linux")).toThrow("EPERM");
   });
 });
+
+describe("a hidden app that starts slowly", () => {
+  const slow = async () => {
+    const { set, engine } = setOf();
+    const seen = { starts: 0, stops: 0 };
+    engine.start = async () => { seen.starts++; };
+    engine.stop = async () => { seen.stops++; engine.onquit(); };
+    const quick = { ...set, patience: 200 };
+    return { set: quick, engine, seen, hub: await begin(quick) };
+  };
+  it("goes on starting, and does the work when it is asked again", async () => {
+    const { set, hub, seen } = await slow();
+    await expect(hub.run(job("get_state"))).rejects.toThrow(/still starting.*Ask for the same again/);
+    expect(seen.stops).toBe(0);
+    await page(hub, set, "h", async (run, post) => { await post(`answer?run=${run.id}`, done("here it is")); }, "&hidden=mine");
+    expect((await hub.run(job("get_state"))).text).toBe("here it is");
+    expect(seen.stops).toBe(0);
+  });
+  it("is given up when it never comes, and can be started anew", async () => {
+    const { hub, seen } = await slow();
+    for (let n = 0; n < 2; n++) await expect(hub.run(job("get_state"))).rejects.toThrow("still starting");
+    await expect(hub.run(job("get_state"))).rejects.toThrow("Limber could not start hidden. Ask the user to open Limber");
+    expect(seen.stops).toBe(1);
+    await expect(hub.run(job("get_state"))).rejects.toThrow("still starting");
+  });
+  it("is not said to be starting when it has crashed", async () => {
+    const { hub, engine } = await slow();
+    const asked = hub.run(job("get_state"));
+    setTimeout(() => engine.onquit(), 60);
+    await expect(asked).rejects.toThrow("could not start hidden");
+  });
+});

@@ -134,6 +134,8 @@ use: try {
   // While it is closed, the same program works out of sight, and it is all there when the person comes back.
   ai1 = await asAi("claude-code");
   r = await ai1.call("get_state");
+  // On a slow computer it says that it is still starting, and an AI app asks again.
+  for (let n = 1; n < PATIENCE && /still starting/.test(r.text); n++) r = await ai1.call("get_state");
   check("works out of sight while it is closed", /Hero/.test(r.text), r.text);
   r = await ai1.call("open_animation", { animation: "Dance_Loop" });
   r = await ai1.call("export", { for: "video", file: "dance", width: 320 });

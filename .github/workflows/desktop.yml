@@ -18,8 +18,10 @@ jobs:
     uses: ./.github/workflows/apps.yml
 
   # The very file that people download for Intel Macs, on an Apple chip that has to translate all of it, which is slow.
-  # It tells more about that than about a real Intel Mac, so a release does not wait for it.
+  # It tells more about that than about a real Intel Mac and takes 20 minutes, so it runs only when somebody starts this by hand:
+  # Actions, Desktop apps, Run workflow.
   mac-intel-in-use:
+    if: github.event_name == 'workflow_dispatch'
     needs: apps
     runs-on: macos-latest
     timeout-minutes: 40

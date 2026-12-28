@@ -45,6 +45,8 @@ export interface HubSet {
   readonly program: string;
   /** Answers AI apps that connect to an address. */
   readonly mcp?: (request: Request) => Promise<Response>;
+  /** Milliseconds one question waits for the hidden app to start. */
+  readonly patience?: number;
   readonly say: (text: string) => void;
 }
 
@@ -69,13 +71,15 @@ export class Hub implements Runner {
   private left = 0;
   private arrival: (() => void)[] = [];
   private closing = false;
+  /** Since when the hidden app is starting, or 0. */
+  private starting = 0;
   port = 0;
 
   constructor(private readonly set: HubSet) {
     this.server = createServer((q, a) => void this.answer(q, a));
     this.server.keepAliveTimeout = 65_000;
     this.server.requestTimeout = 0;
-    set.engine.onquit = () => { for (const g of [...this.guests]) if (g.hidden) this.part(g); };
+    set.engine.onquit = () => { this.starting = 0; for (const g of [...this.guests]) if (g.hidden) this.part(g); };
   }
 
   /** Begins to listen, or says that the port is taken. */
@@ -137,7 +141,15 @@ export class Hub implements Runner {
       if (!this.set.app) throw new Error("Limber is not open, and this program came without a copy of it to run hidden. Ask the user to open Limber and to connect it with its AI button.");
       job.progress?.(0, "Starting Limber, hidden");
       await this.set.engine.start(this.address);
-      if (!await this.wait(() => Boolean(hidden() ?? open()), 90_000)) { await this.set.engine.stop(); throw new Error("Limber did not start hidden within a minute and a half. Ask the user to open Limber and to connect it with its AI button."); }
+      this.starting ||= Date.now();
+      const patience = this.set.patience ?? 90_000;
+      if (!await this.wait(() => Boolean(hidden() ?? open()), patience)) {
+        // A slow computer needs longer than one question can wait. The start goes on, and the next question finds it further.
+        if (this.starting && Date.now() - this.starting < patience * 2.5) throw new Error("Limber is still starting, hidden. This computer needs longer for it, and it goes on by itself. Ask for the same again now.");
+        await this.set.engine.stop();
+        throw new Error("Limber could not start hidden. Ask the user to open Limber and to connect it with its AI button.");
+      }
+      this.starting = 0;
     }
     return open() ?? hidden()!;
   }

@@ -1,5 +1,10 @@
 # Changes
 
+## Next, not released yet
+
+- On a very slow computer, an AI app that works while Limber is closed no longer stops the start after a minute and a half. Limber goes on starting and tells the AI app to ask again.
+- The app for Intel Macs was used in full on a Mac with an Apple chip, which translates it. All of the studio worked there. A real Intel Mac has still not been tried.
+
 ## 1.1.1, 2026-12-28
 
 Limber for Mac and Linux, and a welcome for everyone who is new. Version 1.1.0 was held back by a test, so all of it comes with this one.
