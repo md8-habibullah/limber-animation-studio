@@ -136,9 +136,4 @@ export async function zipOf(files: Readonly<Record<string, Blob | Uint8Array>>):
   for (const [name, data] of Object.entries(files)) all[name] = data instanceof Blob ? [new Uint8Array(await data.arrayBuffer()), { level: 0 }] : data;
   return new Blob([zipSync(all) as BlobPart], { type: "application/zip" });
 }
-export function saveFile(data: Blob, name: string): void {
-  const url = URL.createObjectURL(data);
-  h("a", { href: url, download: name }).click();
-  setTimeout(() => URL.revokeObjectURL(url), 10_000);
-}
-export const fileName = (name: string) => name.trim().replace(/[^\w-]+/g, "_").replace(/^_+|_+$/g, "") || "animation";
+

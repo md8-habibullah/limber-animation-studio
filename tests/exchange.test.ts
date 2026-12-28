@@ -61,6 +61,15 @@ describe("files", () => {
     expect(gap(back, motionFromClip(group.animations[0]!, back), 0.01)).toBeLessThan(0.002);
   });
 
+  it("says in an FBX that the body faces the front, as other programs do", async () => {
+    // three.js does not look at this, so a mistake here only shows in Blender, Unity and Unreal.
+    const bytes = await exportFbx(model, source, [idle], { mesh: false });
+    const text = new TextDecoder("latin1").decode(bytes);
+    // A name, then "int", "Integer" and an empty text, each with its length before it, and then the number.
+    const said = (name: string) => new DataView(bytes.buffer, bytes.byteOffset).getInt32(text.indexOf(`S${String.fromCharCode(name.length)}\0\0\0${name}S`) + 5 + name.length + 26, true);
+    expect(["UpAxis", "UpAxisSign", "FrontAxis", "FrontAxisSign", "CoordAxis", "CoordAxisSign"].map(said)).toEqual([1, 1, 2, 1, 0, 1]);
+  });
+
   it("leaves the mesh out when asked, and the shown pose as it was", async () => {
     const shown = sampleMotion(idle, 40, new Pose(source.rig));
     shown.applyTo(source);

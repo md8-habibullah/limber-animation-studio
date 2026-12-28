@@ -14,7 +14,7 @@ import { Line } from "../bridge/line";
 import { readArguments } from "../bridge/main";
 import { Shelf } from "../bridge/shelf";
 import { appName, makeServer, OTHERS, TOOLS } from "../bridge/tools";
-import { helloWord, listen, type News, pack, proofOf, unpack } from "../bridge/wire";
+import { DESKTOP, helloWord, listen, type News, pack, proofOf, unpack } from "../bridge/wire";
 import { checked, type Schema } from "../src/commands/fields";
 import { BODY_PARTS, type CommandName, infoOf, NAMES, schemaOf } from "../src/commands/list";
 
@@ -81,6 +81,22 @@ describe("the folders an AI app may use", () => {
   it("keeps the ending that fits the file, whatever was asked for", async () => {
     const { folders } = set();
     for (const [asked, name] of [["run.bat", "run.bat.glb"], ["models/", "a.glb"], [".bashrc", "_.bashrc.glb"], ["con", "_con.glb"], ["what?.glb", "what_.glb"]] as const) expect((await folders.write("a.glb", bytes("x"), asked)).split(/[\\/]/).at(-1), asked).toBe(name);
+  });
+  it("puts files that belong together into a new folder, inside the allowed one", async () => {
+    const { outer, inner, folders } = set();
+    const files = [{ path: "Walk.fbx", data: bytes("w") }, { path: "Editor/LimberImport.cs", data: bytes("c") }];
+    const under = (p: string) => p.slice(folders.all[0]!.length + 1).replaceAll("\\", "/");
+    const first = await folders.writeAll("Walk_for_unity", files);
+    expect([first.folder, ...first.written].map(under)).toEqual(["Walk_for_unity", "Walk_for_unity/Walk.fbx", "Walk_for_unity/Editor/LimberImport.cs"]);
+    expect(under((await folders.writeAll("Walk_for_unity", files)).folder)).toBe("Walk_for_unity 2");
+    // Asked for by a file's name, or by a folder that is there.
+    expect(under((await folders.writeAll("Walk_for_unity", files, "game/hero.fbx")).folder)).toBe("game/hero");
+    expect(under((await folders.writeAll("Walk_for_unity", files, "models/")).folder)).toBe("models/Walk_for_unity");
+    expect(under((await folders.writeAll("Walk_for_unity", files, inner)).folder)).toBe("Walk_for_unity 3");
+    await expect(folders.writeAll("x", files, "../out")).rejects.toThrow(/not in a folder/);
+    const sly = await folders.writeAll("..", [{ path: "../../../evil.txt", data: bytes("e") }, { path: "b.txt", data: bytes("b") }]);
+    for (const at of sly.written) expect(at.startsWith(folders.all[0]!), at).toBe(true);
+    expect(existsSync(join(outer, "evil.txt"))).toBe(false);
   });
   it("cleans names no system would take", () => {
     expect(cleanName("a:b*c?.fbx")).toBe("a_b_c_.fbx");
@@ -337,6 +353,19 @@ describe("the meeting point", () => {
     expect((await from("null")).status).toBe(403);
     const known = await from(SITE);
     expect([known.status, known.headers["access-control-allow-origin"]]).toEqual([200, SITE]);
+  });
+  it("knows the desktop app, which is no AI app itself", async () => {
+    const { hub, set } = await begin();
+    const key = `Bearer ${set.home.key(`page ${DESKTOP}`)}`;
+    expect((await ask(hub.port, "/limber/stage", { headers: { origin: DESKTOP, authorization: key } })).status).toBe(404);
+    expect((await ask(hub.port, "/limber/stage", { headers: { origin: DESKTOP, authorization: `Bearer ${set.home.key(`page ${SITE}`)}` } })).status).toBe(401);
+    // It waits here for work without being counted among the AI apps, as an AI app's program is.
+    const stay = (word: string) => fetch(`http://127.0.0.1:${hub.port}/limber/stay?${word}`, { headers: { authorization: `Bearer ${set.home.key("program")}` } });
+    const [quiet, loud] = [await stay("quiet=1"), await stay("by=Cursor")];
+    const { news, leave } = await page(hub.port, set.home.key(`page ${DESKTOP}`), DESKTOP, () => {});
+    await expect.poll(() => news[0]).toMatchObject({ type: "hello", apps: ["Cursor"] });
+    leave();
+    await Promise.all([quiet.body!.cancel(), loud.body!.cancel()]);
   });
   it("proves itself for its own port only, so nobody can pass its answer on as their own", async () => {
     const { hub, set } = await begin();

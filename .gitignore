@@ -8,4 +8,9 @@ look/
 .DS_Store
 Thumbs.db
 dist-bridge/
+dist-desktop/
 release/
+engine-files/
+tools/engines/godot/files/
+tools/engines/godot/.godot/
+*.gd.uid

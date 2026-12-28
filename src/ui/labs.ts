@@ -8,10 +8,12 @@ import { inPlace } from "../core/retarget";
 import { Director } from "../labs/director";
 import { MOVES } from "../labs/recipes";
 import { planSheet } from "../labs/sprites";
+import { fileName } from "../labs/targets";
 import { check, filesButton, h, percent, pick, slider } from "./dom";
 import type { Hands } from "./hands";
 import { verdict } from "./panels";
-import { drawSheet, fileName, saveFile, sheetFile } from "./photo";
+import { saveFile } from "./computer";
+import { drawSheet, sheetFile } from "./photo";
 import type { Grip, Studio } from "./studio";
 import type { Viewport } from "./viewport";
 
@@ -64,9 +66,9 @@ export function spritePanel(studio: Studio, view: Viewport): HTMLElement {
       measure();
     }
   }) }, "Draw the sheet");
-  result.append(small, whole, h("button", { onclick: () => void studio.attempt(() => {
-    saveFile(sheet!.file, `${sheet!.name}.zip`);
-    studio.say(`Saved ${sheet!.name}.zip with the sheet and its frame list.`);
+  result.append(small, whole, h("button", { onclick: () => void studio.attempt(async () => {
+    const as = await saveFile(sheet!.file, `${sheet!.name}.zip`);
+    if (as) studio.say(`Saved ${as} with the sheet and its frame list.`);
   }) }, "Save sheet and frame list"));
   const panel = h("div", { class: "tool" }, h("h2", {}, "Turn it into sprites"), h("p", { class: "hint" }, "He plays on the spot, seen by one still camera. Each direction gets a row."),
     pick("Directions", [["1", "1, facing the camera"], ["4", "4"], ["8", "8"], ["16", "16"]], "8", (v) => { set.directions = Number(v); measure(); }),
@@ -131,6 +133,7 @@ export function weaponPanel(studio: Studio, view: Viewport, hands: Hands): HTMLE
       slider({ label: "Closed fingers", min: 0, max: 1, step: 0.05, value: held.closed, show: percent, onmove: (closed) => change("Close the fingers", hands.with(side, held.kind, { closed }), "grip") }),
       h("details", {}, h("summary", {}, "Adjust the grip"), h("div", { class: "tool-part" },
         ...["Sideways", "Along the grip", "Forward"].map((label, k) => slider({ label, min: -0.3, max: 0.3, step: 0.005, value: held.offset.move[k]!, show: (v) => `${(v * 100).toFixed(1)} cm`, onmove: (v) => nudge("move", k, v) })),
+        slider({ label: "Size", min: 0.3, max: 3, step: 0.01, value: held.offset.size ?? 1, show: percent, onmove: (size) => { const n = studio.held[side]!; change("Size of a thing", hands.with(side, n.kind, { offset: { ...n.offset, size } }), "size"); } }),
         ...["Tip", "Twist", "Roll"].map((label, k) => slider({ label, min: -180, max: 180, step: 1, value: held.offset.turn[k]!, show: (v) => `${v}°`, onmove: (v) => nudge("turn", k, v) })))));
     place.querySelector("input")!.disabled = !second;
   };

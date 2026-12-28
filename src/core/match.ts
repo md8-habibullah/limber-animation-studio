@@ -50,7 +50,8 @@ function wordOf(name: string): Word | null {
     else if (!FILLER.has(bit)) words.push(bit);
   }
   if (words[0] === "neck") return { side, word: "neck", n: Math.max(n, 0) };
-  if (words.some((w) => HELPER.test(w))) return null;
+  // Only a thumb has no other bone before its first one.
+  if (words.some((w) => HELPER.test(w) && !(w === "metacarpal" && words.includes("thumb")))) return null;
   let word = words.join("");
   // Some join the side to the name with nothing between them, as in "rhand".
   if (!side && !KNOWN.has(word)) {
@@ -60,7 +61,7 @@ function wordOf(name: string): Word | null {
   return { side, word, n };
 }
 
-const FINGER = /^(?:hand)?(?:f|finger)?(thumb|index|middle|mid|ring|pinky|pinkie|little|small)(?:finger)?(proximal|intermediate|distal)?$/;
+const FINGER = /^(?:hand)?(?:f|finger)?(thumb|index|middle|mid|ring|pinky|pinkie|little|small)(?:finger)?(metacarpal|proximal|intermediate|distal)?$/;
 const SAME: Record<string, string> = { mid: "middle", little: "pinky", pinkie: "pinky", small: "pinky" };
 
 /** Sketchfab ends every bone's name in a running number, which would read as part of it. */
@@ -75,17 +76,19 @@ function byName(rig: Rig): Found {
   const out: Found = new Map();
   const seen = new Map<string, { bone: number; n: number }>();
   const fingers = new Map<string, { bone: number; n: number }[]>();
+  const spine: { bone: number; n: number }[] = [];
   plainNames(rig).forEach((name, bone) => {
     const w = wordOf(name);
     if (!w) return;
     const finger = FINGER.exec(w.word);
     if (finger && w.side) {
       const key = `${SAME[finger[1]!] ?? finger[1]!}_${w.side}`;
-      const n = finger[2] ? ["proximal", "intermediate", "distal"].indexOf(finger[2]) + 1 : Math.max(w.n, 0);
+      const n = finger[2] ? ["metacarpal", "proximal", "intermediate", "distal"].indexOf(finger[2]) : Math.max(w.n, 0);
       fingers.set(key, [...(fingers.get(key) ?? []), { bone, n }]);
       return;
     }
     const key = w.side ? `${w.word}_${w.side}` : w.word;
+    if (key === "spine") spine.push({ bone, n: w.n });
     // Later pieces of a bone that was cut in two carry a number.
     const was = seen.get(key);
     if (!was || w.n < was.n) seen.set(key, { bone, n: w.n });
@@ -123,6 +126,13 @@ function byName(rig: Rig): Found {
       const from = all.length > 3 && all[0]!.n === 0 ? 1 : 0;
       all.slice(from, from + 3).forEach(({ bone }, i) => put(`${f}${i + 1}_${s}`, bone));
     }
+  }
+  // Blender's Rigify calls everything from the hips to the head the spine. What goes on above the shoulders is neck and head.
+  const collar = out.get("clavicle_l") ?? out.get("upperarm_l");
+  if (!out.has("head") && collar !== undefined) {
+    const above = spine.sort((a, b) => a.n - b.n).filter(({ bone }) => bone !== rig.bones[collar]!.parent && rig.isUnder(bone, rig.bones[collar]!.parent));
+    if (above.length) put("head", above.at(-1)!.bone);
+    if (above.length > 1) put("neck", above[0]!.bone);
   }
   return out;
 }

@@ -6,7 +6,8 @@ Bringing in a character with or without a skeleton, checking it, and putting rig
 
 - GLB, glTF, FBX, VRM and DAE can hold a skeleton. OBJ cannot. BVH and VRMA hold only animations.
 - Give the ZIP or the whole folder if there is one, so the pictures of the skin come along. For a large pack, use `only` with a word from the name.
-- Limber cannot open `.blend`, `.ma`, `.max`, `.uasset` or `.unitypackage`. Ask the user to export FBX or GLB from that program.
+- `.blend` files open when Blender is installed on the user's computer, which takes a few seconds. Rigs for animators, such as Rigify's, lose their steering bones on the way.
+- Limber cannot open `.ma`, `.max`, `.uasset` or `.unitypackage`. Ask the user to export FBX or GLB from that program.
 
 ## With a skeleton
 
@@ -25,7 +26,7 @@ Limber stands it up, finds the joints and binds the skin. This can take up to ha
 3. Open `Walk_Loop`, take a picture with `count: 4`, then something wide such as a dance. Look at armpits and hips: skin that tears or folds there means a joint is out of place.
 4. Tell the user which joints Limber was not sure about.
 
-It works for bodies with two arms and two legs. For a horse, dog, cat, deer or bear, `make_animal` builds one. Other shapes cannot be given a skeleton.
+It works for bodies with two arms and two legs. For a model of an animal on four legs, use `import_files` with `as: "four_legged_model"`, or `move_joints` with `four_legs` when it is already in. It gets a walk, a trot and a gallop, kept in My animations. If it looks the wrong way in the picture, use `quarter_turns`. When the user has no model, `make_animal` builds a horse, dog, cat, deer or bear. Other shapes cannot be given a skeleton.
 
 A model works best with arms away from the body and legs apart.
 

@@ -1,16 +1,12 @@
 import { existsSync, readFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { createMcpHandler } from "@modelcontextprotocol/server";
 import { serveStdio } from "@modelcontextprotocol/server/stdio";
-import { Engine } from "./engine";
 import { Folders } from "./folders";
 import { Guide } from "./guide";
 import { Home, homeOf } from "./home";
-import type { HubSet } from "./hub";
-import { Line } from "./line";
-import { Shelf } from "./shelf";
-import { makeServer, type ToolSet } from "./tools";
+import { makeProgram } from "./program";
+import { makeServer } from "./tools";
 
 /* The program AI apps start. It speaks MCP over its standard input and output. */
 
@@ -28,6 +24,7 @@ const HELP = `Limber's program for AI apps
   --version, --help
 
   LIMBER_BROWSER             Path of the browser that runs Limber hidden. Otherwise Edge, Chrome, Brave or Chromium is found.
+  LIMBER_BLENDER             Path of Blender, for opening .blend files. Otherwise it is looked for.
   LIMBER_HOME                Limber's own folder. Otherwise %APPDATA%\\Limber on Windows, and ~/.limber elsewhere.`;
 
 export interface Asked { command: "mcp" | "open" | "serve" | "help" | "version"; folders: string[]; overwrite: boolean | null; simple: boolean; rest: number }
@@ -68,14 +65,10 @@ async function main(): Promise<void> {
   const chosen = [...asked.folders, ...(home.settings.folders ?? [])];
   const folders = new Folders(chosen.length ? chosen : ["~/Limber"], asked.overwrite ?? home.settings.overwrite ?? false);
   const page = beside("app", "../dist");
-  let tools: ToolSet | null = null;
-  const handler = createMcpHandler(() => makeServer(tools!), { legacy: "stateless", onerror: (e) => say(e.message) });
-  const set: HubSet = {
-    home, version, folders: folders.all, program: fileURLToPath(import.meta.url), say, shelf: new Shelf(join(home.folder, "shelf")), engine: new Engine(join(home.folder, "browser"), asked.rest * 60_000, say),
-    app: page && existsSync(join(page, "index.html")) ? page : null, mcp: (request) => handler.fetch(request),
-  };
-  const line = new Line(set);
-  tools = { runner: line, folders, guide: new Guide(beside("skills/limber", "../skills/limber")), version, simple: asked.simple };
+  const { line, tools } = makeProgram({
+    home, folders, version, say, guide: new Guide(beside("skills/limber", "../skills/limber")), program: fileURLToPath(import.meta.url),
+    app: page && existsSync(join(page, "index.html")) ? page : null, simple: asked.simple, rest: asked.rest * 60_000,
+  });
 
   let ending = false;
   const end = async (code = 0) => {
@@ -90,7 +83,7 @@ async function main(): Promise<void> {
   if (process.platform !== "win32") process.on("SIGHUP", () => void end());
 
   if (asked.command === "mcp") {
-    serveStdio(() => makeServer(tools!), { onerror: (e) => say(e.message) });
+    serveStdio(() => makeServer(tools), { onerror: (e) => say(e.message) });
     // The AI app closes this stream when it is done with us.
     process.stdin.on("end", () => void end());
     process.stdin.on("close", () => void end());

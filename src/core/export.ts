@@ -4,6 +4,7 @@ import {
 } from "three";
 import { GLTFExporter } from "three/addons/exporters/GLTFExporter.js";
 import { clone as cloneModel } from "three/addons/utils/SkeletonUtils.js";
+import { packGlb } from "./glb";
 import { clipFromMotion, type Motion } from "./motion";
 import { Pose } from "./pose";
 import { readRig, type RigSource } from "./rig";
@@ -105,13 +106,47 @@ function plain(copy: Object3D): void {
 export interface ExportOptions {
   /** Off: the skeleton and animations alone. */
   readonly mesh: boolean;
+  /** What the bones are called in the file, in the order of the rig. As they are if left out. */
+  readonly names?: readonly string[] | undefined;
+}
+
+/** Gives the bones of a copy their names in the file. Animations find them by id, since a name may hold signs three.js cannot look for. */
+function named(copy: Object3D, names: readonly string[]): (clip: AnimationClip) => AnimationClip {
+  const { objects } = readRig(copy);
+  const ids = new Map(objects.map((o) => [o.name, o.uuid]));
+  copy.traverse((o) => { if ((o as Mesh).isMesh && !ids.has(o.name)) ids.set(o.name, o.uuid); });
+  objects.forEach((o, i) => { o.name = names[i]!; });
+  return (clip) => { for (const t of clip.tracks) { const dot = t.name.lastIndexOf("."); t.name = (ids.get(t.name.slice(0, dot)) ?? t.name.slice(0, dot)) + t.name.slice(dot); } return clip; };
 }
 
 export async function exportGlb(model: Object3D, source: RigSource, motions: readonly Motion[], options: ExportOptions): Promise<Uint8Array> {
   const copy = copyIn(model, source, options.mesh);
-  const animations = motions.map((m) => clipFromMotion(m, source));
-  const file = await new GLTFExporter().parseAsync(copy, { binary: true, animations, onlyVisible: false });
-  return new Uint8Array(file as ArrayBuffer);
+  const call = options.names && named(copy, options.names);
+  // Without a body there is nothing that could show the face.
+  const animations = motions.map((m) => clipFromMotion(options.mesh ? m : { ...m, face: undefined }, source)).map((c) => call?.(c) ?? c);
+  const file = new Uint8Array((await new GLTFExporter().parseAsync(copy, { binary: true, animations, onlyVisible: false })) as ArrayBuffer);
+  return options.mesh ? file : withSkin(file, copy);
+}
+
+/** Programs only take nodes for bones when a skin says so. Without a body there is none, so one is added that nothing uses. */
+function withSkin(file: Uint8Array, copy: Object3D): Uint8Array {
+  const view = new DataView(file.buffer, file.byteOffset);
+  const long = view.getUint32(12, true);
+  const json = JSON.parse(new TextDecoder().decode(file.subarray(20, 20 + long))) as { nodes?: { name?: string }[]; skins?: object[]; accessors?: object[]; bufferViews?: object[]; buffers?: { byteLength: number }[] };
+  const { objects } = readRig(copy);
+  const joints = objects.map((o) => json.nodes?.findIndex((n) => n.name === o.name) ?? -1);
+  if (json.skins?.length || joints.includes(-1)) return file;
+  const old = 28 + long <= file.length ? file.subarray(28 + long) : new Uint8Array();
+  const binds = new Float32Array(objects.length * 16);
+  objects.forEach((o, i) => o.matrixWorld.clone().invert().toArray(binds, i * 16));
+  const bin = new Uint8Array(old.length + binds.byteLength);
+  bin.set(old);
+  bin.set(new Uint8Array(binds.buffer), old.length);
+  const views = (json.bufferViews ??= []).push({ buffer: 0, byteOffset: old.length, byteLength: binds.byteLength }) - 1;
+  const inverse = (json.accessors ??= []).push({ bufferView: views, componentType: 5126, count: objects.length, type: "MAT4" }) - 1;
+  json.skins = [{ name: "Skeleton", joints, inverseBindMatrices: inverse }];
+  json.buffers = [{ byteLength: bin.length }];
+  return packGlb(json, bin);
 }
 
 export async function exportFbx(model: Object3D, source: RigSource, motions: readonly Motion[], options: ExportOptions): Promise<Uint8Array> {
@@ -119,13 +154,15 @@ export async function exportFbx(model: Object3D, source: RigSource, motions: rea
   plain(copy);
   // The bones hang differently now, so their values are worked out for the copy.
   const own = readRig(copy);
+  const call = options.names && named(copy, options.names);
   const animations = motions.map((m): AnimationClip => {
     const clip = clipFromMotion(m, own);
     clip.tracks = clip.tracks.map((t) =>
       t.name.endsWith(".position") ? new VectorKeyframeTrack(t.name, t.times, t.values.map((v) => v * CENTIMETRES)) : t);
-    return clip;
+    return call?.(clip) ?? clip;
   });
   return new FBXExporter().parseAsync(copy, {
-    axisUp: "Y", axisForward: "Z", unitScale: 1, fps: motions[0]?.fps ?? 30, animations, creator: "Limber",
+    // The exporter counts "forward" as the way a viewer looks, so this is a body that faces +Z, as in files from Mixamo and Maya.
+    axisUp: "Y", axisForward: "-Z", unitScale: 1, fps: motions[0]?.fps ?? 30, animations, creator: "Limber",
   });
 }

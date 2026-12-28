@@ -27,6 +27,12 @@ export class Humanoid {
     return this.parts.get(part) ?? -1;
   }
 
+  /** Every part that has a bone, with that bone. */
+  *pairs(): Generator<[part: string, bone: number]> {
+    yield* this.parts;
+    for (const [i, bone] of this.spine.entries()) yield [`spine${i + 1}`, bone];
+  }
+
   need(part: string): number {
     const i = this.find(part);
     if (i < 0) throw new Error(`Could not find this part in the skeleton: ${partLabel(part)}.`);

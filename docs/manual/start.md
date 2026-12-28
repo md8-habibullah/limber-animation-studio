@@ -2,9 +2,42 @@
 
 [Manual](README.md) / Install and start
 
+There are three ways. All of them have the same tools.
+
+| Way | Choose it when |
+|---|---|
+| [The Windows app](#the-windows-app) | You use Windows. It is the easiest, works without internet, and opens Blender's files. |
+| [In your browser](#in-your-browser) | You want to look at it first, or you use a Mac or Linux |
+| [From its files](#from-its-files) | You want to change Limber itself |
+
+## The Windows app
+
+**You need:** Windows 10 or 11, 64-bit, and 500 MB of free space. Nothing else has to be installed.
+
+1. Download [Limber-Setup.exe](https://github.com/md8-habibullah/limber-animation-studio/releases/latest/download/Limber-Setup.exe).
+2. Open it. Windows may show a blue box, "Windows protected your PC". Choose **More info**, then **Run anyway**. Windows shows this for every program whose maker has not paid for a signature, and Limber's has not.
+3. Wait until Limber opens. It is on your desktop and in the start menu from now on.
+
+Good to know:
+
+- It installs for you alone, so it needs no administrator.
+- Your work is stored by itself, a moment after each change. After a crash or a power cut, Limber opens as it was.
+- A double-click on a `.limber` project file opens it.
+- Files from Blender (`.blend`) open directly, if Blender is installed on the same computer.
+- **To update,** press **Ctrl+K**, type *new version* and press Enter. Limber looks for one only when you ask, and it never goes to the internet otherwise.
+- **To remove it,** use *Installed apps* in the settings of Windows. What you made stays in `%APPDATA%\Limber`. Delete that folder too if you want it gone.
+
+## In your browser
+
+**You need:** a current Chrome, Edge or Brave.
+
+Open [md8-habibullah.github.io/limber-animation-studio](https://md8-habibullah.github.io/limber-animation-studio/). There is nothing to install, and your files stay on your computer. What you make is kept in this browser, at this address.
+
+## From its files
+
 **You need:** Windows, macOS or Linux, a current Chrome, Edge or Brave, and the internet for the first time only.
 
-## Install it once
+Once:
 
 1. Go to [nodejs.org](https://nodejs.org), download the version marked **LTS** and install it. Keep all its settings as they are.
 2. Go to [Limber's page](https://github.com/md8-habibullah/limber-animation-studio). Choose the green **Code** button, then **Download ZIP**.
@@ -17,7 +50,7 @@
    npm install
    ```
 
-## Start it each time
+Each time:
 
 1. Open a terminal in the folder, as in step 5 above.
 2. Type this and press Enter:
@@ -36,18 +69,22 @@ Leave the terminal open while you work. To stop Limber, press Ctrl+C in it.
 
 | | Part | For |
 |---|---|---|
-| 1 | Tabs | Each tab is a set of tools. **Pose** is the one to begin with. |
-| 2 | Library | Ready animations. Beside it are **My animations**, for what you saved, and **Characters**. |
+| 1 | Tools | Each icon opens a set of tools. **Pose** is the one to begin with. |
+| 2 | Library | Ready animations. Beside it are **My animations** for what you saved, **Poses** and **Characters**. |
 | 3 | Stage | Your character. Drag beside it to look around it, and turn the wheel to come closer. |
 | 4 | Timeline | The frames of the animation from left to right. The red line is the frame you see. |
-| 5 | Tools | The settings of the tab you are in. |
+| 5 | Settings | What the tool you chose can do. |
 | 6 | Export | Saves the result for a game engine, a 3D program or as a video. |
+
+It looks like a lot? Press **Simple** at the top. It hides what you don't need in the beginning. [Finding your way around the screen](screen.md) explains the rest.
 
 ## If it doesn't start
 
 | You see | Do this |
 |---|---|
-| `npm` is not recognized | Install Node.js (step 1 at the top), then open a **new** terminal |
+| "Windows protected your PC" | Choose **More info**, then **Run anyway** |
+| Your virus scanner holds the installer back | Allow it, or use Limber in your browser. Scanners distrust new programs without a signature. |
+| `npm` is not recognized | Install Node.js, then open a **new** terminal |
 | Running scripts is disabled | You are in PowerShell. Use `cmd` as in step 5. |
 | Port 5190 is already in use | Limber is already running in another terminal. Use that one, or close it first. |
 

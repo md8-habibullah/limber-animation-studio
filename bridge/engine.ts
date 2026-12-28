@@ -25,6 +25,12 @@ export function browsers(env: NodeJS.ProcessEnv = process.env, platform: string 
 }
 const runs = (path: string) => { try { accessSync(path, process.platform === "win32" ? constants.F_OK : constants.X_OK); return true; } catch { return false; } };
 
+/** The desktop app brings its own browser: itself. AI apps start it as plain Node, and this starts it as the app again. */
+const OWN = process.versions.electron && process.env.ELECTRON_RUN_AS_NODE && !process.env.LIMBER_BROWSER ? process.execPath : null;
+const ownArgs = (address: string) => [...(process.env.LIMBER_DESKTOP ? [process.env.LIMBER_DESKTOP] : []), `--hidden-page=${address}`];
+/** The desktop app without the word that makes it plain Node. */
+const asApp = (): NodeJS.ProcessEnv => { const { ELECTRON_RUN_AS_NODE: _, ...env } = process.env; return env; };
+
 const FLAGS = [
   "--headless=new", "--no-first-run", "--no-default-browser-check", "--disable-extensions", "--disable-sync", "--disable-component-update", "--disable-background-networking", "--disable-default-apps",
   "--disable-background-timer-throttling", "--disable-renderer-backgrounding", "--disable-backgrounding-occluded-windows", "--mute-audio", "--window-size=1280,800",
@@ -47,7 +53,7 @@ export class Engine {
 
   async start(address: string): Promise<void> {
     if (this.child) return;
-    const program = browsers().find(runs);
+    const program = OWN ?? browsers().find(runs);
     if (!program) throw new Error("To work while Limber is closed, it needs Chrome, Edge, Brave or Chromium on this computer, and none was found. Ask the user to open Limber and to connect it with its AI button, or to set LIMBER_BROWSER to the path of their browser.");
     for (let tries = 0; ; tries++) {
       const token = randomBytes(16).toString("hex");
@@ -55,11 +61,12 @@ export class Engine {
       // A browser that did not end yet still holds the folder. Another one is taken then.
       const folder = tries < 2 ? this.folder : `${this.folder}-${process.pid}`;
       // The browser closes by itself when the pipes to this program break, so a crash here leaves nothing behind.
-      const child = spawn(program, [...FLAGS, `--user-data-dir=${folder}`, "--remote-debugging-pipe", `${address}/#hidden=${token}`], { stdio: ["ignore", "ignore", "pipe", "pipe", "pipe"], windowsHide: true });
+      const child = OWN ? spawn(OWN, ownArgs(`${address}/#hidden=${token}`), { stdio: ["ignore", "ignore", "pipe"], windowsHide: true, env: asApp() })
+        : spawn(program, [...FLAGS, `--user-data-dir=${folder}`, "--remote-debugging-pipe", `${address}/#hidden=${token}`], { stdio: ["ignore", "ignore", "pipe", "pipe", "pipe"], windowsHide: true });
       let heard = "";
       child.stderr!.on("data", (d: Buffer) => { heard = (heard + String(d)).slice(-2000); });
       for (const pipe of child.stdio.slice(3)) pipe?.on("error", () => {});
-      (child.stdio[4] as NodeJS.ReadableStream | null)?.resume();
+      (child.stdio[4] as NodeJS.ReadableStream | null | undefined)?.resume();
       const early = await new Promise<string | null>((ok) => {
         const timer = setTimeout(() => ok(null), 1200);
         child.once("error", (e) => { clearTimeout(timer); ok(e.message); });
@@ -96,7 +103,7 @@ export class Engine {
     this.token = "";
     clearTimeout(this.idle);
     const gone = new Promise<void>((ok) => child.once("exit", () => ok()));
-    (child.stdio[3] as Writable).write(`${JSON.stringify({ id: 1, method: "Browser.close" })}\0`);
+    if (OWN) child.kill(); else (child.stdio[3] as Writable).write(`${JSON.stringify({ id: 1, method: "Browser.close" })}\0`);
     const late = setTimeout(() => child.kill("SIGKILL"), 4000);
     await gone;
     clearTimeout(late);
@@ -105,9 +112,9 @@ export class Engine {
 
   /** Opens an address in the person's own browser. */
   showPerson(address: string): void {
-    const [program, ...args] = process.env.LIMBER_SHOW ? [process.env.LIMBER_SHOW, address]
+    const [program, ...args] = process.env.LIMBER_SHOW ? [process.env.LIMBER_SHOW, address] : OWN ? [OWN, ...(process.env.LIMBER_DESKTOP ? [process.env.LIMBER_DESKTOP] : []), "--from-ai"]
       : process.platform === "win32" ? ["rundll32", "url.dll,FileProtocolHandler", address] : process.platform === "darwin" ? ["open", address] : ["xdg-open", address];
-    const child = spawn(program!, args, { stdio: "ignore", detached: true, windowsHide: true });
+    const child = spawn(program!, args, { stdio: "ignore", detached: true, windowsHide: true, ...(OWN && { env: asApp() }) });
     child.on("error", (e) => this.say(`Could not open the browser: ${e.message}`));
     child.unref();
   }

@@ -38,3 +38,32 @@ jobs:
         run: |
           gh release view "$TAG" > /dev/null 2>&1 || gh release create "$TAG" --title "Limber ${TAG#v}" --notes-file notes.md --verify-tag
           gh release upload "$TAG" release/limber.mcpb release/limber-ai.zip release/limber-skill.zip --clobber
+
+  # The Windows app, built and tried on a Windows computer, then added to the same release.
+  windows:
+    needs: release
+    runs-on: windows-latest
+    timeout-minutes: 25
+    env:
+      GH_TOKEN: ${{ github.token }}
+      TAG: ${{ github.ref_name }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+          cache: npm
+      - run: npm ci
+      - run: npm ci
+        working-directory: desktop
+      - run: npm run pack
+      - name: The installer, and one of a version that does not exist yet
+        shell: bash
+        run: |
+          mkdir try
+          LIMBER_VERSION=99.0.0 npm run desktop -- installer
+          mv release/Limber-Setup.exe try/newer.exe
+          npm run desktop -- installer
+      - run: npm run try-installer -- release/Limber-Setup.exe try/newer.exe 99.0.0
+      - run: gh release upload "$TAG" release/Limber-Setup.exe --clobber
+        shell: bash

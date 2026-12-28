@@ -1,4 +1,6 @@
+import type { Start } from "../../desktop/said";
 import type { Bridge } from "./bridge";
+import { desktop, saveFile } from "./computer";
 import { h, showBox } from "./dom";
 import type { Studio } from "./studio";
 
@@ -8,22 +10,34 @@ const RELEASES = "https://github.com/md8-habibullah/limber-animation-studio/rele
 const WINDOWS = navigator.userAgent.includes("Windows");
 
 type Step = string | { readonly say: string; readonly copy: string } | Node;
-interface App { readonly id: string; readonly name: string; readonly steps: (path: string) => readonly Step[] }
+interface App { readonly id: string; readonly name: string; readonly steps: (start: Start) => readonly Step[] }
 
 const quoted = (path: string) => (/[\s&()]/.test(path) ? `"${path}"` : path);
-const inJson = (path: string) => JSON.stringify({ mcpServers: { limber: { command: "node", args: [path] } } }, null, 2);
-const NODE = () => h("span", {}, "Install ", h("a", { href: "https://nodejs.org", target: "_blank", rel: "noopener" }, "Node.js"), ", if you do not have it. Take the version marked LTS.");
-const FOLDER = () => h("span", {}, "Download ", h("a", { href: RELEASES, target: "_blank", rel: "noopener" }, "limber-ai.zip"), ", unpack it to a place where it can stay, and write that place in the box above.");
-const JSON_STEPS = (file: string) => (path: string): readonly Step[] => [NODE(), FOLDER(), { say: `Put this in the file ${file}. If the file has other servers in it, add only the part called "limber".`, copy: inJson(path) }];
+const inJson = ({ command, args, env }: Start, more: readonly string[] = []) => JSON.stringify({ mcpServers: { limber: { command, args: [...args, ...more], ...(Object.keys(env).length && { env }) } } }, null, 2);
+/** The words of the start as a terminal takes them, and its settings each after `flag`. */
+const inTerminal = ({ command, args }: Start) => [command, ...args].map(quoted).join(" ");
+const envs = ({ env }: Start, flag: string) => Object.entries(env).map(([k, v]) => `${flag} ${k}=${quoted(v)} `).join("");
+/** What has to be there first. The desktop app has it all inside. */
+const FIRST = (): readonly Step[] => (desktop ? [] : [
+  h("span", {}, "Install ", h("a", { href: "https://nodejs.org", target: "_blank", rel: "noopener" }, "Node.js"), ", if you do not have it. Take the version marked LTS."),
+  h("span", {}, "Download ", h("a", { href: RELEASES, target: "_blank", rel: "noopener" }, "limber-ai.zip"), ", unpack it to a place where it can stay, and write that place in the box above."),
+]);
+const JSON_STEPS = (file: string) => (start: Start): readonly Step[] => [...FIRST(), { say: `Put this in the file ${file}. If the file has other servers in it, add only the part called "limber".`, copy: inJson(start) }];
+/** The extension for Claude: the desktop app makes it itself, and otherwise it is on the project's page. */
+const EXTENSION = () => (desktop ? h("span", {}, h("button", { onclick: async (e: Event) => {
+  const b = e.currentTarget as HTMLButtonElement;
+  const as = await saveFile(await (await fetch("limber.mcpb")).blob(), "limber.mcpb");
+  if (as) b.textContent = `Saved ${as}`;
+} }, "Save limber.mcpb"), " to a place where you find it again.") : h("span", {}, "Download ", h("a", { href: RELEASES, target: "_blank", rel: "noopener" }, "limber.mcpb"), "."));
 
 const APPS: readonly App[] = [
-  { id: "claude", name: "Claude", steps: () => [h("span", {}, "Download ", h("a", { href: RELEASES, target: "_blank", rel: "noopener" }, "limber.mcpb"), "."), "Open the Claude desktop app and go to Settings, Desktop app, and Manage beside Extensions. In older versions it is Settings, Extensions.", "Press Advanced settings, then Install Extension, and choose limber.mcpb.", "Choose the folders where Limber may read and write files, and switch it on.", "Start a new chat and write: What is open in Limber?"] },
-  { id: "claude-code", name: "Claude Code", steps: (path) => [NODE(), FOLDER(), { say: "Run this in a terminal:", copy: `claude mcp add --scope user limber -- node ${quoted(path)}` }, "Start Claude Code again and write: What is open in Limber?"] },
-  { id: "chatgpt", name: "ChatGPT", steps: (path) => [NODE(), FOLDER(), { say: `Add this to the file ${WINDOWS ? "%USERPROFILE%\\.codex\\config.toml" : "~/.codex/config.toml"}. The ChatGPT desktop app and Codex both read it.`, copy: `[mcp_servers.limber]\ncommand = "node"\nargs = [${JSON.stringify(path)}]\nstartup_timeout_sec = 30\ntool_timeout_sec = 600` }, "Start the app again and write: What is open in Limber?"] },
+  { id: "claude", name: "Claude", steps: () => [EXTENSION(), "Open the Claude desktop app and go to Settings, Desktop app, and Manage beside Extensions. In older versions it is Settings, Extensions.", "Press Advanced settings, then Install Extension, and choose limber.mcpb.", "Choose the folders where Limber may read and write files, and switch it on.", "Start a new chat and write: What is open in Limber?"] },
+  { id: "claude-code", name: "Claude Code", steps: (start) => [...FIRST(), { say: "Run this in a terminal:", copy: `claude mcp add ${envs(start, "--env")}--scope user limber -- ${inTerminal(start)}` }, "Start Claude Code again and write: What is open in Limber?"] },
+  { id: "chatgpt", name: "ChatGPT", steps: (start) => [...FIRST(), { say: `Add this to the file ${WINDOWS ? "%USERPROFILE%\\.codex\\config.toml" : "~/.codex/config.toml"}. The ChatGPT desktop app and Codex both read it.`, copy: `[mcp_servers.limber]\ncommand = ${JSON.stringify(start.command)}\nargs = ${JSON.stringify(start.args)}\nstartup_timeout_sec = 30\ntool_timeout_sec = 600${Object.keys(start.env).length ? `\n\n[mcp_servers.limber.env]\n${Object.entries(start.env).map(([k, v]) => `${k} = ${JSON.stringify(v)}`).join("\n")}` : ""}` }, "Start the app again and write: What is open in Limber?"] },
   { id: "cursor", name: "Cursor", steps: JSON_STEPS(WINDOWS ? "%USERPROFILE%\\.cursor\\mcp.json" : "~/.cursor/mcp.json") },
-  { id: "gemini", name: "Gemini", steps: (path) => ["Gemini CLI is for company plans and paid API keys. With a personal Google account, use Antigravity instead.", NODE(), FOLDER(), { say: "Run this in a terminal:", copy: `gemini mcp add --scope user limber node ${quoted(path)}` }, "Start Gemini CLI again and write: What is open in Limber?"] },
-  { id: "antigravity", name: "Antigravity", steps: (path) => [NODE(), FOLDER(), { say: "Run this in a terminal:", copy: `agy mcp add limber node ${quoted(path)}` }, "Start it again and write: What is open in Limber?"] },
-  { id: "other", name: "Others and Ollama", steps: (path) => [NODE(), FOLDER(), { say: "Most apps that know MCP take this in their settings:", copy: inJson(path) }, { say: "A small model that runs on your own computer does better with fewer tools. Add --simple for it:", copy: JSON.stringify({ mcpServers: { limber: { command: "node", args: [path, "--simple"] } } }, null, 2) }] },
+  { id: "gemini", name: "Gemini", steps: (start) => ["Gemini CLI is for company plans and paid API keys. With a personal Google account, use Antigravity instead.", ...FIRST(), { say: "Run this in a terminal:", copy: `gemini mcp add --scope user ${envs(start, "-e")}limber ${inTerminal(start)}` }, "Start Gemini CLI again and write: What is open in Limber?"] },
+  { id: "antigravity", name: "Antigravity", steps: (start) => [...FIRST(), Object.keys(start.env).length ? { say: "In Antigravity, open the settings for MCP servers, choose to edit the file, and put this in:", copy: inJson(start) } : { say: "Run this in a terminal:", copy: `agy mcp add limber ${inTerminal(start)}` }, "Start it again and write: What is open in Limber?"] },
+  { id: "other", name: "Others and Ollama", steps: (start) => [...FIRST(), { say: "Most apps that know MCP take this in their settings:", copy: inJson(start) }, { say: "A small model that runs on your own computer does better with fewer tools. Add --simple for it:", copy: inJson(start, ["--simple"]) }] },
 ];
 
 function copyBox(text: string): HTMLElement {
@@ -79,6 +93,7 @@ export function showConnect(bridge: Bridge, studio: Studio): void {
   const tabs = h("div", { class: "tabs wrap", role: "tablist", "aria-label": "Your AI app" });
   const place = h("input", { type: "text", placeholder: WINDOWS ? "C:\\Tools\\limber-ai" : "/home/you/limber-ai", value: typed, spellcheck: false, oninput: () => { typed = place.value; showSteps(); } });
   const where = h("label", { class: "pick" }, h("span", {}, "Where you unpacked limber-ai.zip"), place);
+  const start = (): Start => desktop?.about.start ?? { command: "node", args: [path()], env: {} };
   const path = () => {
     if (bridge.program) return bridge.program;
     const folder = (typed.trim() || place.placeholder).replace(/^"|"$/g, "").replace(/[\\/]+$/, "");
@@ -86,9 +101,9 @@ export function showConnect(bridge: Bridge, studio: Studio): void {
   };
   const showSteps = () => {
     const app = APPS.find((a) => a.id === chosen)!;
-    where.hidden = chosen === "claude" || Boolean(bridge.program);
+    where.hidden = chosen === "claude" || Boolean(desktop ?? bridge.program);
     tabs.replaceChildren(...APPS.map((a) => h("button", { role: "tab", "aria-selected": String(a === app), onclick: () => { chosen = a.id; showSteps(); } }, a.name)));
-    steps.replaceChildren(...app.steps(path()).map((s) => (typeof s === "string" ? h("li", {}, s) : s instanceof Node ? h("li", {}, s) : h("li", {}, s.say, copyBox(s.copy)))));
+    steps.replaceChildren(...app.steps(start()).map((s) => (typeof s === "string" ? h("li", {}, s) : s instanceof Node ? h("li", {}, s) : h("li", {}, s.say, copyBox(s.copy)))));
   };
   const showState = () => {
     const { apps, folders, log } = bridge;
@@ -97,7 +112,7 @@ export function showConnect(bridge: Bridge, studio: Studio): void {
     state.replaceChildren(h("p", {}, h("i", { class: "lamp", "data-state": on && apps.length ? "on" : bridge.state === "off" ? "off" : "looking", "aria-hidden": "true" }), said),
       bridge.state === "off" ? h("button", { class: "primary", onclick: (e: Event) => { const b = e.currentTarget as HTMLButtonElement; b.disabled = true; void studio.attempt(() => bridge.connect()).finally(() => { b.disabled = false; }); } }, "Connect")
         : h("button", { onclick: () => bridge.disconnect() }, "Disconnect"),
-      ...(on && folders.length ? [h("p", { class: "hint" }, `It reads and writes files only in ${listed(folders)}.`)] : []),
+      ...(on && folders.length ? [h("p", { class: "hint" }, `It reads and writes files only in ${listed(folders)}.`, desktop && h("button", { class: "quiet-button", onclick: () => void studio.attempt(async () => { await desktop!.ask("folders", { add: true }); }) }, "Add a folder"))] : []),
       ...(log.length ? [h("details", {}, h("summary", {}, "What it did last"), h("ul", { class: "ai-log" }, ...log.slice(0, 12).map((d) => h("li", { class: d.failed ? "wrong" : "" }, h("span", {}, `${d.by}: ${d.title}${d.failed ? ", did not work" : ""}`), h("small", {}, new Date(d.at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }))))))] : []));
   };
   const quiet = bridge.listen(() => { showState(); showSteps(); });

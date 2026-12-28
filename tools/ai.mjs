@@ -10,7 +10,7 @@ import { fileURLToPath } from "node:url";
 import { Client, StreamableHTTPClientTransport } from "@modelcontextprotocol/client";
 import { StdioClientTransport } from "@modelcontextprotocol/client/stdio";
 import { zipSync } from "fflate";
-import { mannequin, withoutBones } from "./samples.mjs";
+import { changed, mannequin, withoutBones } from "./samples.mjs";
 
 const program = resolve(process.argv[2] ?? join(fileURLToPath(import.meta.url), "../../release/limber-ai/limber.mjs"));
 const place = mkdtempSync(join(tmpdir(), "limber-ai-"));
@@ -39,7 +39,7 @@ async function start(name) {
   return { client, pid: transport.pid, call: caller(client) };
 }
 const caller = (client) => async (tool, args = {}, signal) => {
-  const { content, isError } = await client.callTool({ name: tool, arguments: args }, { timeout: 120_000, signal });
+  const { content, isError } = await client.callTool({ name: tool, arguments: args }, { timeout: 300_000, signal });
   return { text: content.filter((c) => c.type === "text").map((c) => c.text).join("\n"), pictures: content.filter((c) => c.type === "image").map((c) => Buffer.from(c.data, "base64")), failed: Boolean(isError) };
 };
 const isJpeg = (b) => b?.[0] === 0xff && b[1] === 0xd8 && b.length > 3000;
@@ -77,10 +77,17 @@ try {
     r = await a.call("export", { format, file: "tired walk", ...(format === "webm" && { width: 320 }) });
     check(`exports ${format}`, !r.failed && begins(`tired walk.${format}`, word), r.text);
   }
+  r = await a.call("export", { for: "godot", helper: true, file: "game/tired walk" });
+  check("exports a folder for Godot, set up", !r.failed && existsSync(join(files, "game", "tired walk", "limber.json")) && existsSync(join(files, "game", "tired walk", "limber_godot.gd")) && /named as in godot|1\. /.test(r.text), r.text);
   r = await a.call("export", { format: "fbx", file: "tired walk" });
   check("does not write over a file", existsSync(join(files, "tired walk 2.fbx")), r.text);
   r = await a.call("import_files", { files: ["tired walk.fbx"], as: "animations" });
   check("reads its own FBX again", /Kept in My animations/.test(r.text), r.text);
+
+  // A film, read back as an animation. This runs the models that come with the app.
+  r = await a.call("run_command", { command: "animate_from_video", settings: { files: ["tired walk.webm"], to: 0.4, name: "Filmed walk" } });
+  check("reads the movement out of a film", !r.failed && /"Filmed walk" is on the stage: 1[0-9] frames/.test(r.text), r.text);
+  await a.call("undo");
 
   // A strike with another timing, a fall as asked, and a shot taken again.
   r = await a.call("search", { words: "run" });
@@ -118,6 +125,13 @@ try {
   const cut = await b.call("export", { format: "png", file: "cut", width: 1920 }, stop.signal).then(() => "it finished", () => "");
   r = await a.call("measure");
   check("stops in the middle of work, and goes on after", !cut && !r.failed && !existsSync(join(files, "cut.zip")), `${cut} ${r.text}`);
+
+  // An animal of one's own: one from here, with its bones taken out of the file.
+  await a.call("make_animal", { animal: "dog" });
+  await a.call("export", { format: "glb", file: "dog" });
+  writeFileSync(join(files, "Rex.glb"), changed(readFileSync(join(files, "dog.glb")), (json) => { withoutBones(json); delete json.animations; }));
+  r = await a.call("import_files", { files: ["Rex.glb"], as: "four_legged_model" });
+  check("gives an animal a skeleton, and it walks", /Character "Rex" is in/.test(r.text) && /"Rex walk"/.test(r.text) && isJpeg(r.pictures[0]) && !/not seen clearly/.test(r.text), r.text);
 
   r = await a.call("import_files", { files: ["statue.glb"] });
   check("gives a statue a skeleton", /Character "statue" is in/.test(r.text) && isJpeg(r.pictures[0]) && !/not look much like/.test(r.text), r.text);

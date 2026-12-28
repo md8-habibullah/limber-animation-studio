@@ -3,11 +3,12 @@ import { pieceOf } from "./bundle";
 import { copyIn } from "./export";
 import { type ReadModel, readModel } from "./import";
 import { type Motion, sampleMotion, secondsOf } from "./motion";
+import { readName } from "./names";
 import { Pose } from "./pose";
 import type { Rig, RigSource } from "./rig";
 
 /** The space a body fills as it stands now. Of a very detailed one, some of the points will do. */
-function spaceOf(model: Object3D): Box3 | null {
+export function spaceOf(model: Object3D): Box3 | null {
   model.updateMatrixWorld(true);
   const meshes: Mesh[] = [];
   model.traverse((o) => { if ((o as Mesh).isMesh && (o as Mesh).geometry.getAttribute("position")) meshes.push(o as Mesh); });
@@ -22,18 +23,20 @@ function spaceOf(model: Object3D): Box3 | null {
 }
 
 /** Opens a file that was just written, and says in plain words where it differs from what went into it. */
-export async function checkFile(file: Blob, name: string, rig: Rig, motions: readonly Motion[], body?: { readonly model: Object3D; readonly source: RigSource }): Promise<string[]> {
+export async function checkFile(file: Blob, name: string, rig: Rig, motions: readonly Motion[], body?: { readonly model: Object3D; readonly source: RigSource }, names: readonly (string | null)[] = rig.bones.map((b) => b.name)): Promise<string[]> {
   let read: ReadModel;
+  const called = names.map((n) => n && readName(n));
   try {
-    read = await readModel(pieceOf(name, file), [], { ...(rig.parts && { parts: rig.parts }) });
+    const parts = rig.parts && Object.fromEntries(Object.entries(rig.parts).flatMap(([part, bone]) => { const n = called[rig.find(bone)]; return n ? [[part, n]] : []; }));
+    read = await readModel(pieceOf(name, file), [], { ...(parts && { parts }) });
   } catch (error) {
     return [`The file could not be opened again: ${error instanceof Error ? error.message : String(error)}`];
   }
   const wrong: string[] = [];
   const there = read.source.rig;
-  const pairs = rig.bones.map((b, i) => ({ name: b.name, from: i, to: there.find(b.name) }));
+  const pairs = rig.bones.flatMap((b, i) => (called[i] ? [{ name: b.name, from: i, to: there.find(called[i]) }] : []));
   const lost = pairs.filter((p) => p.to < 0);
-  if (lost.length) wrong.push(`${lost.length} of ${rig.size} bones are missing, such as ${lost[0]!.name}.`);
+  if (lost.length) wrong.push(`${lost.length} of ${pairs.length} bones are missing, such as ${lost[0]!.name}.`);
   const got = read.motions();
   const [a, b] = [new Pose(rig), new Pose(there)];
   for (const [n, m] of motions.entries()) {

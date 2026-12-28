@@ -5,7 +5,8 @@ import { makeActs } from "./acts";
 import { ask } from "./dom";
 import type { Hands } from "./hands";
 import type { Importer } from "./importer";
-import { saveFile } from "./photo";
+import { saveFile } from "./computer";
+import type { Media } from "./media";
 import type { Board, Scene } from "./scene";
 import type { Studio } from "./studio";
 import type { Viewport } from "./viewport";
@@ -32,6 +33,7 @@ export interface Room {
   readonly scene: Scene;
   readonly hands: Hands;
   readonly importer: Importer;
+  readonly media: Media;
   /** Set when nobody is at the screen, because the app runs hidden for an AI. */
   readonly hidden: boolean;
 }
@@ -54,8 +56,10 @@ export class Desk {
     if (own) own();
     else void this.room.studio.attempt(async () => {
       const { text, files = [] } = await this.run(name, {}, { by: null });
-      for (const f of files) saveFile(f.data, f.name);
-      if (files.length) this.room.studio.say(`Saved ${files.map((f) => f.name).join(", ")}.`);
+      const saved: string[] = [];
+      for (const f of files) { const as = await saveFile(f.data, f.name); if (as) saved.push(as); }
+      if (saved.length) this.room.studio.say(`Saved ${saved.join(", ")}.`);
+      else if (files.length) return;
       else if (infoOf(name).effect !== "looks") this.room.studio.say(text);
     });
   }

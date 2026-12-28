@@ -1,12 +1,17 @@
 import type { AnimalShape } from "../labs/animals";
-import type { Marks, Moved } from "../labs/joints";
+import type { Marks, Moved, Place } from "../labs/joints";
 import type { Stand } from "../labs/skins";
 import type { Page } from "../labs/comic";
 import type { Parts } from "./match";
 import type { Motion } from "./motion";
 import { Rig, type RigBone } from "./rig";
+import type { Layer } from "./layers";
+import type { Paint } from "../labs/surface";
+import type { Strip } from "./strips";
 import { type Table, TABLES } from "./tables";
 
+/** The joints and the build of a four-legged animal whose skeleton was made here. */
+export interface BeastKept { readonly at: Readonly<Record<string, Place>>; readonly shape: AnimalShape }
 /** An animation of the user's own, with the skeleton it was made on. */
 export interface SavedMotion {
   readonly id: string;
@@ -35,7 +40,7 @@ export interface SavedCharacter {
   /** Set while it has no skeleton to move by: what is missing, for showing. */
   readonly waiting?: string;
   /** Set when its skeleton was made here: the files it came from and where the joints were put. */
-  readonly rigged?: { readonly name: string; readonly file: Blob; readonly beside?: readonly SavedFile[]; readonly stand: Stand; readonly marks: Marks; readonly moved?: Moved };
+  readonly rigged?: { readonly name: string; readonly file: Blob; readonly beside?: readonly SavedFile[]; readonly stand: Stand; readonly marks: Marks; readonly moved?: Moved; readonly beast?: BeastKept };
 }
 /** What someone said about a kind of skeleton, so the same one is understood next time. `id` is its bones. */
 export interface SavedSkeleton {
@@ -43,6 +48,21 @@ export interface SavedSkeleton {
   readonly savedAt: number;
   readonly parts: Parts;
 }
+/** A pose of the body, of one hand or of the face, with the skeleton it was made on. */
+export interface SavedPose {
+  readonly id: string;
+  readonly savedAt: number;
+  readonly name: string;
+  readonly kind: "body" | "hand_l" | "hand_r" | "face";
+  readonly motion: Motion;
+  readonly bones: readonly RigBone[];
+  readonly parts?: Parts;
+  readonly picture?: Blob;
+}
+/** What a person noted about an animation. `id` is that of the animation, in the library or in My animations. */
+export interface SavedMark { readonly id: string; readonly savedAt: number; readonly star: boolean; readonly tags: readonly string[] }
+/** The colors and pictures a character was given. `id` is the character's. */
+export interface SavedPaint { readonly id: string; readonly savedAt: number; readonly paint: Paint }
 /** Enough to find or rebuild a character later. */
 export interface CharacterRef {
   readonly id: string;
@@ -78,14 +98,32 @@ export interface SavedShot {
   readonly actor: SavedFigure;
   readonly figures: readonly SavedFigure[];
 }
+export type TableRow<T extends Table> = Tables[T];
 interface Tables extends Record<Table, { readonly id: string; readonly savedAt: number }> {
   motions: SavedMotion;
   characters: SavedCharacter;
   shots: SavedShot;
   pages: Page;
   skeletons: SavedSkeleton;
+  poses: SavedPose;
+  marks: SavedMark;
+  paints: SavedPaint;
 }
 export { TABLES };
+/** What was on the stage a moment ago, so work goes on after a crash or the next day. */
+export interface KeptStage {
+  readonly at: number;
+  readonly character: CharacterRef;
+  readonly motion: Motion;
+  readonly layers: readonly Layer[];
+  readonly layer: number;
+  readonly held?: unknown;
+  readonly frame: number;
+  /** Missing from stages stored before 0.5. */
+  readonly strips?: readonly Strip[];
+  readonly paint?: Paint;
+}
+const STAGE = "stage";
 
 /** When a row last changed or was deleted. Other copies of the app on this computer compare these. */
 export interface Change { readonly table: Table; readonly id: string; readonly at: number; readonly gone?: true }
@@ -108,10 +146,12 @@ export class Store {
   }
 
   static async open(): Promise<Store> {
-    const request = indexedDB.open("limber", 4);
+    const request = indexedDB.open("limber", 6);
     request.onupgradeneeded = ({ oldVersion }) => {
       const { result: db, transaction } = request;
       for (const name of TABLES) if (!db.objectStoreNames.contains(name)) db.createObjectStore(name, { keyPath: "id" });
+      if (!db.objectStoreNames.contains(STAGE)) db.createObjectStore(STAGE);
+      if (db.objectStoreNames.contains(CHANGES)) return;
       const changes = db.createObjectStore(CHANGES);
       if (!oldVersion) return;
       // What was kept before version 4 counts as changed now.
@@ -145,6 +185,27 @@ export class Store {
   }
   /** Keeps a row as another copy of the app has it, or lets it go as there. */
   take(change: Change, row?: unknown): Promise<void> { return this.write(change, (rows) => (change.gone ? rows.delete(change.id) : rows.put(row))); }
+
+  stage(): Promise<KeptStage | undefined> { return done(this.db.transaction(STAGE).objectStore(STAGE).get("now") as IDBRequest<KeptStage | undefined>); }
+  keepStage(stage: KeptStage): Promise<void> {
+    return new Promise((ok, fail) => {
+      const job = this.db.transaction(STAGE, "readwrite");
+      job.oncomplete = () => ok();
+      job.onabort = () => fail(job.error ?? new Error("The browser could not save this. Its storage may be full."));
+      job.objectStore(STAGE).put(stage, "now");
+    });
+  }
+
+  /** The sound and the video that go with the stage. */
+  beside(what: "sound" | "video"): Promise<unknown> { return done(this.db.transaction(STAGE).objectStore(STAGE).get(what)); }
+  keepBeside(what: "sound" | "video", kept: unknown): Promise<void> {
+    return new Promise((ok, fail) => {
+      const job = this.db.transaction(STAGE, "readwrite");
+      job.oncomplete = () => ok();
+      job.onabort = () => fail(job.error ?? new Error("The browser could not save this. Its storage may be full."));
+      if (kept) job.objectStore(STAGE).put(kept, what); else job.objectStore(STAGE).delete(what);
+    });
+  }
 
   private write(change: Change, act: (rows: IDBObjectStore) => IDBRequest): Promise<void> {
     return new Promise((ok, fail) => {

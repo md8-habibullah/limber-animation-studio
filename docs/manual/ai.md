@@ -11,8 +11,8 @@ It brings the character in, changes the animation, looks at pictures of the resu
 **You need:**
 
 - One of the AI apps below, on the same computer. AI websites in a browser can't reach Limber.
-- Edge, Chrome, Brave or Chromium. Windows comes with Edge.
-- [Node.js](https://nodejs.org) 22 or newer, the version marked LTS. Only the Claude desktop app does without it.
+- With Limber's [Windows app](start.md#the-windows-app), nothing else.
+- Without it: Edge, Chrome, Brave or Chromium, and [Node.js](https://nodejs.org) 22 or newer, the version marked LTS. The Claude desktop app does without Node.js.
 
 ## Set it up
 
@@ -29,6 +29,8 @@ The same steps are in Limber itself: press **AI** (1) at the top, choose your ap
 | Antigravity (`agy`) | [Antigravity](#antigravity) |
 | Gemini CLI | [Gemini CLI](#gemini-cli) |
 | Ollama, LM Studio and others | [Models on your own computer](#models-on-your-own-computer-and-other-apps) |
+
+**With the Windows app** you need neither Node.js nor a download. Press **AI** in Limber, choose your app, and do what it shows: the steps there already have the right place in them. For the Claude desktop app, a button there saves the extension.
 
 ### Claude desktop app
 

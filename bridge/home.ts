@@ -1,5 +1,5 @@
 import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
-import { chmodSync, existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 
@@ -21,14 +21,19 @@ export interface Settings {
 export const homeOf = (env: NodeJS.ProcessEnv = process.env): string => env.LIMBER_HOME || (process.platform === "win32" && env.APPDATA ? join(env.APPDATA, "Limber") : join(homedir(), ".limber"));
 
 /** Writes a file so that a crash leaves the old one or the new one, and never half of one. */
-export function writeWhole(path: string, data: string | Uint8Array): void {
+export function writeWhole(path: string, data: string | Uint8Array, mode = 0o600): void {
   const beside = `${path}.${randomBytes(4).toString("hex")}.new`;
-  writeFileSync(beside, data, { mode: 0o600 });
-  renameSync(beside, path);
+  try {
+    writeFileSync(beside, data, { mode });
+    renameSync(beside, path);
+  } catch (error) {
+    rmSync(beside, { force: true });
+    throw error;
+  }
 }
 
 export class Home {
-  readonly settings: Settings;
+  settings: Settings;
   constructor(readonly folder: string) {
     mkdirSync(folder, { recursive: true, mode: 0o700 });
     if (process.platform !== "win32") chmodSync(folder, 0o700);
@@ -44,6 +49,12 @@ export class Home {
       read = JSON.parse(readFileSync(file, "utf8")) as Settings;
     }
     this.settings = read as Settings;
+  }
+  /** Changes some settings, and leaves what another program changed meanwhile. */
+  keep(some: Partial<Omit<Settings, "secret">>): void {
+    const file = join(this.folder, "settings.json");
+    this.settings = { ...(JSON.parse(readFileSync(file, "utf8")) as Settings), ...some };
+    writeWhole(file, `${JSON.stringify(this.settings, null, 2)}\n`);
   }
   /** The key for one use, such as one website. Nobody can work out another from it. */
   key(what: string): string { return createHmac("sha256", this.settings.secret).update(what).digest("hex"); }

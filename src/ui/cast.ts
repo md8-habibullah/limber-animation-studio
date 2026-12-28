@@ -1,6 +1,6 @@
 import type { SavedCharacter } from "../core/store";
 import { canOpen } from "../core/bundle";
-import { BUILT_IN, builtIn, LIBRARY, loadCharacter, shownName } from "./characters";
+import { BUILT_IN, builtIn, LIBRARY, loadCharacter, painted, shownName } from "./characters";
 import { draw } from "./bodyview";
 import { askName, askToDelete, check, filesButton, h } from "./dom";
 import type { Importer } from "./importer";
@@ -33,7 +33,7 @@ export function castPanel(studio: Studio, importer: Importer): HTMLElement {
     const saved = own.find((c) => c.id === id);
     if (saved?.waiting) { waiting = id; show(); return; }
     waiting = null;
-    const character = builtin ? await builtIn(builtin[0], builtin[1]) : await loadCharacter(saved!);
+    const character = await painted(store, builtin ? await builtIn(builtin[0], builtin[1]) : await loadCharacter(saved!));
     // Characters from before 0.2 were kept without a picture. It is taken before the model goes on the stage.
     const picture = saved && !saved.picture ? await portraitOf(character.model) : null;
     studio.wear(character);

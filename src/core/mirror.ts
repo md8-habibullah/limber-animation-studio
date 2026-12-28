@@ -1,4 +1,5 @@
 import { Quaternion } from "three";
+import { FACE_TWINS } from "./face";
 import { type Motion, sampleMotion, writeFrame } from "./motion";
 import { Pose } from "./pose";
 import type { Rig } from "./rig";
@@ -31,11 +32,12 @@ export function mirrorPose(rig: Rig, pose: Pose, twin = twins(rig), rest = new P
       out.setWorldPos(i, place);
     }
   }
+  FACE_TWINS.forEach((from, i) => { out.face[i] = pose.face[from]!; });
   return out;
 }
 
 export function mirrorMotion(rig: Rig, motion: Motion): Motion {
-  const out = { ...motion, name: `${motion.name} mirrored`, pos: motion.pos.slice(), rot: motion.rot.slice() };
+  const out = { ...motion, name: `${motion.name} mirrored`, pos: motion.pos.slice(), rot: motion.rot.slice(), ...(motion.face && { face: motion.face.slice() }) };
   const [twin, rest, pose] = [twins(rig), new Pose(rig), new Pose(rig)];
   for (let f = 0; f < motion.frames; f++)
     writeFrame(out, f, mirrorPose(rig, sampleMotion({ ...motion, loop: false }, f, pose), twin, rest));

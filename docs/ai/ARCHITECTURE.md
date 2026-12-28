@@ -27,10 +27,11 @@ A loop ends on a copy of its first frame, so a player never shows that frame twi
 | `src/labs` | One file per tool. Depends on `core` only. |
 | `src/ui` | Panels, timeline, viewport and controls. `studio.ts` holds the state; panels listen to it and never to each other. |
 | `bridge` | The program that AI apps start. It runs in Node and uses `src/commands`, `core/bundle` and `core/tables` only. |
+| `desktop` | The Windows app: its main program, the small door to the page (`preload.ts`, and `said.ts` with what can be asked), updates, icons. Its two large tools have a `package.json` of their own, so nobody else has to install them. |
 | `skills/limber` | The written guide for AI apps, as a skill. `how_to` reads the same files. |
 | `public/library` | Bundled CC0 characters and animations. Built by `npm run library`. |
 | `tests` | Vitest tests for `core`, `labs`, `commands` and `bridge`. |
-| `tools` | The library builder, the walkthrough that uses the app in a real browser, the camera for the manual, the packing of the program for AI apps (`pack.mjs`) and the check that uses the packed program (`ai.mjs`). |
+| `tools` | The library builder, the walkthrough that uses the app in a real browser, the camera for the manual, the packing of the program for AI apps (`pack.mjs`) and the check that uses the packed program (`ai.mjs`), the building of the Windows app (`desktop.mjs`) and the two checks that use it (`try-desktop.mjs`, and `try-installer.mjs` on GitHub's Windows computers). |
 | `docs/manual` | The manual. Its pictures are taken by `npm run manual`. |
 | `docs/images` | Pictures for the README, taken by the walkthrough. |
 | `.github` | Issue forms, the checks GitHub runs on Linux, Windows and macOS, and the job that adds the files to a release. |
@@ -42,6 +43,10 @@ All of these are built.
 | Tab | What it does | Code |
 |---|---|---|
 | Pose | Joints by hand or IK, hand shapes, copy, mirror, layers | `core/ik`, `core/layers`, `core/mirror`, `labs/weapons`; in words for AI apps `labs/posing` |
+| Face | Expressions, 52 shapes, blinking, eyes, lips from a sound | `core/face`, `core/shapes`, `labs/faces`, the sample in `labs/mask` |
+| Video | The movement of a person from a film | `ui/seeing` finds the points, `labs/mocap` turns them into movement |
+| Between | Poses between keys, timing, making keys | `core/between` |
+| Surface | Colors, pictures and shine | `labs/surface` |
 | Shape | Timing of all or a part, holding a pose, exaggeration, manner, walking in eight directions | `labs/shape` |
 | Weight | Heaviness, follow-through, smoothing, feet that stay put | `labs/physics` |
 | Join | Several animations played as one | `core/blend` |
@@ -72,6 +77,7 @@ All of these are built.
 | Fingers are found by walking along the skin | `labs/hands` |
 | The skin is bound by distances through the body, with walls between limbs. Carried things follow the one bone that touches them most. | `labs/bind`, `labs/autorig` |
 | It is stretched and walked for checking | `labs/tryout` |
+| An animal on four legs goes another way: feet, back, head and tail are measured in the cells, the skin is bound by distances through the body, and it gets the bones of `labs/animals`, so every gait fits. | `labs/beast`, `ui/beast` |
 
 The places a person can drag are `MARKS` in `labs/joints`. All other joints follow from them, unless they were moved on their own (`Moved`).
 
@@ -93,13 +99,33 @@ AI app  <-- MCP -->  bridge/main  -->  bridge/hub  <-- http on 127.0.0.1 -->  ui
 
 The messages between hub and page are in `bridge/wire.ts`. Raise `SPEAKS` there when one changes in a way that older pages can't read.
 
+## The Windows app
+
+`desktop/main.ts` shows the same built page in a window, at the address `limber://app`. That address never changes, so storage stays. The page finds `window.limberDesktop` and asks through it; `ui/computer.ts` is the only file that knows the difference between a browser and the app.
+
+- **Writing files.** The page may write only to places a person chose in a save window, or to files they opened. The main program keeps that list, and `preload.ts` never lets the page add to it.
+- **AI apps.** The app is also the hub (`bridge/program.ts`), but does not count as an AI app. AI apps start `Limber.exe` as plain Node (`ELECTRON_RUN_AS_NODE`) with `resources/ai/limber.mjs`. While the window is closed, that starts `Limber.exe --hidden-page=…` in place of a browser.
+- **Stored work.** `ui/keeper.ts` stores the stage a moment after each change, and `main.ts` puts it back at the start. When the window closes, the page is asked to finish first.
+- **Blender.** `bridge/blender.ts` finds Blender and runs `open_blend.py` in it. For rigs with many steering bones, the script builds a new skeleton of the deforming ones and bakes every action onto it.
+- **Updates.** `desktop/update.ts` takes the installer from the newest release on GitHub, and starts it only if its checksum is the one GitHub gives.
+
+`npm run desktop -- start` builds and starts it. Run `npm run pack` and, once, `npm ci && npx install-electron --no` in `desktop` before.
+
 ## Things that are easy to get wrong
 
 - An animal's bones use a person's part names (front legs are arms), so posing, IK, layers and export work on it unchanged. `Humanoid.fourLegged` tells them apart.
 - `retarget` lines limbs up by where they point. Collarbones, necks and feet are left out on purpose: skeletons put those joints in very different places.
 - A hand without separate fingers gets one chain, `middle_01` to `middle_03`, and closes as a mitten.
 - A limit in the fitting or binding code is a measured one. Before changing it, compare the found joints with the true ones on several rigged models, as `tests/autorig.test.ts` does.
+- `@mediapipe/tasks-vision` must stay at 0.10.35 or be read closely before it is raised: from 1.0.0 it sends usage numbers to Google. The walkthrough checks that nothing is asked for outside this computer while a video is read.
+- The body model wants a square picture. With another shape it puts people who lean in the wrong place (`square` in `ui/seeing.ts`).
+- A video is read in the coordinates of the app: the person's left is +X, up is +Y, toward the camera is +Z. The models count down and away from the camera, so two signs change.
+- Ctrl+V waits a moment to see whether files are pasted. Any other key or click before that pastes first (`pasteNow` in `ui/keys.ts`), or a quick hand would paste on the wrong frame.
 - An FBX is read as it is written: a reader may ignore scales hidden in a node, a bone or a body's binding. `plain` in `core/export.ts` puts every size into the points, in centimetres. `core/check.ts` opens each written file again and compares bones and body with the stage.
+- An FBX also says which way is front, and three.js never looks at it. `axisForward: "-Z"` in the exporter's words is a body that faces +Z. Only another program shows a mistake here, so `tools/engines` opens the files in Blender and Godot.
+- A GLB without a body still needs a skin, or Blender and Godot take its bones for empty nodes (`withSkin` in `core/export.ts`).
+- A BVH starts at the hips with an offset of zero. Programs disagree on whether a travelling joint's offset counts, and zero is right for all of them.
+- Godot tells a loop by its name ending in `-loop`, and Unity and Unreal by a setting. `labs/targets.ts` holds what each program wants, and `engines/` the scripts that go along.
 - Half of the library moves the fingers. A hand shape laid over it needs more keys wherever they move, which `poseLayer` in `labs/posing.ts` adds.
 - Feet of someone who lies or sits on the floor carry nothing (`LYING` in `labs/physics.ts`), so they are neither held nor counted.
 - Rarely used parts load late. A page that is open during an update asks for parts that are gone, and says so (`PART_MISSING`), rather than blaming the file.
@@ -112,7 +138,7 @@ The messages between hub and page are in `bridge/wire.ts`. Raise `SPEAKS` there 
 - In a hidden browser, `Response.blob()` fails for files over about 10 MB. Read them with `arrayBuffer()`.
 - The program's standard output belongs to MCP. Anything else written there breaks the connection, so everything goes to standard error.
 - A setting, command or word that is named in `skills/limber` has to exist. `tests/bridge.test.ts` checks this.
-- IndexedDB is `limber`, version 4. Add a table by raising the version in `core/store.ts`. Rows from older versions stay as they were, so every new field is optional: characters from 0.1 have no `path` and no picture, and their marks have no depth (`withOldMarks`).
+- IndexedDB is `limber`, version 6. Add a table by raising the version in `core/store.ts`. Rows from older versions stay as they were, so every new field is optional: characters from 0.1 have no `path` and no picture, and their marks have no depth (`withOldMarks`).
 
 Not built yet: see [the plan](../PLAN.md).
 
@@ -133,7 +159,7 @@ Type is Barlow, bundled locally, with tabular figures for numbers. Comic pages a
 
 ## Versions
 
-Checked against npm on 2026-12-28 and pinned exactly in `package.json`: three 0.188.0, @dimforge/rapier3d-compat 0.21.0, @comfyorg/fbx-exporter-three 1.0.2, fflate 0.8.4, @modelcontextprotocol/server 2.6.0, @modelcontextprotocol/client 2.6.0 (only for tests and tools), vite 8.4.6, vitest 5.1.2, typescript 7.1.2, @types/three 0.188.0, @types/node 26.6.12, @fontsource/barlow 6.0.1, @fontsource/comic-neue 6.0.0, @fontsource/bangers 6.0.1. Their licences are in `public/licenses.txt`, and those of the program for AI apps in `bridge/licenses.txt`, with the packages that the MCP library carries inside. Update them when one changes. `limber.mcpb` follows version 0.3 of the MCPB manifest.
+Checked against npm on 2026-12-28 and pinned exactly in `package.json`: three 0.188.0, @mediapipe/tasks-vision 0.10.35 (not the newest, see above), @dimforge/rapier3d-compat 0.21.0, @comfyorg/fbx-exporter-three 1.0.2, fflate 0.8.4, @modelcontextprotocol/server 2.6.0, @modelcontextprotocol/client 2.6.0 (only for tests and tools), vite 8.4.6, vitest 5.1.2, typescript 7.1.2, @types/three 0.188.0, @types/node 26.6.12, @fontsource/barlow 6.0.1, @fontsource/comic-neue 6.0.0, @fontsource/bangers 6.0.1. Their licences are in `public/licenses.txt`, and those of the program for AI apps in `bridge/licenses.txt`, with the packages that the MCP library carries inside. Update them when one changes. `limber.mcpb` follows version 0.3 of the MCPB manifest.
 
 ## Commands
 

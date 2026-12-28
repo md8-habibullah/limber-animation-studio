@@ -6,6 +6,7 @@ import { resolve } from "node:path";
 import { strToU8, unzipSync, zipSync } from "fflate";
 import { withPages } from "./browser.mjs";
 import { mannequin, nameless, statue, withoutBones } from "./samples.mjs";
+import { workspace } from "./look-workspace.mjs";
 
 const out = resolve(process.argv[2] ?? "look");
 mkdirSync(out, { recursive: true });
@@ -67,7 +68,7 @@ const parts = {
     await page.key("z", "KeyZ", 2);
     expect("Ctrl+Z takes it back", await page.run("return limber.studio.layers[0].rot.size") === 0);
 
-    await page.press("Fall", ".top");
+    await page.press("Fall", ".rail");
     await page.press("Make him fall", ".tools");
     await page.until("limber.studio.preview", "the fall");
     await page.run("limber.studio.setPlaying(false); limber.studio.seek(limber.studio.last * 0.55)");
@@ -84,7 +85,7 @@ const parts = {
     await page.press("Discard", ".tools");
     await page.choose("Lands on", "any");
 
-    await page.press("Weight", ".top");
+    await page.press("Weight", ".rail");
     await page.run("limber.studio.openClip('Jog_Fwd_Loop')");
     await page.run("const r = document.querySelector('.tools input[type=range]'); r.value = 140; r.dispatchEvent(new Event('input'));");
     await page.until("limber.studio.preview", "the weight preview");
@@ -93,7 +94,7 @@ const parts = {
     await page.press("Keep the changes", ".tools");
   },
   "weapons": async ({ page, expect, at }) => {
-    await page.press("Weapons", ".top");
+    await page.press("Hold", ".rail");
     await page.run("limber.studio.setPlaying(false); limber.studio.openClip('Sword_Attack'); limber.studio.seek(18)");
     await page.choose("Holds", "sword");
     await page.until("limber.studio.preview", "his fingers to close");
@@ -106,7 +107,7 @@ const parts = {
     await page.press("Keep the grip", ".tools");
   },
   "directing": async ({ page, expect, at }) => {
-    await page.press("Direct", ".top");
+    await page.press("Direct", ".rail");
     await page.press("Take control", ".tools");
     await page.key("r", "KeyR");
     await page.hold("KeyW", "w", true);
@@ -126,7 +127,7 @@ const parts = {
     expect("a second take is recorded beside the first", await page.run("return document.querySelectorAll('.takes .row').length") === 2);
   },
   "sprites": async ({ page, expect, at }) => {
-    await page.press("Sprites", ".top");
+    await page.press("Sprites", ".rail");
     await page.run("limber.studio.openClip('Jog_Fwd_Loop')");
     await page.choose("Size of each picture", "96");
     await page.press("Draw the sheet", ".tools");
@@ -140,7 +141,7 @@ const parts = {
     await page.shot(`${out}/9-sprites.png`);
   },
   "animals": async ({ page, expect, at }) => {
-    await page.press("Animals", ".top");
+    await page.press("Animals", ".rail");
     for (const [n, kind] of ["horse", "deer", "dog", "cat", "bear"].entries()) {
       await page.choose("Animal", kind);
       if (!n) await page.press("Bring in a horse", ".tools");
@@ -153,7 +154,7 @@ const parts = {
     expect("an animal's gait goes on the stage", (await page.run("return limber.studio.motion.name")) === "Bear canter");
   },
   "story": async ({ page, expect }) => {
-    await page.press("Story", ".top");
+    await page.press("Story", ".rail");
     await page.run("limber.studio.setPlaying(false); limber.studio.openClip('Sword_Idle'); limber.studio.seek(5)");
     await page.press("Leave a copy here", ".tools");
     await page.run("const s = [...document.querySelectorAll('.tools .slider')].find((l) => l.textContent.startsWith('Facing')).querySelector('input'); s.value = 180; s.dispatchEvent(new Event('input'));");
@@ -195,7 +196,7 @@ const parts = {
     await page.run(`const shot = async (n, color) => { const c = Object.assign(document.createElement("canvas"), { width: 1600, height: 900 }); const k = c.getContext("2d"); k.fillStyle = color; k.fillRect(0, 0, 1600, 900); k.fillStyle = "#1e2226"; k.beginPath(); k.arc(400 + n * 260, 450, 260, 0, 7); k.fill();
       const picture = await new Promise((ok) => c.toBlob(ok)); await limber.board.put({ id: "test-" + n, savedAt: n, order: n, note: "", width: 1600, height: 900, picture, camera: null, actor: null, figures: [] }); };
       for (const [n, color] of ["#8fc1e3", "#f0a676", "#b9d6a3", "#ffffff"].entries()) await shot(n, color);`);
-    await page.press("Comic", ".top");
+    await page.press("Comic", ".rail");
     await page.until("document.querySelectorAll('.thumbs .thumb').length === 4", "the shots");
     await page.choose("Panels", "five");
     const box = () => page.run("const b = document.querySelector('.page').getBoundingClientRect(); return [b.x, b.y, b.width, b.height];");
@@ -222,20 +223,39 @@ const parts = {
     expect("the comic is a PDF other programs can read", /Page size:\s+477 x 73[78]/.test(execFileSync("pdfinfo", [pdf]).toString()), `${Math.round(readFileSync(pdf).length / 1024)} KB`);
     await page.run("location.reload()").catch(() => {});
     await page.wait(500);
-    await page.until("window.limber && document.querySelector('.top nav button')", "the app again");
-    await page.press("Comic", ".top");
+    await page.until("window.limber && document.querySelector('.rail button')", "the app again");
+    await page.press("Comic", ".rail");
     await page.until("document.querySelectorAll('.thumbs .thumb').length === 4", "the saved shots");
     expect("shots and pages are still there after closing", (await page.run("return document.querySelector('.tools select:nth-of-type(1)') && [...document.querySelectorAll('.tools select')].map((s) => s.value).join()")).includes("five"));
   },
   "files": async ({ page, expect }) => {
     await page.run("limber.studio.setPlaying(false); limber.studio.openClip('Jog_Fwd_Loop')");
-    const kept = async (format) => {
+    await page.press("Export", ".top");
+    expect("the export asks where the file goes before anything else", await page.run("const b = document.querySelector('#export-box'); return b.querySelectorAll('select').length === 1 && b.querySelector('.primary').hidden"));
+    await page.key("Escape");
+    const kept = async (target, name, change) => {
       await page.press("Export", ".top");
-      await page.choose("Format", format);
-      await page.press("Export file", ".popover");
-      return file(page, `Jog_forward.${format}`);
+      await page.choose("Where is it going?", target);
+      await change?.();
+      await page.shot(`${out}/13-export-${target}.png`);
+      await page.press("Export file", "#export-box");
+      return file(page, name);
     };
-    const [fbx, glb] = [await kept("fbx"), await kept("glb")];
+    const glb = await kept("web", "Jog_forward.glb");
+    const inside = async (name) => { const zip = unzipSync(readFileSync(name)); return Object.fromEntries(Object.entries(zip).map(([k, v]) => [k, Buffer.from(v)])); };
+    const unity = await inside(await kept("unity", "Jog_forward_for_unity.zip"));
+    expect("Unity gets the file, what sets it up and the steps", Object.keys(unity).sort().join() === "Editor/LimberImport.cs,Jog_forward.fbx,Read me first.txt,limber.json" && unity["Jog_forward.fbx"].includes("LeftUpperLeg") && unity["Read me first.txt"].includes("Drag"), Object.keys(unity).join());
+    const godot = await inside(await kept("godot", "Jog_forward_for_godot.zip"));
+    expect("Godot is told that it is a loop by its name", godot["Jog_forward.glb"].includes('"Jog forward-loop"') && godot["Jog_forward.glb"].includes("LeftUpperLeg"));
+    const fbx = await kept("other", "Jog_forward.fbx");
+    const part = await kept("blender", "slow_Jog_forward.glb", async () => {
+      await page.press("More choices", "#export-box");
+      await page.run(`const set = (name, value) => { const el = [...document.querySelectorAll("#export-box label")].find((l) => l.querySelector("span")?.textContent === name).querySelector("input"); el.value = value; el.dispatchEvent(new Event("change", { bubbles: true })); };
+        set("First frame", "3"); set("Last frame", "9"); set("File name", "slow {name}");`);
+    });
+    expect("the folded choices stay open and are kept for the next time", await page.run("return document.querySelector('#export-box details').open && JSON.parse(localStorage.getItem('limber.export')).sets.blender.pattern === 'slow {name}'"));
+    expect("a part of an animation can go out alone", statSync(part).size < statSync(glb).size - 5000, `${Math.round((statSync(glb).size - statSync(part).size) / 1024)} KB less`);
+    await page.run("limber.studio.openClip('Jog_Fwd_Loop')");
     expect("export saves an FBX and a GLB", statSync(fbx).size > 1e5 && statSync(glb).size > 1e5, [fbx, glb].map((f) => `${Math.round(statSync(f).size / 1024)} KB`).join(" and "));
     const frames = await page.run("return limber.studio.motion.frames");
     await page.press("My animations", ".library");
@@ -304,12 +324,12 @@ const parts = {
     const holds = await page.run(`const all = new Set(); limber.studio.character.model.traverse((o) => { if (!o.isSkinnedMesh || !o.name.startsWith("Stick")) return; const { skinIndex: i, skinWeight: w } = o.geometry.attributes; for (let k = 0; k < i.count; k++) for (const c of [0, 1, 2, 3]) if (w.getComponent(k, c)) all.add(o.skeleton.bones[i.getComponent(k, c)].name + " " + w.getComponent(k, c)); }); return [...all].join()`);
     expect("the stick stays stiff in its hand", holds === "hand_l 1", holds);
     await page.shot(`${out}/20-statue.png`);
-    await page.press("Weapons", ".top");
+    await page.press("Hold", ".rail");
     await page.choose("Holds", "sword");
     await page.until("limber.studio.preview", "its fingers to close");
     await page.drawn();
     await page.shot(`${out}/21-statue-sword.png`);
-    await page.press("Pose", ".top");
+    await page.press("Pose", ".rail");
     await page.press("Move its joints", ".library");
     await page.until("document.querySelector('.rigger circle') && !document.querySelector('.rigger .primary').disabled", "the joints again", 20_000);
     await page.drawn();
@@ -335,7 +355,7 @@ const parts = {
     expect("the report says what came in, what waits and what could not be read", /^Brought in 2 characters and 1 model without a skeleton/.test(report) && report.includes("broken.fbx") && report.includes("1 file could not be used"), report);
     await page.shot(`${out}/26-report.png`);
     await page.press("Done");
-    await page.until("document.querySelectorAll('.tile').length === 5", "five characters");
+    await page.until("document.querySelectorAll('.tile').length === 6", "six characters");
     expect("a model without a skeleton waits for one", (await page.run("return [...document.querySelectorAll('.tile.waiting')].map((t) => t.innerText.replace(/\\s+/g, ' ')).join()")) === "Statue Needs a skeleton");
     await page.run("document.querySelector('.tile.waiting').click()");
     await page.press("Give it a skeleton", ".library");
@@ -349,7 +369,7 @@ const parts = {
     await page.until("[...document.querySelectorAll('.tile')].some((t) => t.title === 'Captain')", "its new name");
     await page.press("Delete", ".library");
     await page.press("Delete", "dialog[open]");
-    await page.until("document.querySelectorAll('.tile').length === 4 && limber.studio.character.id === 'mannequin'", "the mannequin in its place");
+    await page.until("document.querySelectorAll('.tile').length === 5 && limber.studio.character.id === 'mannequin'", "the mannequin in its place");
     expect("a character can be named again and deleted", true);
   },
   "pairing bones by hand": async ({ page, expect }) => {
@@ -419,7 +439,7 @@ const parts = {
     await page.press("Merge all", ".tools");
     expect("merging folds the layers into one and keeps the pose", (await page.run("return limber.studio.layers.length")) === 1 && near(await from("foot_l"), flipped));
 
-    await page.press("Weapons", ".top");
+    await page.press("Hold", ".rail");
     writeFileSync(`${saved}/stick.glb`, stick());
     await page.upload("Import a prop", `${saved}/stick.glb`);
     await page.until("limber.studio.preview", "his fingers to close");
@@ -428,6 +448,7 @@ const parts = {
     await page.press("Keep the grip", ".tools");
 
     await page.press("Export", ".top");
+    await page.choose("Where is it going?", "video");
     await page.choose("Format", "png");
     await page.choose("Width", "640");
     await page.press("Export file", ".popover");
@@ -437,7 +458,7 @@ const parts = {
     writeFileSync(`${out}/22-picture.png`, pictures[4][1]);
   },
   "moving the cast and keeping an animal": async ({ page, expect }) => {
-    await page.press("Story", ".top");
+    await page.press("Story", ".rail");
     await page.run("limber.studio.setPlaying(false); limber.studio.openClip('Sword_Idle'); limber.studio.seek(5)");
     await page.press("Leave a copy here", ".tools");
     await page.drawn();
@@ -451,7 +472,7 @@ const parts = {
     let at = null;
     for (let r = 20; r < 130 && !at; r += 6) {
       await page.hover(ox + way[0] * r, oy + way[1] * r);
-      if (await page.run("return limber.view.gizmo.axis") === "X") at = [ox + way[0] * r, oy + way[1] * r];
+      if (await page.run("return limber.view.panes[0].gizmo.axis") === "X") at = [ox + way[0] * r, oy + way[1] * r];
     }
     expect("the arrows to move someone are there", Boolean(at));
     if (at) await page.drag(at, [at[0] + way[0] * 120, at[1] + way[1] * 120]);
@@ -464,9 +485,9 @@ const parts = {
     expect("the copy can come to the stage to be posed, where it stood", swap.others === 1 && Math.abs(swap.x - moved[0]) < 0.12, `${swap.name}, ${swap.x.toFixed(2)}`);
     await page.shot(`${out}/23-swapped.png`);
 
-    await page.press("Pose", ".top");
+    await page.press("Pose", ".rail");
     const inPose = await page.run("return limber.view.extras.visible");
-    await page.press("Animals", ".top");
+    await page.press("Animals", ".rail");
     expect("the others stay in sight for posing, and only there", inPose && !(await page.run("return limber.view.extras.visible")));
     await page.press("Bring in a horse", ".tools");
     await page.until("limber.studio.body.fourLegged", "the horse");
@@ -485,7 +506,7 @@ const parts = {
   "shape and join": async ({ page, expect }) => {
     const slide = (label, value) => page.run(`const s = [...document.querySelectorAll('.tools .slider')].find((l) => l.offsetParent && l.querySelector('span').textContent === ${JSON.stringify(label)}).querySelector('input'); s.value = ${value}; s.dispatchEvent(new Event('input'))`);
     await page.run("limber.studio.setPlaying(false); limber.studio.openClip('Walk_Loop')");
-    await page.press("Shape", ".top");
+    await page.press("Shape", ".rail");
     await page.press("Sneaky", ".tools");
     await page.until("limber.studio.preview", "the sneaky walk");
     await page.run("limber.studio.seek(12)");
@@ -511,7 +532,7 @@ const parts = {
     await page.shot(`${out}/15b-part.png`);
     await page.press("Discard", ".tools");
 
-    await page.press("Join", ".top");
+    await page.press("Join", ".rail");
     await page.press("Add what is on the stage", ".tools");
     await page.run("const s = document.querySelector('.tools select[aria-label=\"Add from the library\"]'); s.value = 'Roll'; s.dispatchEvent(new Event('change')); s.value = 'Jog_Fwd_Loop'; s.dispatchEvent(new Event('change'));");
     await slide("Plays", 2);
@@ -531,22 +552,21 @@ const parts = {
     await page.key("k", "KeyK");
     await page.run("limber.studio.seek(20)");
     await page.key("k", "KeyK");
-    const spot = (frame, dy) => page.run(`const b = document.querySelector('.sheet').getBoundingClientRect(); const w = document.querySelector('.sheet-holder').clientWidth - 156; return [b.x + 144 + (${frame} / limber.studio.last) * w, b.y + ${dy}]`);
-    const row = 26 + 22 * 2.5;
-    await page.drag(await spot(20, row), await spot(30, row));
+    const spot = (frame) => page.run(`const b = document.querySelector('.sheet').getBoundingClientRect(), t = limber.timeline; return [b.x + t.x(${frame}), b.y + t.head + 22 * (t.rows().indexOf(limber.studio.selected) + 0.5)]`);
+    await page.drag(await spot(20), await spot(30));
     const keys = "return limber.studio.layers[0].rot.get(limber.studio.selected).map((k) => k.frame).join()";
     expect("a key can be dragged to another frame", (await page.run(keys)) === "10,30", await page.run(keys));
     await page.press("Curves", ".timeline");
     await page.drawn();
     await page.press("View", ".stage");
-    await page.press("Path of the picked joint", ".popover");
-    await page.press("Ghosts before and after", ".popover");
+    await page.press("Motion trails", ".popover");
+    await page.press("Ghosts of nearby frames", ".popover");
     await page.shot(`${out}/17-curves.png`);
     await page.key("Escape");
     await page.drawn();
     expect("Escape closes an open box and keeps the joint picked", await page.run("return !document.querySelector(':popover-open') && limber.studio.selected >= 0"));
     // Finds the red dot of the X curve at frame 10 on the sheet and pulls it up.
-    const [x, y] = await page.run("const c = document.querySelector('.sheet'), b = c.getBoundingClientRect(), k = c.getContext('2d'), w = document.querySelector('.sheet-holder').clientWidth - 156, x = 144 + (10 / limber.studio.last) * w, r = c.width / b.width; const d = k.getImageData(Math.round((x + 3) * r), 0, 1, c.height).data; const ys = []; for (let i = 26 * r; i < c.height; i++) { const p = Math.round(i) * 4; if (Math.abs(d[p] - 184) + Math.abs(d[p + 1] - 64) + Math.abs(d[p + 2] - 46) < 24) ys.push(i / r); } const mid = ys[Math.floor(ys.length / 2)]; return [b.x + x, b.y + mid]");
+    const [x, y] = await page.run("const c = document.querySelector('.sheet'), b = c.getBoundingClientRect(), k = c.getContext('2d'), x = limber.timeline.x(10), r = c.width / b.width; const d = k.getImageData(Math.round((x + 3) * r), 0, 1, c.height).data; const ys = []; for (let i = 26 * r; i < c.height; i++) { const p = Math.round(i) * 4; if (Math.abs(d[p] - 184) + Math.abs(d[p + 1] - 64) + Math.abs(d[p + 2] - 46) < 24) ys.push(i / r); } const mid = ys[Math.floor(ys.length / 2)]; return [b.x + x, b.y + mid]");
     const turn = "return limber.studio.poseAt(10, limber.view.settle()).rot.slice(limber.studio.selected * 4, limber.studio.selected * 4 + 4).join()";
     const before = await page.run(turn);
     await page.drag([x, y], [x, y - 30]);
@@ -556,41 +576,56 @@ const parts = {
   },
   "video and project": async ({ page, expect }) => {
     await page.run("limber.studio.setPlaying(false); limber.studio.openClip('Punch_Cross')");
-    await page.press("Export", ".top");
-    await page.choose("Format", "webm");
-    await page.choose("Width", "640");
-    await page.press("Export file", ".popover");
-    const video = await file(page, "Punch_cross.webm");
-    const said = JSON.parse(execFileSync("ffprobe", ["-v", "error", "-count_frames", "-show_entries", "stream=codec_name,width,height,nb_read_frames:format=duration", "-of", "json", video]).toString());
     const frames = await page.run("return limber.studio.motion.frames - (limber.studio.motion.loop ? 1 : 0)");
-    expect("the video has every frame and other programs can read it", Number(said.streams[0].nb_read_frames) === frames && said.streams[0].width === 640, `${said.streams[0].codec_name} ${said.streams[0].width} by ${said.streams[0].height}, ${frames} frames, ${Number(said.format.duration).toFixed(2)} s`);
-    execFileSync("ffmpeg", ["-v", "error", "-y", "-i", video, "-vf", "select=eq(n\\,12)", "-frames:v", "1", `${out}/18-video.png`]);
+    let video;
+    for (const [format, codec] of [["mp4", "h264"], ["webm", "vp8"]]) {
+      await page.press("Export", ".top");
+      await page.choose("Where is it going?", "video");
+      await page.choose("Format", format);
+      await page.choose("Width", "640");
+      await page.press("Export file", "#export-box");
+      video = await file(page, `Punch_cross.${format}`);
+      const said = JSON.parse(execFileSync("ffprobe", ["-v", "error", "-count_frames", "-show_entries", "stream=codec_name,width,height,nb_read_frames,r_frame_rate:format=duration", "-of", "json", video]).toString());
+      const [s] = said.streams;
+      expect(`the ${format} video has every frame and other programs can read it`, Number(s.nb_read_frames) === frames && s.width === 640 && s.codec_name === codec && Math.abs(Number(said.format.duration) - frames / 30) < 0.05, `${s.codec_name} ${s.width} by ${s.height}, ${frames} frames, ${said.format.duration} s`);
+      const wrong = execFileSync("ffmpeg", ["-v", "warning", "-i", video, "-f", "null", "-"], { stdio: ["ignore", "ignore", "pipe"] })?.toString();
+      if (wrong) expect(`the ${format} video has no faults`, false, wrong);
+      execFileSync("ffmpeg", ["-v", "error", "-y", "-i", video, "-vf", "select=eq(n\\,12)", "-frames:v", "1", `${out}/18-video-${format}.png`]);
+    }
     await page.press("Export", ".top");
-    await page.choose("Format", "glb");
+    await page.choose("Where is it going?", "web");
     await page.choose("What", "Moving");
-    await page.press("Export file", ".popover");
+    await page.press("Export file", "#export-box");
     const many = readFileSync(await file(page, "Moving.glb"));
     const names = JSON.parse(many.subarray(20, 20 + many.readUInt32LE(12)).toString()).animations.map((a) => a.name);
     expect("a whole category goes in one file", names.length > 1 && new Set(names).size === names.length, `${names.length} animations`);
+    await page.press("Export", ".top");
+    await page.choose("Where is it going?", "unreal");
+    await page.choose("What", "Fighting");
+    await page.shot(`${out}/13-export-many.png`);
+    await page.press("Export file", "#export-box");
+    const each = Object.keys(unzipSync(readFileSync(await file(page, "Fighting_for_unreal.zip"))));
+    expect("Unreal gets a file for each animation, and one for the character", each.filter((f) => f.endsWith(".fbx")).length > 3 && each.includes("Mannequin.fbx") && each.includes("limber_unreal.py"), each.slice(0, 5).join());
 
     await page.press("Save", ".top");
     await page.name("Kept");
     await page.until("limber.studio.saved.length", "the saved animation");
     await page.press("Project", ".top");
-    await page.press("Save project file", ".popover");
+    await page.press("Save project", ".popover");
     const project = await file(page, "project.limber");
     await page.run("return limber.studio.forget(limber.studio.saved[0])");
     await page.run("limber.studio.openClip('Walk_Loop')");
     await page.press("Project", ".top");
-    await page.upload("Open project file", project);
+    await page.pickFiles(project, () => page.press("Open project", ".popover"));
     await page.until("limber.studio.saved.length === 1", "the project to open");
     await page.drawn();
     const back = await page.run("return `${limber.studio.motion.name}, ${limber.studio.saved.map((s) => s.motion.name)}`");
     expect("a project file brings the stage and the saved work back", back === "Kept, Kept", back);
   },
 };
+Object.assign(parts, workspace({ out, saved, file, near }));
 /** These keep things in the browser, so they get an address, and with it storage, of their own. */
-for (const [n, name] of ["comic", "shape and join", "video and project", "files", "skeleton for a statue", "moving the cast and keeping an animal", "a pack in a ZIP", "pairing bones by hand", "dropping a folder"].entries()) Object.assign(parts[name], { url: `http://${n ? `${"abcdefghi"[n - 1]}.` : ""}localhost:5190/` });
+for (const [n, name] of ["comic", "shape and join", "video and project", "files", "skeleton for a statue", "moving the cast and keeping an animal", "a pack in a ZIP", "pairing bones by hand", "dropping a folder", "a walk from nothing, with the mouse", "a walk from nothing, with the keyboard only", "panels and views", "strips, curves and sound", "in between, poses and surface", "a part of the body, preferences and the manual", "a face that speaks", "animation from a video", "two people in a film"].entries()) Object.assign(parts[name], { url: `http://${n ? `${"abcdefghijklmnopqrstuv"[n - 1]}.` : ""}localhost:5190/` });
 
 const only = process.argv[3];
 const chosen = Object.entries(parts).filter(([name]) => !only || only.split("|").some((part) => name.includes(part)));
@@ -603,14 +638,16 @@ const reports = await withPages("http://127.0.0.1:5190/", { downloads: saved, at
     await page.until("window.limber || document.querySelector('.fatal')", "the app to start", 25_000);
     const fatal = await page.run("return document.querySelector('.fatal')?.textContent ?? null");
     if (fatal) throw new Error(fatal);
+    await page.run("limber.set({ simple: false, workspace: 'Browse' }); limber.open('Pose')");
     await job({ page, expect, at });
   } catch (error) {
     expect(`${name} finished`, false, error.message);
     await page.shot(`${out}/stopped-${name.replace(/\W+/g, "-")}.png`).catch(() => {});
   }
-  return [`${name}, ${((Date.now() - started) / 1000).toFixed(1)} s`, ...results, ...page.problems.map((p) => `console ${p}`)];
+  const said = [`${name}, ${((Date.now() - started) / 1000).toFixed(1)} s`, ...results, ...page.problems.filter((p) => !/landmark_projection|gl_context|FaceBlendshapesGraph|XNNPACK delegate/.test(p)).map((p) => `console ${p}`)];
+  console.log(said.join("\n"));
+  return said;
 }, { url: job.url })));
 elsewhere.close();
 const lines = reports.flat();
-console.log(lines.join("\n"));
 process.exitCode = lines.some((r) => r.startsWith("FAIL") || r.startsWith("console error")) ? 1 : 0;

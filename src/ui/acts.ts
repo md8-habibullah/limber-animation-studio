@@ -1,17 +1,21 @@
 import { Vector3 } from "three";
+import { holdFrames, shiftTime, TWEEN_NAMES } from "../core/between";
 import { standing } from "../core/blend";
 import { pieceOf } from "../core/bundle";
 import { NeedsSkeleton, readModel } from "../core/import";
 import { matchParts, NEEDED, type Parts, twinOf, withSpineOf, wrongWith } from "../core/match";
-import { type Motion, secondsOf } from "../core/motion";
+import { cut, type Motion, secondsOf } from "../core/motion";
+import { everyJoint, type Group, GROUP_NAMES, groupsOf, jointsOf, onlyPart } from "../core/part";
 import { Pose } from "../core/pose";
 import { inPlace } from "../core/retarget";
 import { readRig, type Rig } from "../core/rig";
 import { rigOf, type SavedCharacter } from "../core/store";
+import { type Strip, stripOf } from "../core/strips";
 import { alike, hint } from "../commands/fields";
 import { finds } from "../commands/words";
 import { ANIMALS, buildAnimal, GAITS, gaitMotion, type GaitSettings, NATURAL } from "../labs/animals";
 import { type Balloon, EMPTY, newPage, type Page, pageHeight, panelCount, type Picture } from "../labs/comic";
+import type { Beast } from "../labs/beast";
 import { MARKS, type Marks } from "../labs/joints";
 import { type Measured, measure } from "../labs/measure";
 import { PIECES } from "../labs/pieces";
@@ -21,6 +25,8 @@ import { fallOnto, getUp, lyingOn, simulateFall } from "../labs/ragdoll";
 import { DIRECTIONS, LOOKS } from "../labs/shape";
 import { frameShot } from "../labs/shots";
 import { planSheet } from "../labs/sprites";
+import { fileName, type Format, isBare, isPicture, TARGETS } from "../labs/targets";
+import { coatOf, surfacesOf } from "../labs/surface";
 import { closeHand, NO_OFFSET } from "../labs/weapons";
 import { stretches, stretchStops } from "../labs/tryout";
 import { characters, piecesOf, shownName } from "./characters";
@@ -28,11 +34,19 @@ import { pagesPdf, readPictures, renderPage } from "./comic";
 import type { Acts, Answer, Asked, Made, Room } from "./desk";
 import { breathe, h } from "./dom";
 import { saveDirections } from "./edit";
-import { filmFile, type Given, modelFile, openProject, projectFile } from "./give";
+import { filmFile, type Given, modelFiles, openProject, packed, projectFile, setFor } from "./give";
 import { type Row, twinsIn, type Ways } from "./importer";
 import { type Cell, follow, type From, lookScreen, lookSheet } from "./look";
-import { drawSheet, fileName, sheetFile } from "./photo";
+import { markAnimation } from "./library";
+import { drawSheet, sheetFile } from "./photo";
+import { firstPose } from "./picking";
+import { savePose, usePose } from "./poses";
+import { cleanUp, intoKeys, tweened } from "./tweens";
+import { blinkBySelf, followWith, keyFace, type LookAt, NO_FACE, speakWith } from "./faces";
+import { FACE } from "../core/face";
+import { type Expression, expressionOf } from "../labs/faces";
 import { boardPdf, bodyAt, degreesOf, dress, figureAt, groupAt, newShot, photograph, RATIOS, recordActor, recordFigure, Scene } from "./scene";
+import { beastAlone } from "./beast";
 import { type RiggedAlone, rigAlone, type RigPlan } from "./skeleton";
 import { type Character, fitMotion, type Studio, type Work } from "./studio";
 
@@ -56,7 +70,7 @@ function smaller(canvas: HTMLCanvasElement, most = 1400): HTMLCanvasElement {
 
 /** What every command does. The list in `commands/list.ts` describes them. */
 export function makeActs(room: Room): Acts {
-  const { studio, view, board, hands, importer, hidden } = room;
+  const { studio, view, board, hands, importer, media, hidden } = room;
   const { store, library } = studio;
 
   // What they share -----------------------------------------------------------------------------
@@ -107,6 +121,16 @@ export function makeActs(room: Room): Acts {
     throw new Error(word ? `No imported character is called "${word}".${hint(word, all.map(shownName))}` : "This is about a character that was brought in, and none is on the stage. Say which one.");
   };
 
+  const faceNow = () => { const { face } = studio.character.source; if (!face) throw new Error(`${NO_FACE} "Mannequin with a face" has one.`); return face; };
+  const jointsIn = (parts: readonly Group[] | undefined): ReadonlySet<number> | null => {
+    if (!parts?.length) return null;
+    const has = groupsOf(studio.body);
+    const no = parts.find((p) => !has.includes(p));
+    if (no) throw new Error(`${studio.character.name} has no ${GROUP_NAMES[no].toLowerCase()} that can move by itself. It has: ${has.join(", ")}.`);
+    return new Set(parts.flatMap((p) => [...jointsOf(studio.body, p)]));
+  };
+  const partNames = (parts: readonly Group[]) => parts.map((p) => GROUP_NAMES[p].toLowerCase()).join(", ");
+
   const contact = async (frames: readonly number[], from: From, close?: NonNullable<Parameters<typeof lookSheet>[3]>["close"], size?: number): Promise<Blob> => {
     if (from === "screen") return jpeg(lookScreen(studio, view, frames, size));
     return jpeg(lookSheet(studio, view, frames.map((frame) => ({ frame, label: String(frame), from })), { ...(close && { close }), ...(size && { size }) }));
@@ -128,8 +152,9 @@ export function makeActs(room: Room): Acts {
     return rig.bones.slice(0, 220).map((b, i) => `${b.name}${b.parent < 0 ? "" : ` < ${rig.bones[b.parent]!.name}`} (${cm(places[i]!.x)}, ${cm(places[i]!.y - low)}, ${cm(places[i]!.z)})`).join("; ") + (rig.size > 220 ? `; and ${rig.size - 220} more` : "");
   };
   /** Answers the importer's questions without a person, and remembers what is worth telling. */
-  const alone = (asked: Asked, only: readonly string[] = [], plan: RigPlan = {}) => {
+  const alone = (asked: Asked, only: readonly string[] = [], plan: RigPlan = {}, four = false) => {
     const rigged: RiggedAlone[] = [];
+    const beasts: Beast[] = [];
     const pairing: { name: string; rig: Rig; parts: Parts }[] = [];
     const ways: Ways = {
       async choose(all) {
@@ -144,6 +169,11 @@ export function makeActs(room: Room): Acts {
       bare: async () => "make",
       clothed: async () => "keep",
       async rig(what, before) {
+        if (four || before?.rigged?.beast) {
+          const made = await beastAlone(what, plan, before, (done, text) => asked.progress?.(done, text));
+          beasts.push(made.found);
+          return made.character;
+        }
         const made = await rigAlone(studio, what, plan, before, (done, text) => asked.progress?.(done, text));
         rigged.push(made);
         return made.character;
@@ -151,7 +181,7 @@ export function makeActs(room: Room): Acts {
       change: (label, job) => change(asked, label, job),
       working: (total) => ({ on: (n, name) => { asked.signal?.throwIfAborted(); asked.progress?.(n / total, name); }, stopped: () => Boolean(asked.signal?.aborted), close: () => {} }),
     };
-    return { ways, rigged, pairing };
+    return { ways, rigged, pairing, beasts };
   };
   /** Shows a new skeleton: where its joints are from two sides, and what the skin does in hard poses. */
   const tellRig = async (made: RiggedAlone): Promise<{ text: string; picture: Blob }> => {
@@ -162,6 +192,10 @@ export function makeActs(room: Room): Acts {
     const places = Object.entries(made.marks).map(([m, p]) => `${m} [${(p as readonly number[]).map((v) => said(v)).join(", ")}]`).join(", ");
     return { picture, text: `${made.sure ? "" : "It does not look much like a body with two arms and two legs. If it is a thing to hold, bring it in again with `as` set to prop. If it is a body, check that it stands upright and faces you. "}${made.fingers ? `It has ${made.fingers} fingers that bend. ` : "No separate fingers were found, so its hands close as mittens. "}${made.doubts.length ? `${made.doubts.length > 6 ? "Not sure about much of it, so check every joint" : `Least sure about: ${made.doubts.join(", ")}`}. ` : ""}Look at the picture: the dots must be inside the joints, and the skin must not tear in the test poses. If one is wrong, use move_joints. Joints in metres: ${places}.` };
   };
+  const tellBeast = async (found: Beast): Promise<{ text: string; picture: Blob }> => ({
+    text: `${found.sure ? "" : "Four legs, a back and a head were not seen clearly. Check that it stands upright and looks forward; if not, use move_joints with quarter_turns. "}It has the skeleton of a four-legged animal, ${said(found.shape.hip)} m high at the hips. Its walk, trot and gallop are in My animations, and the walk is on the stage. Look at the picture: when a joint is wrong, the user can move it under Characters, Move its joints.`,
+    picture: await contact(spread(4), "left"),
+  });
   const tellRows = (rows: readonly Row[], left: readonly { path: string; why: string }[]): string => [
     ...rows.map((r) => {
       const notes = r.notes.map((n) => (n.kind === "found" ? n.text : `${n.kind === "fixed" ? "Put right" : "Missing"}: ${n.text}`)).join(" ");
@@ -179,7 +213,7 @@ export function makeActs(room: Room): Acts {
   // The shots made here on request. Only these may be taken again in their place, since the old picture is gone then.
   const ownShots = new Set<string>();
 
-  const giveOut = (made: Given): Answer => ({ text: `${made.what} as ${made.name}.${made.wrong.length ? ` When it was opened again it did not match: ${made.wrong.join(" ")} Tell the user.` : /\.(fbx|glb)$/.test(made.name) ? " It was opened again, and matches what is in Limber." : ""}`, files: [made] });
+  const giveOut = (made: Given): Answer => ({ text: `${made.what} as ${made.name}.${made.wrong.length ? ` When it was opened again it did not match: ${made.wrong.join(" ")} Tell the user.` : !/\.(mp4|webm|zip)$/.test(made.name) ? " Opened again, it matches what is in Limber." : ""}`, files: [made] });
   const file = (data: Blob, name: string): Made => ({ data, name });
 
   return {
@@ -194,13 +228,14 @@ export function makeActs(room: Room): Acts {
       const steps = studio.steps.slice(0, 5);
       const carried = (["r", "l"] as const).flatMap((s) => (held[s] ? [`${hands.kinds.find(([id]) => id === held[s]!.kind)?.[1] ?? "something"} in the ${s === "r" ? "right" : "left"} hand`] : []));
       const drawn = studio.layers.flatMap((l) => {
-        const frames = [...l.rot.values(), ...l.pos.values()].flat().map((k) => k.frame);
+        const frames = [...l.rot.values(), ...l.pos.values(), ...l.face.values()].flat().map((k) => k.frame);
         return frames.length ? [`"${l.name}" (frames ${Math.min(...frames)} to ${Math.max(...frames)}, strength ${said(l.weight)}${l.mute ? ", muted" : ""})`] : [];
       });
       return [
         `Character: ${character.name}, ${character.shape ? "a four-legged animal built here" : own?.rigged ? "its skeleton was made here" : own ? "with its own skeleton" : "comes with Limber"}, ${rig.size} bones${tall}.`,
         `Animation: "${motion.name}", ${lengthOf(motion)} at ${motion.fps} frames a second${motion.loop ? ", loops" : ""}. The screen shows frame ${Math.round(studio.frame)}${studio.playing ? " and is playing" : ""}.`,
         drawn.length ? `Layers over it: ${drawn.join(", ")}.` : "No layers over it.",
+        character.source.face ? `Face: ${character.source.face.shaped ? `${character.source.face.has.size} of the 52 standard shapes` : "no shapes, but its jaw or eyes turn"}. set_face works.` : "Face: none, so set_face cannot be used.",
         ...(carried.length ? [`Holds: ${carried.join(" and ")}.`] : []),
         steps.length ? `Undo takes back: ${steps.map((s) => `"${s.label}"${s.by ? ` by ${s.by}` : " by the user"}`).join(", then ")}.` : "Nothing to undo.",
         `Kept in Limber: ${count(studio.saved.length, "animation")}, ${count(saved.length, "imported character")}, ${count(board.shots.length, "storyboard shot")}.`,
@@ -245,13 +280,14 @@ export function makeActs(room: Room): Acts {
         const names = hands.kinds.filter(([id]) => ids.includes(id)).map(([, name]) => `"${name}"`);
         return `${count(ids.length, "thing")} to hold: ${names.join(", ")}. Put one in a hand with \`hold\`.`;
       }
-      const { ways, rigged, pairing } = alone(asked, only);
-      const got = await importer.bringFor(files, as === "rigged_character" ? "rigged" : as === "unrigged_model" ? "unrigged" : as === "animations" ? "motions" : null, ways);
+      const { ways, rigged, pairing, beasts } = alone(asked, only, {}, as === "four_legged_model");
+      const got = await importer.bringFor(files, as === "rigged_character" ? "rigged" : as === "unrigged_model" || as === "four_legged_model" ? "unrigged" : as === "animations" ? "motions" : null, ways);
       if (!got) throw new Error("Nothing was brought in.");
       if (got.project) return `Opened the project ${got.project}. ${onStage()}`;
       const parts = [tellRows(got.rows, got.left)];
       const pictures: Blob[] = [];
       if (rigged[0] && got.rows.length === 1) { const told = await tellRig(rigged[0]); parts.push(told.text); pictures.push(told.picture); }
+      if (beasts[0] && got.rows.length === 1) { const told = await tellBeast(beasts[0]); parts.push(told.text); pictures.push(told.picture); }
       for (const p of pairing.slice(0, 2)) parts.push(`Bones of "${p.name}", each with the bone it hangs from and its place as (x, up, z), as if the body were 180 tall. A body that faces +z has its left at +x: ${bonesOf(p.rig)}.\n${Object.keys(p.parts).length ? `Limber's guess so far: ${JSON.stringify(p.parts)}.` : "Limber has no guess."}`);
       parts.push(onStage());
       return { text: parts.join("\n"), pictures };
@@ -291,14 +327,15 @@ export function makeActs(room: Room): Acts {
       const notes = (await importer.pairAs(c, rig, all, ways)).filter((n) => n.kind !== "found");
       return { text: `${shownName(c)} can move now, and others with this skeleton will too.${notes.map((n) => ` ${n.text}`).join("")} Play an animation and take a picture to see that arms, legs and head go the right way. Pairs: ${JSON.stringify(all)}.\n${onStage()}`, pictures: [await contact(spread(4), "three_quarter")] };
     },
-    async move_joints({ character, joints, both_sides, quarter_turns, height }, asked) {
+    async move_joints({ character, joints, both_sides, quarter_turns, height, four_legs }, asked) {
       const c = await findSaved(character, (x) => x.waiting === "Needs a skeleton");
       if (!c.rigged && !c.waiting) throw new Error(`${shownName(c)} came with its own skeleton, so its joints stay as its maker put them. If they are wrong, import it again with \`as: "unrigged_model"\`.`);
       const plan: RigPlan = { ...(joints && { joints: joints as Partial<Marks> }), ...(both_sides !== undefined && { both: both_sides }), ...(quarter_turns && { turns: quarter_turns }), ...(height && { height }) };
-      const { ways, rigged } = alone(asked, [], plan);
+      if (joints && (four_legs || c.rigged?.beast)) throw new Error("The joints of an animal are moved by the user, under Characters, Move its joints. Here it can be turned, given a height, or looked at again.");
+      const { ways, rigged, beasts } = alone(asked, [], plan, four_legs);
       const done = await (c.rigged ? importer.rigAgainFor(c, ways) : importer.finishFor(c, { ...ways, pair: async () => "make" }));
-      if (!done || !rigged[0]) throw new Error("No skeleton was made.");
-      const told = await tellRig(rigged[0]);
+      if (!done || !(rigged[0] || beasts[0])) throw new Error("No skeleton was made.");
+      const told = beasts[0] ? await tellBeast(beasts[0]) : await tellRig(rigged[0]!);
       return { text: `${shownName(c)} has a new skeleton. ${told.text}\n${onStage()}`, pictures: [told.picture] };
     },
 
@@ -486,6 +523,139 @@ export function makeActs(room: Room): Acts {
       change(asked, name, () => { studio.frame = 0; studio.open(made); }, was);
       return onStage();
     },
+    new_animation({ name = "New animation", frames = 31, fps = 30, loop = true, start = "standing" }, asked) {
+      change(asked, `New animation ${name}`, () => studio.startNew(name, frames, fps, loop, firstPose(studio, start)));
+      return `"${name}" holds one pose on all its ${frames} frames (0 to ${frames - 1}). Pose it with \`pose\` and \`whole: true\`.${loop ? ` For a loop, give frame 0 and frame ${frames - 1} the same key.` : ""}`;
+    },
+    use_on_part({ animation, parts, fade = 0 }, asked) {
+      const over = readMotion(animation);
+      const where = partNames(parts);
+      change(asked, `${over.name} on ${where}`, () => studio.open({ ...onlyPart(studio.rig, studio.baked(), over, jointsIn(parts)!, fade), name: `${studio.motion.name}, ${over.name.toLowerCase()}` }));
+      playNow();
+      return `The ${where} now does "${over.name}" while the rest goes on. ${onStage()}`;
+    },
+    lay_out({ strips, name }, asked) {
+      const stageNow = studio.baked();
+      const made = strips.map((s): Strip => {
+        const motion = s.animation.trim().toLowerCase() === "stage" ? stageNow : readMotion(s.animation);
+        const end = motion.frames - 1;
+        if ((s.from ?? 0) >= (s.to ?? end) && end > 0 || (s.to ?? 0) > end) throw new Error(`"${motion.name}" has frames 0 to ${end}, so \`from\` ${s.from ?? 0} and \`to\` ${s.to ?? end} do not work.`);
+        return stripOf(motion, s.at, { ...(s.from !== undefined && { from: s.from }), ...(s.to !== undefined && { to: s.to }), speed: s.speed ?? 1, times: s.times ?? 1, joints: s.parts ? [...jointsIn(s.parts)!] : null, fade: s.fade ?? 6 });
+      });
+      change(asked, name ?? "Lay out animations", () => { studio.setStrips("Lay out animations", made); if (name) studio.open({ ...studio.motion, name }); studio.keepStrips(made); studio.seek(0); });
+      playNow();
+      return `${count(made.length, "strip")} on the timeline. ${onStage()} Take a picture where one goes over into the next.`;
+    },
+    tween({ kind, amount, frame, parts }, asked) {
+      const at = frameIn(frame ?? Math.round(studio.frame));
+      const { from, to } = studio.round(at);
+      change(asked, `${TWEEN_NAMES[kind][0]} on frame ${at}`, () => {
+        studio.setPlaying(false);
+        studio.seek(at);
+        const joints = jointsIn(parts) ?? everyJoint(studio.rig);
+        studio.keyPose(TWEEN_NAMES[kind][0], tweened(studio, kind, amount, at, joints), joints);
+      });
+      return `Keyed frame ${at}, between ${from} and ${to}. Take a picture of frames ${from}, ${at}, ${to} to compare.`;
+    },
+    shift_time({ frames, parts }, asked) {
+      change(asked, "Shift in time", () => studio.open(shiftTime(studio.rig, studio.baked(), jointsIn(parts), frames)));
+      return `${parts ? `The ${partNames(parts)} now moves` : "All of it moves"} ${Math.abs(frames)} frames ${frames < 0 ? "earlier" : "later"}.`;
+    },
+    hold_frames({ every, parts }, asked) {
+      change(asked, `Hold ${every} frames`, () => studio.open(holdFrames(studio.rig, studio.baked(), every, jointsIn(parts))));
+      return `Every pose is held for ${every} frames.`;
+    },
+    make_keys({ near = 1.5 }, asked) {
+      let n = 0;
+      change(asked, "Turn into keys", () => { n = intoKeys(studio, near); });
+      return `The animation is ${n} keys in one layer now, at most ${near}° off what it was.`;
+    },
+    clean_keys({ near = 0.2 }, asked) {
+      let text = "";
+      change(asked, "Clean keys", () => { text = cleanUp(studio, near); });
+      return text;
+    },
+    set_face({ keys }, asked) {
+      const { has } = faceNow();
+      const names = new Map(FACE.map((n, i) => [n.toLowerCase(), i]));
+      const missing = new Set<string>();
+      change(asked, "Set the face", () => {
+        studio.setPlaying(false);
+        for (const { frame, expression = "neutral", strength = 1, shapes } of keys) {
+          const face = expressionOf(expression as Expression, strength);
+          for (const [name, v] of Object.entries(shapes ?? {})) {
+            const at = names.get(name.toLowerCase().replace(/[_\s]/g, ""));
+            if (at === undefined) throw new Error(`There is no face shape "${name}". Names are such as jawOpen, mouthSmileLeft and browInnerUp.`);
+            if (!has.has(at)) missing.add(FACE[at]!);
+            face[at] = v;
+          }
+          keyFace(studio, face, "Set the face", frameIn(frame));
+        }
+      });
+      return `${count(keys.length, "face key")} on frame ${few(keys.map((k) => String(k.frame)))}.${missing.size ? ` This character has no ${few([...missing])}.` : ""} Take a picture with close: "head" to see it.`;
+    },
+    blink({ every = 3.5 }, asked) {
+      change(asked, "Let it blink", () => blinkBySelf(studio, every));
+      return "It blinks by itself now, in the layer \"Blinking\".";
+    },
+    look_at({ what, point }, asked) {
+      if (!what && !point) throw new Error("Say what the eyes follow, or give a point.");
+      change(asked, "Eyes follow", () => followWith(studio, point ? ([point[0]!, point[1]!, point[2]!] as const) : (what as LookAt)));
+      return what === "ahead" && !point ? "The eyes look where the head looks." : "The eyes follow it, in the layer \"Eyes\".";
+    },
+    speak({ strength = 1 }, asked) {
+      change(asked, "Speak with the sound", () => speakWith(studio, room.media, strength));
+      return "The lips move with the sound, in the layer \"Speaking\".";
+    },
+    async animate_from_video({ files: _, from = 0, to, person, hands, face, calm, hold_feet, on_the_spot, camera_down, everyone, name }, asked) {
+      const [file] = asked.files ?? [];
+      if (!file) throw new Error("There is no video at this path.");
+      if (to !== undefined && to <= from) throw new Error("`to` has to be larger than `from`.");
+      const data = await file.open();
+      const { fromVideo } = await import("./video");
+      const called = name ?? file.path.split("/").at(-1)!.replace(/\.\w+$/, "");
+      const all = await fromVideo(studio, data, called, { from, to: to ?? from + 20, who: person as [number, number] | undefined, everyone, hands, face, calm, feet: hold_feet, spot: on_the_spot, tilt: camera_down }, asked.signal, (part) => asked.progress?.(part, `Reading the video, ${Math.round(part * 100)}%`));
+      const { motion, doubts, seen } = all[0]!;
+      if (all.length > 1) await studio.keep(all.map((p) => p.motion));
+      change(asked, "Animate from a video", () => studio.open(motion));
+      const faces = seen.frames.filter((f) => f.face).length;
+      return [...(all.length > 1 ? [`${all.length} people were found. Each is in My animations: ${all.map((p) => `"${p.motion.name}"`).join(", ")}, counted from the left. The first is on the stage.`] : []), `"${motion.name}" is on the stage: ${motion.frames} frames at ${motion.fps} a second. The hands were seen on ${seen.frames.filter((f) => f.hands.l || f.hands.r).length} frames, the face on ${faces}.`,
+        doubts.length ? `Not sure on: ${few(doubts.map((d) => `${d.what.toLowerCase()} ${d.from} to ${d.to}`), 20)}. Look at these.` : "Everything could be seen well."].join("\n");
+    },
+    async save_pose({ name, what = "body", frame }) {
+      await savePose(studio, name, what, frameIn(frame ?? Math.round(studio.frame)));
+      return `Kept the pose "${name}". use_pose puts it on a frame.`;
+    },
+    async use_pose({ name, frame, hand, flip }, asked) {
+      const all = await store.all("poses");
+      const found = all.find((p) => p.name === name) ?? all.find((p) => alike(p.name, name));
+      if (!found) throw new Error(all.length ? `There is no pose "${name}".${hint(name, all.map((p) => p.name))} There are: ${few(all.map((p) => p.name))}.` : "No poses are kept yet. save_pose keeps one.");
+      const at = frameIn(frame ?? Math.round(studio.frame));
+      change(asked, `Pose ${found.name}`, () => { studio.setPlaying(false); studio.seek(at); usePose(studio, found, { ...(hand && { hand: hand === "left" ? "l" : "r" }), ...(flip && { flip }) }); });
+      return `"${found.name}" is on frame ${at} now.`;
+    },
+    async mark({ animation, favorite, tags }) {
+      const clip = library.index.clips.find((c) => c.id === animation || alike(c.id, animation)) ?? library.index.clips.find((c) => alike(c.name, animation));
+      const own = studio.saved.find((s) => s.motion.name === animation || s.id === animation) ?? (clip ? undefined : studio.saved.find((s) => alike(s.motion.name, animation)));
+      const id = own?.id ?? clip?.id;
+      if (!id) { findMotion(animation); throw new Error(`There is no animation called "${animation}".`); }
+      const mark = await markAnimation(studio, id, { star: favorite, tags });
+      return `"${own?.motion.name ?? clip!.name}" is ${mark.star ? "a favorite" : "no favorite"}${mark.tags.length ? ` with the tags ${mark.tags.join(", ")}` : " and has no tags"}.`;
+    },
+    paint({ surface, color, rough, metal, glow, solid, as_it_came }, asked) {
+      const { model } = studio.character;
+      const all = surfacesOf(model).map((s) => s.name);
+      const tell = () => `Surfaces of ${studio.character.name}: ${all.map((n) => { const c = coatOf(model, studio.now.paint, n); return `"${n}" ${c.color}${c.picture ? " with a picture" : ""}, rough ${said(c.rough)}, metal ${said(c.metal)}, solid ${said(c.solid)}`; }).join("; ") || "none"}.`;
+      const names = surface ? [all.find((n) => n === surface) ?? all.find((n) => alike(n, surface))] : all;
+      if (names.some((n) => !n)) throw new Error(`There is no surface "${surface}".${hint(surface!, all)} ${tell()}`);
+      for (const c of [color, glow]) if (c && !/^#[0-9a-f]{6}$/i.test(c)) throw new Error(`"${c}" is no color. Write it like #a03020.`);
+      const coat = { ...(color && { color }), ...(rough !== undefined && { rough }), ...(metal !== undefined && { metal }), ...(glow && { glow }), ...(solid !== undefined && { solid }) };
+      if (!as_it_came && !Object.keys(coat).length) return tell();
+      const paint = { ...studio.now.paint };
+      for (const n of names as string[]) { if (as_it_came) delete paint[n]; else paint[n] = { ...paint[n], ...coat }; }
+      change(asked, as_it_came ? "Surfaces as they came" : "Change surfaces", () => studio.setPaint("Change surfaces", paint));
+      return tell();
+    },
     undo({ steps = 1 }, asked) {
       const back: string[] = [];
       while (back.length < steps && studio.undoStep) {
@@ -613,20 +783,34 @@ export function makeActs(room: Room): Acts {
 
     // Give out ----------------------------------------------------------------------------------
     async export(set, asked) {
-      if (set.format === "webm" || set.format === "png") {
+      if (!set.for && !set.format) throw new Error("Say where it goes with `for`, such as unity or video, or give a `format`.");
+      const target = set.for ?? "other";
+      const best = setFor(studio, target);
+      const format: Format = set.format ?? TARGETS[target].formats[0];
+      const { last } = studio;
+      const part = set.first_frame === undefined && set.last_frame === undefined ? undefined : [frameIn(set.first_frame ?? 0), frameIn(set.last_frame ?? last)] as const;
+      if (part && part[0] > part[1]) throw new Error("`first_frame` is after `last_frame`.");
+      if (isPicture(format)) {
         const from = set.from ?? "three_quarter";
-        return giveOut(await filmFile(studio, view, set.format, { width: set.width ?? 1280, times: set.times ?? 1 }, { signal: asked.signal, progress: (done) => asked.progress?.(done, "Drawing"), ...(from !== "screen" && { camera: follow(studio, from) }) }));
+        return giveOut(await filmFile(studio, view, format, { width: set.width ?? 1280, times: set.times ?? 1 }, { signal: asked.signal, part, media, progress: (done) => asked.progress?.(done, "Drawing"), ...(from !== "screen" && { camera: follow(studio, from) }) }));
       }
       asked.progress?.(0.3, "Writing the file");
       await breathe();
       const motions = set.animations ? set.animations.map((a) => (a.toLowerCase() === "stage" ? studio.baked() : readMotion(a))) : set.what === "my_animations" ? studio.saved.map((s) => studio.savedMotion(s)) : [studio.baked()];
       if (!motions.length) throw new Error("There is nothing in My animations yet.");
       const name = motions.length === 1 ? motions[0]!.name : set.what === "my_animations" ? "My animations" : `${studio.character.name} animations`;
-      const made = await modelFile(studio, set.format, name, motions, { mesh: set.character ?? true, still: set.in_place ?? false });
+      if (part && (set.animations || set.what === "my_animations")) throw new Error("`first_frame` and `last_frame` are for the animation on the stage alone.");
+      const names = set.names ?? (format === "vrma" ? "vrm" : isBare(format) ? "own" : best.names);
+      const made = await modelFiles(studio, name, part ? motions.map((m) => cut(m, ...part)) : motions, {
+        target, format, names, mesh: !isBare(format) && (set.character ?? true), still: set.in_place ?? false, each: set.one_each ?? (set.for ? best.each : false), helper: (set.helper ?? false) && best.helper,
+      }, { signal: asked.signal, progress: (done) => asked.progress?.(0.3 + done * 0.7, "Writing the file") });
       const { rig } = studio;
-      const names = motions.length > 1 ? ` In it: ${few(motions.map((m) => m.name), 30)}.` : ` ${lengthOf(motions[0]!)} at ${motions[0]!.fps} frames a second.`;
-      const answer = giveOut(made);
-      return { ...answer, text: `${answer.text}${names} ${rig.size} bones, ${set.character === false ? "without the character" : "with the character"}.` };
+      const inside = motions.length > 1 ? ` In it: ${few(motions.map((m) => m.name), 30)}.` : ` ${part ? `Frames ${part[0]} to ${part[1]}` : lengthOf(motions[0]!)} at ${motions[0]!.fps} frames a second.`;
+      const paths = Object.keys(made.files);
+      const answer = paths.length > 1 ? giveOut({ ...made, name: `a folder with ${paths.length} files`, data: new Blob() }) : giveOut(await packed(made));
+      const bones = ` ${rig.size} bones${names === "own" ? "" : `, named as in ${names}`}, ${isBare(format) || set.character === false ? "without the character" : "with the character"}.`;
+      const steps = paths.length > 1 ? `\n${TARGETS[target].steps.map((s, i) => `${i + 1}. ${s}`).join("\n")}` : "";
+      return { text: `${answer.text}${inside}${bones}${steps}`, files: paths.length > 1 ? paths.map((p) => file(new Blob([made.files[p] as BlobPart]), `${made.name}/${p}`)) : answer.files! };
     },
     async save({ name }, asked) {
       const again = studio.saved.some((s) => s.motion.name === name);
@@ -683,11 +867,11 @@ export function makeActs(room: Room): Acts {
       }
       return `Deleted the ${kind} "${name}".`;
     },
-    async save_project() { return { text: "The project file holds the stage, My animations, characters, shots and comic pages.", files: [file(await projectFile(studio), "project.limber")] }; },
+    async save_project() { return { text: "The project file holds the stage, My animations, characters, shots and comic pages.", files: [file(await projectFile(studio, media), "project.limber")] }; },
     async open_project(_, asked) {
       const [first] = asked.files ?? [];
       if (!first) throw new Error("There is no file at this path.");
-      await openProject(studio, board, await first.open());
+      await openProject(studio, board, hands, media, await first.open());
       return `Opened it. What was in Limber already is still there. ${onStage()}`;
     },
     async save_storyboard() {

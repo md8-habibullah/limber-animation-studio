@@ -2,8 +2,9 @@
 import { readFileSync } from "node:fs";
 
 /** The app's own mannequin as a file, changed by hand. */
-export function mannequin(change = () => {}, which = "mannequin") {
-  const b = readFileSync(new URL(`../public/library/characters/${which}.glb`, import.meta.url));
+export const mannequin = (change = () => {}, which = "mannequin") => changed(readFileSync(new URL(`../public/library/characters/${which}.glb`, import.meta.url)), change);
+/** A GLB file whose description was changed. */
+export function changed(b, change) {
   const long = b.readUInt32LE(12);
   const json = JSON.parse(b.subarray(20, 20 + long).toString());
   change(json);
@@ -46,4 +47,15 @@ export const statue = `const lines = ["o Body"]; let first = 1;
   lines.push("o Stick");
   for (const [x, y, z] of [[-1, -1, -1], [1, -1, -1], [1, 1, -1], [-1, 1, -1], [-1, -1, 1], [1, -1, 1], [1, 1, 1], [-1, 1, 1]]) lines.push("v " + [hand.z + 0.3 + z * 0.55, hand.y - 0.01 + y * 0.012, -(hand.x + 0.08 + x * 0.012)].map((c) => (c * 100).toFixed(3)).join(" "));
   for (const f of [[1, 4, 3, 2], [5, 6, 7, 8], [1, 2, 6, 5], [2, 3, 7, 6], [3, 4, 8, 7], [4, 1, 5, 8]]) lines.push("f " + f.map((k) => k + first - 1).join(" "));
+  return lines.join("\\n");`;
+
+/** Runs in the page. Gives one of the animals as an OBJ file without a skeleton, in centimetres, looking aside. */
+export const beast = (id) => `const { ANIMALS, buildAnimal } = await import("/src/labs/animals.ts"); const lines = ["o Body"]; let first = 1;
+  buildAnimal(ANIMALS[${JSON.stringify(id)}]).traverse((o) => {
+    if (!o.isSkinnedMesh) return;
+    const p = o.geometry.getAttribute("position"), n = o.geometry.index;
+    for (let i = 0; i < p.count; i++) lines.push("v " + [p.getZ(i), p.getY(i), -p.getX(i)].map((c) => (c * 100).toFixed(3)).join(" "));
+    for (let t = 0; t < n.count; t += 3) lines.push("f " + [0, 1, 2].map((k) => n.getX(t + k) + first).join(" "));
+    first += p.count;
+  });
   return lines.join("\\n");`;

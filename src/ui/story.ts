@@ -10,7 +10,8 @@ import { type Backdrop, BACKDROPS } from "./backdrops";
 import { characterOf, refOf } from "./characters";
 import { askToDelete, h, percent, pick, slider } from "./dom";
 import type { Hands } from "./hands";
-import { saveFile, zipOf } from "./photo";
+import { saveFile } from "./computer";
+import { zipOf } from "./photo";
 import { type Board, boardPdf, bodyAt, degreesOf, dress, type Figure, figureAt, groupAt, newShot, paint, photograph, RATIOS, recordActor, recordFigure, type Scene } from "./scene";
 import type { Character, Studio } from "./studio";
 import type { Viewport } from "./viewport";
@@ -23,6 +24,7 @@ const LENSES = [[18, "18 mm, very wide"], [28, "28 mm, wide"], [40, "40 mm, natu
 export function storyPanel(studio: Studio, view: Viewport, board: Board, scene: Scene, hands: Hands): HTMLElement {
   let chosen: Figure | "actor" | null = null;
   let turning = false;
+  let sizing = false;
   let working = false;
   const shot = newShot();
   const actorAt = () => standing(studio.body, view.settle());
@@ -46,7 +48,7 @@ export function storyPanel(studio: Studio, view: Viewport, board: Board, scene: 
         done: () => { const { place, yaw } = now(); view.live = null; studio.open(placeMotion(studio.rig, studio.baked(), Math.round(studio.frame), place, yaw), "Move him"); pickOne("actor"); },
       });
     } else if (next) {
-      view.setMover({ object: next.group, turn: turning, done: () => { const yaw = yawOf(next.group); next.group.rotation.set(0, yaw, 0); showChosen(); } });
+      view.setMover({ object: next.group, turn: turning, size: sizing, done: () => { const yaw = yawOf(next.group); next.group.rotation.set(0, yaw, 0); showChosen(); } });
     } else view.setMover(null);
     showCast();
   };
@@ -79,7 +81,7 @@ export function storyPanel(studio: Studio, view: Viewport, board: Board, scene: 
   const showChosen = () => {
     if (!chosen) { chosenBox.replaceChildren(h("p", { class: "hint" }, "Click someone in the view or the list to move them.")); return; }
     const modes = h("div", { class: "tabs" }, ...([["Move", false], ["Turn", true]] as const).map(([name, on]) =>
-      h("button", { "aria-selected": String(turning === on), onclick: () => { turning = on; pickOne(chosen); } }, name)));
+      h("button", { "aria-selected": String(turning === on), onclick: () => { turning = on; sizing = false; pickOne(chosen); } }, name)));
     if (chosen === "actor") { chosenBox.replaceChildren(modes); return; }
     const f = chosen;
     const color = h("input", { type: "color", value: f.color ?? "#d9ddd9", oninput: () => { f.color = color.value; paint(f.group, color.value); view.redraw(); } });
@@ -173,9 +175,9 @@ export function storyPanel(studio: Studio, view: Viewport, board: Board, scene: 
     h("button", { onclick: () => void studio.attempt(async () => {
       const pictures = board.shots.map((s, i) => [`shot_${String(i + 1).padStart(2, "0")}.png`, s.picture] as const);
       const notes = board.shots.map((s, i) => `${i + 1}. ${s.note}`).join("\n");
-      saveFile(await zipOf({ ...Object.fromEntries(pictures), "notes.txt": strToU8(notes) }), "shots.zip");
+      await saveFile(await zipOf({ ...Object.fromEntries(pictures), "notes.txt": strToU8(notes) }), "shots.zip");
     }) }, "Save pictures"),
-    h("button", { onclick: () => void studio.attempt(async () => { saveFile(await boardPdf(board), "storyboard.pdf"); }) }, "Save as PDF"));
+    h("button", { onclick: () => void studio.attempt(async () => { await saveFile(await boardPdf(board), "storyboard.pdf"); }) }, "Save as PDF"));
   const showBoard = () => {
     saves.hidden = !board.shots.length;
     list.replaceChildren(...board.shots.map((s, i) => {
@@ -210,6 +212,14 @@ export function storyPanel(studio: Studio, view: Viewport, board: Board, scene: 
   panel.addEventListener("left", () => { chosen = null; view.live = null; view.setLayout(null); view.setBackdrop(null, null); });
   studio.on("character", () => { if (panel.isConnected && !working) showCast(); });
   studio.on("motion", () => { if (panel.isConnected && !working && chosen === "actor" && !view.live) { chosen = null; view.setMover(null); showCast(); } });
+  panel.addEventListener("mode", (e) => {
+    const to = (e as CustomEvent<"rotate" | "translate" | "scale">).detail;
+    if (!chosen) { studio.say("Pick someone or something in the scene first."); return; }
+    if (to === "scale" && chosen === "actor") { studio.say("The one on the stage keeps the size it has. Pieces and the others can be made bigger or smaller."); return; }
+    turning = to === "rotate";
+    sizing = to === "scale";
+    pickOne(chosen);
+  });
   studio.on("shots", showBoard);
   showCamera();
   showBoard();

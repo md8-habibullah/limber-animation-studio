@@ -310,6 +310,17 @@ Licensed under the Apache License, Version 2.0. The whole text is above, under R
 
 
 ==============================================================================
+MediaPipe Tasks for the web 0.10.35, and its models: BlazePose GHUM Full,
+Hand Landmarks, Face Mesh V2, Blendshape V2 and BlazeFace
+==============================================================================
+
+Copyright The MediaPipe Authors
+https://github.com/google-ai-edge/mediapipe
+
+Licensed under the Apache License, Version 2.0. The whole text is above, under Rapier.
+
+
+==============================================================================
 meshoptimizer, the decoder that comes with three.js
 ==============================================================================
 

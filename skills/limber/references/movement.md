@@ -50,6 +50,24 @@ Frames after the change move, so measure again before using frame numbers. A bod
 - 8 frames of overlap suit most. Use 3 or 4 into a quick move, 12 to 15 between two calm ones.
 - After joining, `measure`, then `stop_sliding`.
 
+## From a video
+
+`animate_from_video` reads a person's movement out of an MP4 or WebM file. Use it when the user has a film of what they want.
+
+- It needs the whole body in the picture and a camera that stands still. Say so before the user films something new.
+- With several people, `person` says where the right one is in the first picture, and `everyone` reads up to four.
+- The answer lists frames on which an arm or leg was hidden. Look at those with `take_picture` and correct them with `pose`.
+- If the body leans although the person stood upright, run it again with `camera_down` set to 10 or 15.
+- Movement toward the camera is less exact than movement across. Hands may be off by a hand's length.
+- `make_keys` afterward gives a few keys that a person can work with.
+- Never call it exact. Tell the user which parts were not seen well.
+
+## Faces
+
+- `set_face` puts an expression on a frame. Use `neutral` some frames later, or it stays.
+- `blink` and `look_at` make a face alive within one step each. `speak` follows a sound the user has put on the timeline.
+- A character without face shapes cannot show expressions. `get_state` says whether it has a face.
+
 ## Falls
 
 - Run or walk first, then `fall` on the frame of the hit. The body keeps its speed.

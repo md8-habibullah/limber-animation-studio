@@ -30,7 +30,7 @@ Something went wrong? Ctrl+Z takes back one step at a time.
 ## Keep it
 
 9. Press **Save** in the top bar and give it a name. It is now under **My animations**.
-10. Press **Export**, choose what it is for (1), then press **Export file** (2). The file lands in your downloads.
+10. Press **Export**, choose where it is going (1), then press **Export file** (2). The file lands in your downloads.
 
 ![The export menu](images/first-3-export.webp)
 
@@ -41,4 +41,4 @@ Something went wrong? Ctrl+Z takes back one step at a time.
 - **Copy pose** and **Paste flipped** turn a pose to the left into the same pose to the right.
 - Saved work stays in this browser. **Project** saves everything to one file, for a backup or another computer.
 
-**Next:** [A character that has a skeleton](rigged-character.md)
+**Next:** [Finding your way around the screen](screen.md)

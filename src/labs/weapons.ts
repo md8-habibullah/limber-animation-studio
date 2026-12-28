@@ -70,6 +70,8 @@ export interface Offset {
   readonly move: readonly [number, number, number];
   /** Degrees about them. */
   readonly turn: readonly [number, number, number];
+  /** 1 is as it was made, and so is a missing one. */
+  readonly size?: number;
 }
 export const NO_OFFSET: Offset = { move: [0, 0, 0], turn: [0, 0, 0] };
 
@@ -102,7 +104,7 @@ export function attach(source: RigSource, side: Side, thing: Object3D, offset: O
   const scale = bone.getWorldScale(new Vector3()).x;
   gripOf(source.rig, side, offset).decompose(thing.position, thing.quaternion, new Vector3());
   thing.position.divideScalar(scale);
-  thing.scale.setScalar(1 / scale);
+  thing.scale.setScalar((offset.size ?? 1) / scale);
   bone.add(thing);
 }
 
@@ -115,7 +117,7 @@ export const HAND_SHAPES = {
 export type HandShape = keyof typeof HAND_SHAPES;
 
 /** The finger joints of a hand, each with the turn it has when it is closed by some amount. */
-function fingersOf(rig: Rig, side: Side): { finger: number; bone: number; at: (amount: number) => Quaternion }[] {
+export function fingersOf(rig: Rig, side: Side): { finger: number; bone: number; at: (amount: number) => Quaternion }[] {
   const body = new Humanoid(rig);
   const rest = new Pose(rig);
   const hand = body.need(`hand_${side}`);
@@ -138,7 +140,7 @@ export const handShape = (rig: Rig, side: Side, shape: HandShape): [bone: number
 
 /** Closes a hand round its grip on every frame. 0 leaves the fingers as animated, 1 makes a fist. */
 export function closeHand(rig: Rig, motion: Motion, side: Side, amount: number): Motion {
-  const out = { ...motion, rot: motion.rot.slice() };
+  const out = { ...motion, rot: motion.rot.slice(), ...(motion.face && { face: motion.face.slice() }) };
   const now = new Quaternion();
   for (const { bone, at } of fingersOf(rig, side)) {
     const closed = at(1);
@@ -162,9 +164,9 @@ export function holdWithBoth(rig: Rig, motion: Motion, main: Side, second: Vecto
   const rest = new Pose(rig);
   const span = (a: number, b: number) => rest.getWorldPos(a).distanceTo(rest.getWorldPos(b));
   const reach = 0.985 * (span(free.upper, free.lower) + span(free.lower, free.end));
-  const spot = second.clone().applyMatrix4(gripOf(rig, main, offset));
+  const spot = second.clone().multiplyScalar(offset.size ?? 1).applyMatrix4(gripOf(rig, main, offset));
   const palm = new Vector3().setFromMatrixPosition(gripOf(rig, other));
-  const out = { ...motion, pos: motion.pos.slice(), rot: motion.rot.slice() };
+  const out = { ...motion, pos: motion.pos.slice(), rot: motion.rot.slice(), ...(motion.face && { face: motion.face.slice() }) };
   const pose = new Pose(rig);
   for (let f = 0; f < motion.frames; f++) {
     sampleMotion({ ...motion, loop: false }, f, pose);

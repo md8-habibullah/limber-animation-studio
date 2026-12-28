@@ -1,5 +1,61 @@
 # Changes
 
+## 0.4.0, 2026-12-28
+
+Animation from a video.
+
+- **Video** reads the movement of a person out of a film: body, hands, fingers and face. It runs on your computer, and the video is not sent anywhere.
+- Follow one person, or read up to four at once.
+- Choose the part you want, and correct afterward: calmer, on the spot, feet held, or straightened when the camera looked down. None of that reads the film again.
+- Places where an arm or leg was hidden are red on the timeline.
+- AI apps can do it too, with `animate_from_video`.
+
+Faces.
+
+- **Face** has twelve expressions, 52 sliders for single parts, blinking, eyes that follow the camera or a hand, and lips that move with a sound.
+- Characters with face shapes keep them when they come in, and their movement goes out in GLB and FBX files. Without face shapes, the joints of jaw and eyes are turned.
+- A mannequin with a face to try it with.
+
+Animals of your own.
+
+- **A model of an animal on four legs gets a skeleton**, with a walk, a trot and a gallop. Choose "It walks on four legs" when you bring it in. AI apps can do it too.
+
+A whole workspace.
+
+- **Workspaces**: Setup, Animate, Browse and Scene, and your own. Panels can be moved, made wider, hidden and put back.
+- **Joints**: a picture of the body to click on, a tree of all joints, and changing only a part of the body.
+- **The timeline** has three sheets: keys, curves, and strips that put animations one after another or on a part of the body.
+- **Between** makes poses that lie between two keys, moves joints earlier or later, holds poses as drawn animation does, and turns any animation into a few keys.
+- **Poses** you keep can be used on every character.
+- **Sound** on the timeline, also in exported videos, and a **video beside the character** to copy from.
+- **View**: four views at once, silhouette, wires, ghosts and motion trails, steps for turning and moving, and typing exact numbers.
+- **Surface** changes colors, pictures and shine of a character.
+- **The library** shows a movement when you point at it, and has tags and favorites.
+- **Simple** hides what a beginner does not need. The keys can be changed, also to those of Blender.
+- The manual has eleven new pages, among them a walk made from nothing.
+- A pose that is copied now includes how high the hips are, and pasting it leaves the poses on other frames as they are.
+
+A Windows app.
+
+- **Limber-Setup.exe** installs Limber on Windows, for you alone and without anything else to install. It works offline, opens `.limber` files with a double-click, and looks for a newer version when you ask.
+- **Your work is stored by itself**, in the browser too. After a crash or a closed window, Limber opens as it was a moment before.
+- **Files from Blender** (`.blend`) open directly in the Windows app and for AI apps, with the Blender on the same computer. Rigs for animators, such as those made with Rigify, get a clean skeleton with their animations.
+- **AI apps** need no Node.js with the Windows app: the steps behind the **AI** button have the right place in them, and work goes on out of sight while the app is closed.
+- **A project file can be saved again and again** to the same place, also in Chrome, Edge and Brave. Ctrl+Shift+S does it.
+- Exports of several files can go straight into a folder, such as the Assets folder of a Unity project.
+- Skeletons made with Blender's Rigify are understood by their names.
+
+Files that fit the first time.
+
+- **FBX files faced backward in Blender**, and may have in Unity and Unreal, since the file named the wrong side as the front. Characters exported with earlier versions should be exported again.
+- **Export** asks where the file is going, and sets the kind of file, size, direction and joint names for Unity, Unreal 5 and 4, Godot, Blender, Maya, the web and VRM avatars.
+- Unity, Unreal and Godot files can come with a small script that sets up loops, the rig and root motion by itself, and a text with the steps.
+- New kinds of file: **BVH**, **VRMA** and **MP4**.
+- Only a part of an animation, a file for each animation, and names by a pattern such as `{character}@{name}`.
+- A GLB without a character now holds a real skeleton in Blender and Godot.
+- Files are opened in Blender and Godot by automatic checks every week. [What is checked](docs/ENGINE-CHECKS.md).
+- Skeletons whose thumbs are named as in Godot or VRM are matched to the right thumb bones.
+
 ## 0.3.0, 2026-12-28
 
 Your AI app can work in Limber.

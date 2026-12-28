@@ -12,56 +12,55 @@ You can work in it by hand, or let your AI app do it: Claude, ChatGPT, Cursor, A
 |---|---|
 | ![A hand being moved, with its keys on the timeline](docs/images/pose.png) | ![A character holding a sword with both hands](docs/images/weapons.png) |
 | ![A trotting deer, with sliders for its gait](docs/images/animals.png) | ![A jog turned into a sprite sheet](docs/images/sprites.png) |
+| ![Two people in a film, whose movement was read, with one of them on the stage](docs/images/video.png) | ![A face that speaks, with expressions and sliders beside it](docs/images/face.png) |
 
 ## Start it
 
-You need [Node.js](https://nodejs.org) 22.12 or newer, and a current Chrome, Edge or Brave.
+**On Windows,** download [Limber-Setup.exe](https://github.com/md8-habibullah/limber-animation-studio/releases/latest/download/Limber-Setup.exe) and open it. Windows may warn about an unknown publisher, because the installer is not signed: choose **More info**, then **Run anyway**. Nothing else has to be installed, and it works without internet.
 
-1. Get the files. Either choose **Code**, then **Download ZIP** on this page and unpack it, or run:
+**In a browser,** open [the live version](https://md8-habibullah.github.io/limber-animation-studio/) in a current Chrome, Edge or Brave. There is nothing to install.
 
-   ```bash
-   git clone https://github.com/md8-habibullah/limber-animation-studio.git
-   ```
+**From these files,** on Windows, macOS or Linux, with [Node.js](https://nodejs.org) 22.12 or newer:
 
-2. Open a terminal in the folder and run:
+```bash
+git clone https://github.com/md8-habibullah/limber-animation-studio.git
+cd limber-animation-studio
+npm install
+npm run dev
+```
 
-   ```bash
-   npm install
-   npm run dev
-   ```
-
-3. Open http://127.0.0.1:5190.
-
-The steps are the same on Windows, macOS and Linux. Only `npm install` needs the internet. After that, Limber works offline, and `npm run dev` is all you need to start it. Press Ctrl+C in the terminal to stop it.
-
-**To update,** run `git pull` and then `npm install`. If you used the ZIP, download it again. Your saved work is in the browser, not in this folder.
+Then open http://127.0.0.1:5190. Only `npm install` needs the internet. To update, run `git pull` and then `npm install`. Your saved work is in the browser, not in this folder.
 
 **New here?** The [manual](docs/manual/README.md) begins with [your first animation in ten steps](docs/manual/first-animation.md).
 
-## What each tab does
+## What each tool does
 
-| Tab | Use it to |
+| Tool | Use it to |
 |---|---|
 | Pose | Turn or drag joints by hand, choose hand shapes, copy and flip poses, and stack edits in layers |
+| Face | Give expressions, let it blink, lead the eyes, and move the lips with a sound |
+| Video | Read the movement of a person from a film, with hands and face |
+| Between | Make poses between two keys, shift the timing, and turn an animation into a few keys |
 | Shape | Change the timing of all or a part, hold a pose, change the manner, exaggerate, or make a walk go in eight directions |
 | Weight | Make a move heavier or lighter, and stop feet from sliding |
 | Join | Play several animations as one |
 | Fall | Push the character over, choose how it lands, and have it get up again |
-| Weapons | Put a sword, a gun or your own prop in its hands, and look from its eyes |
+| Hold | Put a sword, a gun or your own prop in its hands, and look from its eyes |
 | Direct | Steer the character live and record takes |
+| Surface | Change colors, pictures and shine of the character |
 | Sprites | Turn an animation into a sprite sheet for a 2D game |
 | Animals | Bring in a horse, deer, dog, cat or bear, with seven gaits |
 | Story | Place a cast, set up camera shots and build a storyboard |
 | Comic | Lay out pages with panels and balloons, and save them as PDF |
 
-There are 85 animations to start from, and two characters.
+There are 85 animations to start from, and three characters, one of them with a face.
 
 ## Bring in your own character
 
 Open the **Characters** tab, or drop files, a folder or a ZIP anywhere on the window.
 
 - **Rigged character** is for a model that has a skeleton, such as one from Mixamo, Unreal, Unity or VRoid. It keeps its skeleton, and every animation works on it.
-- **Unrigged model** is for a plain shape. Limber finds its joints, you check them, and it gets a skeleton with fingers.
+- **Unrigged model** is for a plain shape. Limber finds its joints, you check them, and it gets a skeleton with fingers. A dog, a horse or another animal on four legs gets one too, with a walk, a trot and a gallop.
 
 ![A statue that was given a skeleton walks with its stick](docs/manual/images/unrigged-walk.webp)
 
@@ -86,7 +85,7 @@ It reads and writes only in folders you allow, never replaces a file unless you 
 
 - **Save** keeps an animation in this browser, under My animations. Clearing the browser's data removes it.
 - **Project** saves everything to one file. Use it for backups or to move to another computer.
-- **Export** makes FBX files for Unreal, Unity, Blender and Maya, GLB files for Godot, Blender and the web, WebM video or PNG pictures.
+- **Export** asks where the file is going: Unity, Unreal, Godot, Blender, Maya, the web, a VRM avatar or a video. The kind of file, size, direction and joint names then fit that program, and a small script can set it up there. It writes FBX, GLB, BVH, VRMA, MP4, WebM and PNG.
 
 ## Useful keys
 
@@ -119,10 +118,10 @@ More is in [the manual](docs/manual/trouble.md). For anything else, [open an iss
 ## Known limits
 
 - It has been used in Brave on Linux. Chrome and Edge are built on the same engine. Firefox and Safari have not been tried.
-- Exported files have been read back and compared, but not yet opened in Unreal, Unity, Blender or Maya. Reports are welcome.
-- Making a skeleton works for bodies with two arms and two legs, not for animals. It is least sure of figures with a very large head, a cape, or arms pressed to the body.
+- Exported files are read back and compared, and opened in Blender and Godot by [automatic checks](docs/ENGINE-CHECKS.md). Unity, Unreal and Maya still need people to look. Reports are welcome.
+- Making a skeleton works for bodies with two arms and two legs, and for animals on four legs. It is least sure of animals whose legs touch, and of figures with a very large head, a cape, or arms pressed to the body.
 - An AI can misjudge a movement. Look at the result before you use it. Working with an AI has been tried with Claude Code. The other AI apps use the same standard and were set up from their own documentation.
-- Blender's own `.blend` files cannot be read. Export a GLB from Blender instead.
+- Blender's own `.blend` files open in the Windows app when Blender is installed. In a browser, export a GLB from Blender instead.
 - There is no sound on the timeline.
 
 ## Host it
@@ -143,6 +142,6 @@ On GitHub Pages, `.github/workflows/pages.yml` does this after every change to `
 
 Limber's code is free to use under the [MIT licence](LICENSE).
 
-The characters and animations are by [Quaternius](https://quaternius.com), free to use under CC0. See [their credits](public/library/CREDITS.md). Limber is built with [three.js](https://threejs.org) and [Rapier](https://rapier.rs), and the licences of all bundled software and fonts are in [public/licenses.txt](public/licenses.txt) and [bridge/licenses.txt](bridge/licenses.txt).
+The characters and animations are by [Quaternius](https://quaternius.com), free to use under CC0. See [their credits](public/library/CREDITS.md). Limber is built with [three.js](https://threejs.org) and [Rapier](https://rapier.rs). Videos are read with [MediaPipe](https://ai.google.dev/edge/mediapipe) and its models, under the Apache licence 2.0. The licences of all bundled software and fonts are in [public/licenses.txt](public/licenses.txt) and [bridge/licenses.txt](bridge/licenses.txt).
 
 Made by [MD. Habibullah Sharif](https://github.com/md8-habibullah).

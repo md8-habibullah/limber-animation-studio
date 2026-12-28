@@ -41,6 +41,10 @@ export const LOOK_NAMES = ["tired", "proud", "sneaky", "heavy", "lively", "stiff
 export const DIRECTION_NAMES = ["forward", "forward left", "left", "back left", "back", "back right", "right", "forward right"] as const;
 export const PROP_NAMES = ["sword", "axe", "spear", "pistol", "rifle", "shield", "torch"] as const;
 export const HAND_NAMES = ["open", "relaxed", "fist", "point", "thumb_up", "peace"] as const;
+/** Where files can go, and what they can be. */
+export const TARGET_NAMES = ["unity", "unreal", "unreal4", "godot", "blender", "maya", "web", "vrm", "video", "other"] as const;
+export const FORMAT_NAMES = ["fbx", "glb", "bvh", "vrma", "mp4", "webm", "png"] as const;
+export const STYLE_OF_NAMES = ["own", "unreal", "unity", "godot", "mixamo", "vrm"] as const;
 export const ANIMAL_NAMES = ["horse", "deer", "dog", "cat", "bear"] as const;
 export const GAIT_NAMES = ["stand", "walk", "pace", "trot", "canter", "gallop", "bound"] as const;
 export const PIECE_NAMES = ["crate", "wall", "door", "steps", "table", "chair", "tree", "rock", "lamp"] as const;
@@ -57,9 +61,14 @@ export const BODY_PARTS = ["hips", "back", "neck", "head", ...SIDED.flatMap((p) 
 export type BodyPart = (typeof BODY_PARTS)[number];
 export const VIEW_NAMES = ["front", "back", "left", "right", "three_quarter", "back_three_quarter", "top", "screen"] as const;
 export const CLOSE_NAMES = ["whole", "upper_body", "head", "hand_l", "hand_r", "legs", "feet"] as const;
+export const GROUP_NAMES = ["upper_body", "lower_body", "back", "head", "arms", "arm_l", "arm_r", "hand_l", "hand_r", "legs", "leg_l", "leg_r"] as const;
+export const TWEEN_NAMES = ["breakdown", "neighbor", "ease", "push", "rest"] as const;
+export const EASE_NAMES = ["smooth", "linear", "step", "in", "out", "over"] as const;
+export const EXPRESSION_NAMES = ["neutral", "happy", "laughing", "sad", "angry", "surprised", "afraid", "disgusted", "tired", "thinking", "wink", "kiss"] as const;
 export const MARK_NAMES = ["head", ...["l", "r"].flatMap((s) => ["shoulder", "elbow", "wrist", "tip", "hip", "knee", "ankle", "toe"].map((p) => `${p}_${s}`))] as const;
 
 const animation = "A library id such as \"Walk_Loop\", or the name of one of My animations";
+const joints = list("Only these parts of the body. All of it if left out", one("A part", GROUP_NAMES), 1, 12);
 const partial = (what: string) => num(`${what}, as a share: 1 leaves it alone`, 0, 2);
 const frames = { from: int("First frame to keep", 0, 100_000), to: int("Last frame to keep", 0, 100_000) };
 
@@ -97,7 +106,7 @@ export const COMMANDS = {
     about: "Brings in characters and animations from files, folders or ZIPs: GLB, glTF, FBX, OBJ, DAE, VRM, USDZ, BVH, VRMA. A character with a skeleton keeps it. A model without one is given a skeleton here, with fingers. The first character goes on the stage. The answer says what was found, put right or missing, and shows a picture of a new skeleton: look at it.",
     settings: {
       files: need(list("Paths of files or folders in the allowed folders", text("A path, whole or from the first allowed folder"), 1, 50)),
-      as: one("What they are. Limber decides if left out", ["rigged_character", "unrigged_model", "animations", "prop"]),
+      as: one("What they are. Limber decides if left out", ["rigged_character", "unrigged_model", "four_legged_model", "animations", "prop"]),
       only: list("For a ZIP or folder with much in it: bring in only files whose name holds one of these words", text("Part of a file name"), 1, 50),
     },
   }),
@@ -116,6 +125,7 @@ export const COMMANDS = {
       character: text("Its name. The one on the stage if left out"),
       joints: some("New places in metres: [to its left, up from the floor, forward], measured from the floor under its middle", MARK_NAMES, point("[to its left, up, forward]", 3)),
       both_sides: yes("Moves the same joint on the other side too. On if left out"),
+      four_legs: yes("Gives it the skeleton of a four-legged animal, such as a dog or a horse"),
       quarter_turns: int("Turns it round by quarters, if it does not face forward", 0, 3),
       height: num("Its height in metres", 0.1, 10),
     },
@@ -161,7 +171,7 @@ export const COMMANDS = {
       }), 1, 120)),
       fade: int("Frames it takes to fade in before the first key and out after the last. 6 if left out", 0, 1000),
       whole: yes("Holds the first key before it and the last key after it, instead of fading"),
-      ease: one("How it goes from key to key. smooth if left out", ["smooth", "linear", "step"]),
+      ease: one("How it goes from key to key. smooth if left out. in starts slowly, out ends slowly, over goes a little past and comes back", EASE_NAMES),
     },
   }),
   edit_layer: command({
@@ -319,18 +329,24 @@ export const COMMANDS = {
 
   // Give out
   export: command({
-    title: "Export", effect: "keeps", tool: true, simple: ["format", "file"], keys: ["Ctrl+E"], quick: true,
-    about: "Writes a file of what is on the stage. fbx for Unreal, Unity, Blender and Maya; glb for Godot, Blender and the web; webm a video; png one picture a frame in a ZIP. An FBX or GLB is opened again and compared before it is handed over. An existing file is never written over: a number is added to the name.",
+    title: "Export", effect: "keeps", tool: true, simple: ["for", "file"], keys: ["Ctrl+E"], quick: true,
+    about: "Writes a file of what is on the stage. Say where it goes with `for`, and the kind of file, the names of the joints and the rest fit that program. Every model file is opened again and compared before it is handed over. An existing file is never written over: a number is added to the name.",
     settings: {
-      format: need(one("Kind of file", ["fbx", "glb", "webm", "png"])),
-      file: text("Name or path. Taken from the animation if left out"),
-      what: one("stage: what is there now. my_animations: all of them in one file. stage if left out", ["stage", "my_animations"]),
-      animations: list("Or these, all in one file", text(animation), 1, 100),
+      for: one("The program it goes to. video is for watching, vrm for VRM avatars, other for anything else", TARGET_NAMES),
+      format: one("Kind of file, if it should be another than the program takes best. bvh and vrma hold only the skeleton. png gives one picture a frame in a ZIP. Needed if `for` is left out", FORMAT_NAMES),
+      file: text("Name or path. Taken from the animation if left out. The name of the folder when there are several files"),
+      what: one("stage: what is there now. my_animations: all of them. stage if left out", ["stage", "my_animations"]),
+      animations: list("Or these", text(animation), 1, 100),
       character: yes("Includes the character. Off: only the skeleton and the animation. On if left out"),
       in_place: yes("Takes the travel over the floor out"),
-      width: int("For webm and png: pixels wide. 1280 if left out", 160, 3840),
-      from: one("For webm and png: where the camera is. three_quarter if left out", VIEW_NAMES),
-      times: int("For webm: how often it plays. Once if left out", 1, 10),
+      one_each: yes("A file for each animation, and one for the character. Off: all in one file. If left out, what the program takes best"),
+      names: one("Whose names the joints take. If left out, the program's own names for characters whose skeleton was made in Limber, and unchanged names for imported ones", STYLE_OF_NAMES),
+      helper: yes("Also writes a script that sets loops, the rig and root motion in Unity, Unreal or Godot, and steps to follow, all in one folder. Off if left out"),
+      first_frame: int("Only a part of the stage's animation: from this frame", 0, 100_000),
+      last_frame: int("To this frame", 0, 100_000),
+      width: int("For mp4, webm and png: pixels wide. 1280 if left out", 160, 3840),
+      from: one("For mp4, webm and png: where the camera is. three_quarter if left out", VIEW_NAMES),
+      times: int("For mp4 and webm: how often it plays. Once if left out", 1, 10),
     },
   }),
   save: command({
@@ -357,6 +373,57 @@ export const COMMANDS = {
       name: text("Name of the result"),
     },
   }),
+  new_animation: command({
+    title: "New animation", effect: "changes", keys: ["N"], about: "Begins an animation from nothing: the character holds one pose on every frame, to be posed key by key.",
+    settings: { name: text("Its name"), frames: int("How many frames. A loop ends on a copy of its first one, so a walk of 30 steps in time has 31. 31 if left out", 2, 20_000), fps: int("Frames a second. 30 if left out", 6, 120), loop: yes("It repeats. On if left out"), start: one("The pose it begins in. standing if left out", ["standing", "resting", "this_pose"]) },
+  }),
+  use_on_part: command({
+    title: "Use an animation on a part", effect: "changes", about: "Lets some parts of the body do another animation while the rest goes on, such as waving while walking. A shorter loop repeats.",
+    settings: { animation: need(text(animation)), parts: need(list("Which parts do it", one("A part", GROUP_NAMES), 1, 12)), fade: int("Frames it takes to come in and go. 0 if left out, for a loop", 0, 60) },
+  }),
+  lay_out: command({
+    title: "Lay out animations in time", effect: "changes", about: "Puts animations on the timeline as strips. On the main row they follow each other: where two overlap they blend, and in a gap the last pose is held. A strip with `parts` lies above and changes only those. Replaces the layout that is there.",
+    settings: { strips: need(list("The strips", group("A strip", { animation: need(text(`${animation}, or "stage" for what is on the stage now`)), at: need(int("The frame it begins on", 0, 100_000)), from: int("First of its own frames", 0, 100_000), to: int("Last of its own frames", 0, 100_000), speed: num("2 is twice as fast", 0.1, 10), times: int("How often it plays", 1, 100), parts: list("Only these parts: puts it on the upper row", one("A part", GROUP_NAMES), 1, 12), fade: int("Upper row: frames to come in and go. 6 if left out", 0, 100) }), 1, 60)), name: text("Name of the result") },
+  }),
+  tween: command({
+    title: "Pose in between", effect: "changes", about: "Sets a pose from the keys before and after a frame. breakdown: -1 is the key before, 0 the middle, 1 the key after. neighbor: moves the pose toward the key before (-1) or after (1). ease: takes it from a little later (-1) or earlier (1) on the way. push: makes what is special about the pose softer (-1) or stronger (1). rest: toward the resting pose (1) or away (-1).",
+    settings: { kind: need(one("Which way", TWEEN_NAMES)), amount: need(num("How far", -1, 1)), frame: int("The frame. The one on the screen if left out", 0, 100_000), parts: joints },
+  }),
+  shift_time: command({ title: "Shift in time", effect: "changes", about: "Lets parts of the body move some frames later or earlier than the rest, so that arms or a head follow through. A loop stays a loop.", settings: { frames: need(int("Frames later, or earlier if less than 0", -1000, 1000)), parts: joints } }),
+  hold_frames: command({ title: "Hold frames", effect: "changes", about: "Holds every pose for two, three or more frames, as drawn animation does.", settings: { every: need(int("Frames each pose is held", 2, 12)), parts: joints } }),
+  make_keys: command({ title: "Turn into keys", effect: "changes", about: "Makes a few keys of an animation that has a pose on every frame, so that it can be changed key by key. It plays the same, as nearly as asked.", settings: { near: num("How many degrees a joint may be off. 1.5 if left out", 0.1, 15) } }),
+  clean_keys: command({ title: "Clean keys", effect: "changes", quick: true, about: "Takes away keys that change nothing.", settings: { near: num("How many degrees may change. 0.2 if left out", 0, 10) } }),
+  save_pose: command({ title: "Save this pose", effect: "keeps", quick: true, about: "Keeps the pose on the screen under a name: the whole body, or one hand.", settings: { name: need(text("Its name")), what: one("body if left out", ["body", "hand_l", "hand_r"]), frame: int("The frame. The one on the screen if left out", 0, 100_000) } }),
+  use_pose: command({ title: "Use a saved pose", effect: "changes", about: "Puts a saved pose on a frame. A hand pose fits both hands.", settings: { name: need(text("Its name")), frame: int("The frame. The one on the screen if left out", 0, 100_000), hand: one("For a hand pose: which hand. The one it was made with if left out", ["left", "right"]), flip: yes("Left and right swapped") } }),
+  mark: command({ title: "Mark an animation", effect: "keeps", about: "Marks an animation as a favorite or gives it tags, so it is found again.", settings: { animation: need(text(animation)), favorite: yes("A favorite, or no longer one"), tags: list("Its tags. They take the place of those it had", text("A word"), 0, 20) } }),
+  paint: command({
+    title: "Change the surface", effect: "changes", about: "Changes color, shine and transparency of a character's surfaces. Without settings it lists them.",
+    settings: { surface: text("Its name. All of them if left out"), color: text("Such as #a03020"), rough: num("0 is a mirror, 1 is chalk", 0, 1), metal: num("0 is not metal, 1 is", 0, 1), glow: text("The color it shines in by itself"), solid: num("1 is solid, 0 cannot be seen", 0, 1), as_it_came: yes("Takes all changes back") },
+  }),
+  set_face: command({
+    title: "Set the face", effect: "changes",
+    about: "Gives the character an expression, or sets single face shapes, on one frame or several. Between two keys the face changes smoothly, so key \"neutral\" before and after an expression that should pass. Works only with characters that have face shapes, such as \"Mannequin with a face\"; `get_state` says which this one has. The shapes are the 52 of ARKit, such as jawOpen, mouthSmileLeft, eyeBlinkRight, browInnerUp.",
+    settings: { keys: need(list("Moments, in order", group("One moment", { frame: need(int("The frame", 0, 100_000)), expression: one("A ready face. The shapes change it further", EXPRESSION_NAMES), strength: num("How strong the expression is. 1 if left out", 0.05, 1), shapes: named("Single shapes and how strong each is", num("From 0 to 1", 0, 1)) }), 1, 200)) },
+  }),
+  blink: command({ title: "Let it blink", effect: "changes", quick: true, about: "Lets the eyes blink now and then through the whole animation, in a layer of its own.", settings: { every: num("Seconds between two blinks, about. 3.5 if left out", 0.5, 30) } }),
+  look_at: command({ title: "Eyes follow", effect: "changes", about: "Lets the eyes follow something through the whole animation, in a layer of its own. `ahead` takes it away again.", settings: { what: one("What they follow", ["ahead", "hand_l", "hand_r"]), point: point("Or a place that stands still: [to its left, up from the floor, forward] in metres, measured from the middle of the stage", 3) } }),
+  speak: command({ title: "Speak with the sound", effect: "changes", quick: true, about: "Moves the lips with the sound that a person has put on the timeline, in a layer of its own. It follows loudness and tone, and does not know the words.", settings: { strength: num("How wide the mouth opens. 1 if left out", 0.2, 2) } }),
+  animate_from_video: command({
+    title: "Animate from a video", effect: "changes",
+    about: "Reads the movement of a person out of a video file and puts it on the stage as a new animation: body, hands and face. Works best when the whole body is seen by a camera that stands still. At most 60 seconds at once. The answer says on which frames something was hidden: look at those with take_picture and correct them.",
+    settings: {
+      files: need(list("Path of the video, MP4 or WebM", text("A path, whole or from the first allowed folder"), 1, 1)),
+      from: num("Second in the video to begin at. 0 if left out", 0, 86_400),
+      to: num("Second to end at. If left out, the end, or 20 seconds after the beginning", 0, 86_400),
+      person: point("With several people: where the one to follow is in the first picture, [across, down], each from 0 to 1", 2),
+      everyone: yes("Reads all people of the first picture, up to four, and keeps each in My animations. Off if left out"),
+      hands: yes("Reads the fingers. On if left out"), face: yes("Reads the face. On if left out"),
+      calm: num("How much trembling is taken out. 1 if left out, less for quick movement", 0, 3),
+      hold_feet: yes("Planted feet do not slide. On if left out"), on_the_spot: yes("Does not travel. Off if left out"),
+      camera_down: num("Degrees the camera looked down. Use it when the body leans although the person stood upright", -30, 60),
+      name: text("Name of the animation. Taken from the file if left out"),
+    },
+  }),
   mirror: command({ title: "Mirror", effect: "changes", quick: true, about: "Swaps left and right through the whole animation.", settings: {} }),
   save_directions: command({ title: "Save eight directions", effect: "keeps", about: "Saves a walk or run that goes forward in all eight directions to My animations, as games need.", settings: { name: text("The name each one starts with") } }),
   take_animations: command({ title: "Take a character's animations", effect: "keeps", about: "Copies all animations in a character's own file to My animations.", settings: { character: text("Its name. The one on the stage if left out") } }),
@@ -365,7 +432,7 @@ export const COMMANDS = {
     settings: { hide: list("Names of pieces", text("A piece"), 1, 200), show: list("Names of pieces", text("A piece"), 1, 200) },
   }),
   rename: command({ title: "Rename", effect: "keeps", about: "Gives a character or one of My animations another name.", settings: { kind: need(one("Which kind", ["character", "animation"])), from: need(text("Its name now")), to: need(text("Its new name")) } }),
-  save_project: command({ title: "Save a project file", effect: "keeps", quick: true, about: "Writes everything in Limber to one file: the stage, My animations, characters, shots and comic pages.", settings: { file: text("Name or path") } }),
+  save_project: command({ title: "Save the project file", effect: "keeps", keys: ["Ctrl+Shift+S"], quick: true, about: "Writes everything in Limber to one file: the stage, My animations, characters, shots and comic pages.", settings: { file: text("Name or path") } }),
   open_project: command({ title: "Open a project file", effect: "keeps", keys: ["Ctrl+O"], quick: true, about: "Opens a .limber file. What is in Limber already stays.", settings: { files: need(list("The file", text("A path"), 1, 1)) } }),
   save_storyboard: command({ title: "Save the storyboard", effect: "keeps", about: "Writes the storyboard as a PDF with six shots and their notes on a page.", settings: { file: text("Name or path") } }),
   delete: command({
@@ -378,7 +445,10 @@ export const COMMANDS = {
   // For people
   search_commands: command({ title: "Search all commands", effect: "looks", screen: true, keys: ["Ctrl+K"], about: "Finds a command by typing part of its name", settings: {} }),
   show_keys: command({ title: "Show all keys", effect: "looks", screen: true, quick: true, keys: ["?"], about: "Lists every key", settings: {} }),
-  open_manual: command({ title: "Open the manual", effect: "looks", screen: true, quick: true, keys: ["F1"], about: "Opens the manual on the project's page", settings: {} }),
+  open_manual: command({ title: "Help for what is under the pointer", effect: "looks", screen: true, quick: true, keys: ["F1"], about: "Opens the manual on the page about it", settings: {} }),
+  about_limber: command({ title: "About Limber and new versions", effect: "looks", screen: true, quick: true, about: "Shows which version this is, and looks for a newer one", settings: {} }),
+  preferences: command({ title: "Preferences", effect: "looks", screen: true, quick: true, keys: ["Ctrl+,"], about: "Keys, panels, steps and how the view behaves", settings: {} }),
+  simple: command({ title: "Simple or everything", effect: "looks", screen: true, quick: true, about: "Hides what a beginner does not need, or shows it", settings: {} }),
   connect_ai: command({ title: "Connect an AI", effect: "looks", screen: true, quick: true, about: "Lets an AI app work in Limber", settings: {} }),
   frame_back: command({ title: "One frame back", effect: "looks", screen: true, quick: true, keys: ["ArrowLeft"], about: "Goes one frame back", settings: {} }),
   frame_on: command({ title: "One frame on", effect: "looks", screen: true, quick: true, keys: ["ArrowRight"], about: "Goes one frame on", settings: {} }),
@@ -388,14 +458,51 @@ export const COMMANDS = {
   key_after: command({ title: "Key after", effect: "looks", screen: true, quick: true, keys: ["ArrowDown"], about: "Goes to the next key, on the picked joint or on any", settings: {} }),
   first_frame: command({ title: "First frame", effect: "looks", screen: true, quick: true, keys: ["Home"], about: "Goes to the start", settings: {} }),
   last_frame: command({ title: "Last frame", effect: "looks", screen: true, quick: true, keys: ["End"], about: "Goes to the end", settings: {} }),
-  key_joint: command({ title: "Key joint", effect: "changes", screen: true, quick: true, keys: ["K"], about: "Keys the picked joint on this frame", settings: {} }),
-  delete_key: command({ title: "Delete key", effect: "changes", screen: true, quick: true, keys: ["Delete"], about: "Deletes the picked joint's keys on this frame", settings: {} }),
+  play_from: command({ title: "Play from here", effect: "looks", screen: true, quick: true, keys: ["I"], about: "Plays and changes only the frames from this one on", settings: {} }),
+  play_to: command({ title: "Play up to here", effect: "looks", screen: true, quick: true, keys: ["O"], about: "Plays and changes only the frames up to this one", settings: {} }),
+  play_all: command({ title: "Play everything again", effect: "looks", screen: true, quick: true, keys: ["Shift+O"], about: "Plays all frames again", settings: {} }),
+  time_keys: command({ title: "Timeline: keys", effect: "looks", screen: true, quick: true, keys: ["F2"], about: "Shows the keys of each joint", settings: {} }),
+  time_curves: command({ title: "Timeline: curves", effect: "looks", screen: true, quick: true, keys: ["F3"], about: "Shows how the picked joint turns and moves", settings: {} }),
+  time_strips: command({ title: "Timeline: strips", effect: "looks", screen: true, quick: true, keys: ["F4"], about: "Shows animations laid out one after another", settings: {} }),
+  time_closer: command({ title: "Timeline: closer", effect: "looks", screen: true, quick: true, keys: ["="], about: "Shows fewer frames, wider", settings: {} }),
+  time_farther: command({ title: "Timeline: farther", effect: "looks", screen: true, quick: true, keys: ["-"], about: "Shows more frames, narrower", settings: {} }),
+  time_fit: command({ title: "Timeline: all frames", effect: "looks", screen: true, quick: true, keys: ["0"], about: "Shows the whole animation", settings: {} }),
+  cut_strip: command({ title: "Cut the strip here", effect: "changes", screen: true, quick: true, keys: ["C"], about: "Cuts the picked strip in two on this frame", settings: {} }),
+  key_joint: command({ title: "Key the picked joints", effect: "changes", screen: true, quick: true, keys: ["K"], about: "Keys the picked joints on this frame", settings: {} }),
+  key_pose: command({ title: "Key the whole pose", effect: "changes", screen: true, quick: true, keys: ["Shift+K"], about: "Keys every joint on this frame", settings: {} }),
+  delete_key: command({ title: "Delete keys", effect: "changes", screen: true, quick: true, keys: ["Delete"], about: "Deletes the picked keys, or the picked joints' keys on this frame", settings: {} }),
+  toward_before: command({ title: "Toward the key before", effect: "changes", screen: true, quick: true, keys: ["["], about: "Moves the pose a tenth of the way toward the key before", settings: {} }),
+  toward_after: command({ title: "Toward the key after", effect: "changes", screen: true, quick: true, keys: ["]"], about: "Moves the pose a tenth of the way toward the key after", settings: {} }),
   turn_joints: command({ title: "Turn joints", effect: "looks", screen: true, quick: true, keys: ["E"], about: "Dragging turns the picked joint", settings: {} }),
   move_limbs: command({ title: "Move hands, feet and hips", effect: "looks", screen: true, quick: true, keys: ["W"], about: "Dragging moves hands, feet, hips and the whole body", settings: {} }),
+  size_thing: command({ title: "Size of a thing", effect: "looks", screen: true, quick: true, keys: ["R"], about: "Dragging makes the picked thing of a scene, or what is in the hand, bigger or smaller", settings: {} }),
+  rest_place: command({ title: "Back to its resting place", effect: "changes", screen: true, quick: true, keys: ["Alt+W"], about: "Puts the picked joints, or all, where they are at rest", settings: {} }),
+  rest_turn: command({ title: "Back to its resting turn", effect: "changes", screen: true, quick: true, keys: ["Alt+E"], about: "Turns the picked joints, or all, as they are at rest", settings: {} }),
+  axis_x: command({ title: "Type a turn or move along X", effect: "looks", screen: true, keys: ["X"], about: "Then type a number and press Enter", settings: {} }),
+  axis_y: command({ title: "Type a turn or move along Y", effect: "looks", screen: true, keys: ["Y"], about: "Then type a number and press Enter", settings: {} }),
+  axis_z: command({ title: "Type a turn or move along Z", effect: "looks", screen: true, keys: ["Z"], about: "Then type a number and press Enter", settings: {} }),
+  joint_up: command({ title: "Joint before", effect: "looks", screen: true, quick: true, keys: ["PageUp"], about: "Picks the joint this one hangs on", settings: {} }),
+  joint_down: command({ title: "Joint after", effect: "looks", screen: true, quick: true, keys: ["PageDown"], about: "Picks the joint that hangs on this one", settings: {} }),
+  other_side: command({ title: "The same on the other side", effect: "looks", screen: true, quick: true, keys: ["Ctrl+Shift+M"], about: "Picks the joints on the other side of the body", settings: {} }),
+  pick_box: command({ title: "Pick with a box", effect: "looks", screen: true, quick: true, keys: ["B"], about: "Then drag a box round the joints", settings: {} }),
+  pick_all: command({ title: "Pick all joints", effect: "looks", screen: true, quick: true, keys: ["Ctrl+A"], about: "Picks every joint, or every key when the timeline is in use", settings: {} }),
+  snap: command({ title: "Turn and move in steps", effect: "looks", screen: true, quick: true, keys: ["Shift+S"], about: "Switches steps on or off. Ctrl does the same while you drag", settings: {} }),
+  own_or_world: command({ title: "Handles along the joint or the world", effect: "looks", screen: true, quick: true, keys: ["Shift+X"], about: "Switches the directions of the handles", settings: {} }),
+  four_views: command({ title: "Four views at once", effect: "looks", screen: true, quick: true, keys: ["4"], about: "Shows the character from above, the front and the side too", settings: {} }),
+  silhouette: command({ title: "Silhouette", effect: "looks", screen: true, quick: true, keys: ["5"], about: "Shows the character as one dark shape, to judge the pose", settings: {} }),
+  ghosts: command({ title: "Ghosts of nearby frames", effect: "looks", screen: true, quick: true, keys: ["6"], about: "Shows the poses before and after this one", settings: {} }),
+  trails: command({ title: "Motion trails", effect: "looks", screen: true, quick: true, keys: ["7"], about: "Draws the way the picked joints take", settings: {} }),
+  look_at_all: command({ title: "Look at everything", effect: "looks", screen: true, quick: true, keys: ["Shift+F"], about: "Moves the camera to where the whole body is in sight", settings: {} }),
+  only_view: command({ title: "Hide all panels", effect: "looks", screen: true, quick: true, keys: ["Ctrl+Shift+F"], about: "Gives the character the whole window, or brings the panels back", settings: {} }),
+  space_1: command({ title: "Workspace 1: Setup", effect: "looks", screen: true, quick: true, keys: ["Shift+1"], about: "Opens the workspace for bringing in and preparing characters", settings: {} }),
+  space_2: command({ title: "Workspace 2: Animate", effect: "looks", screen: true, quick: true, keys: ["Shift+2"], about: "Opens the workspace for posing and timing", settings: {} }),
+  space_3: command({ title: "Workspace 3: Browse", effect: "looks", screen: true, quick: true, keys: ["Shift+3"], about: "Opens the workspace with the library", settings: {} }),
+  space_4: command({ title: "Workspace 4: Scene", effect: "looks", screen: true, quick: true, keys: ["Shift+4"], about: "Opens the workspace for stories and comics", settings: {} }),
+  mute: command({ title: "Sound on or off", effect: "looks", screen: true, quick: true, keys: ["M"], about: "Switches the sound of the timeline on or off", settings: {} }),
   view_front: command({ title: "View from the front", effect: "looks", screen: true, quick: true, keys: ["1"], about: "Looks at the character from the front. Again: from behind", settings: {} }),
   view_side: command({ title: "View from the side", effect: "looks", screen: true, quick: true, keys: ["2"], about: "Looks at the character's left side. Again: at the right", settings: {} }),
   view_top: command({ title: "View from above", effect: "looks", screen: true, quick: true, keys: ["3"], about: "Looks down on the character", settings: {} }),
-  look_at_it: command({ title: "Bring the whole body into view", effect: "looks", screen: true, quick: true, keys: ["F"], about: "Moves the camera to where the whole body is in sight", settings: {} }),
+  look_at_it: command({ title: "Look at what is picked", effect: "looks", screen: true, quick: true, keys: ["F"], about: "Brings the picked joint, or the whole body, into view", settings: {} }),
   let_go: command({ title: "Let go of the joint", effect: "looks", screen: true, quick: true, keys: ["Escape"], about: "Picks no joint", settings: {} }),
   copy_pose: command({ title: "Copy pose", effect: "looks", screen: true, quick: true, keys: ["Ctrl+C"], about: "Copies the pose on this frame", settings: {} }),
   paste_pose: command({ title: "Paste pose", effect: "changes", screen: true, quick: true, keys: ["Ctrl+V"], about: "Pastes the copied pose on this frame", settings: {} }),
@@ -414,7 +521,3 @@ export function simpleSchemaOf(name: CommandName): Schema {
   const { settings, simple = [] } = infoOf(name);
   return objectOf(Object.fromEntries(Object.entries(settings).filter(([k]) => simple.includes(k))));
 }
-/** A key as it is written on a keyboard. */
-export const keyText = (key: string): string => key.replace("ArrowLeft", "←").replace("ArrowRight", "→").replace("ArrowUp", "↑").replace("ArrowDown", "↓").replace("Escape", "Esc");
-/** The first key of a command as it is written on a keyboard, or null. */
-export const keyOf = (name: CommandName): string | null => { const key = infoOf(name).keys?.[0]; return key ? keyText(key) : null; };

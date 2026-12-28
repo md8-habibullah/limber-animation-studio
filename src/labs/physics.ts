@@ -17,7 +17,7 @@ const GRAVITY = 9.81;
 const SIDES: readonly Side[] = ["l", "r"];
 const clamp = (v: number, lo: number, hi: number) => Math.min(Math.max(v, lo), hi);
 
-const copyOf = (m: Motion): Motion => ({ ...m, pos: m.pos.slice(), rot: m.rot.slice() });
+const copyOf = (m: Motion): Motion => ({ ...m, pos: m.pos.slice(), rot: m.rot.slice(), ...(m.face && { face: m.face.slice() }) });
 const readFrame = (m: Motion, f: number, pose: Pose) => sampleMotion({ ...m, loop: false }, f, pose);
 
 /** For a loop the last frame repeats the first, so neighbours wrap over `frames - 1`. */

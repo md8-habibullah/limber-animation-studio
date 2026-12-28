@@ -1,5 +1,6 @@
 import { type Bone, Matrix4, type Object3D, Quaternion, Vector3 } from "three";
 import type { Parts } from "./match";
+import { type Face, readFace } from "./shapes";
 
 export interface RigBone {
   readonly name: string;
@@ -49,6 +50,8 @@ export class Rig {
  * `lead` holds that difference for each bone, so everything after this works in metres.
  */
 export class RigSource {
+  /** What the model can show of a face, or null when it has nothing for one. */
+  face: Face | null = null;
   private readonly leadRot: Quaternion[];
   private readonly unlead: Matrix4[];
   private readonly unleadRot: Quaternion[];
@@ -115,5 +118,7 @@ export function readRig(model: Object3D, parts?: Parts): RigSource {
     base.multiply(rigid[i]!).decompose(p, q, new Vector3());
     return { name: o.name, parent, restPos: [p.x, p.y, p.z], restRot: [q.x, q.y, q.z, q.w] };
   });
-  return new RigSource(new Rig(bones, parts), objects, lead);
+  const source = new RigSource(new Rig(bones, parts), objects, lead);
+  source.face = readFace(model, source.rig);
+  return source;
 }

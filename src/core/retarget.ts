@@ -76,6 +76,7 @@ export function retarget(motion: Motion, from: Rig, to: Rig): Motion {
   for (let f = 0; f < motion.frames; f++) {
     sampleMotion({ ...motion, loop: false }, f, seen);
     made.reset();
+    made.face.set(seen.face);
     if (rootA >= 0 && rootB >= 0) made.setWorldPos(rootB, moved(seen, rootA, rootB));
     for (const p of pairs) {
       const turn = seen.getWorldRot(p.from).multiply(p.restBack);
@@ -87,12 +88,22 @@ export function retarget(motion: Motion, from: Rig, to: Rig): Motion {
   return out;
 }
 
+/** How far the hips end from where they began, over the floor. */
+export function travelOf(rig: Rig, motion: Motion): number {
+  const hip = new Humanoid(rig).find("pelvis");
+  if (hip < 0) return 0;
+  const pose = new Pose(rig);
+  const still = { ...motion, loop: false };
+  const start = sampleMotion(still, 0, pose).getWorldPos(hip);
+  return sampleMotion(still, motion.frames - 1, pose).getWorldPos(hip).sub(start).projectOnPlane(UP).length();
+}
+
 /** Takes the travel out of a motion, so it plays on the spot. Height is kept. */
 export function inPlace(rig: Rig, motion: Motion): Motion {
   const body = new Humanoid(rig);
   const hip = body.need("pelvis");
   const root = body.find("root");
-  const out = { ...motion, pos: motion.pos.slice() };
+  const out = { ...motion, pos: motion.pos.slice(), face: undefined };
   const pose = new Pose(rig);
   const still = { ...motion, loop: false };
   const start = sampleMotion(still, 0, pose).getWorldPos(hip);
@@ -104,5 +115,5 @@ export function inPlace(rig: Rig, motion: Motion): Motion {
     pose.setWorldPos(move, pose.getWorldPos(move).add(back));
     writeFrame(out as Motion, f, pose);
   }
-  return { ...out, rot: motion.rot };
+  return { ...out, rot: motion.rot, face: motion.face };
 }

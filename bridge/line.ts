@@ -44,10 +44,10 @@ class Relay implements Runner {
   private stay = new AbortController();
   constructor(readonly port: number, private readonly home: Home) {}
   /** Tells the hub who is here for as long as it lasts, and calls `ended` when the hub is gone. */
-  async join(by: string, ended: () => void): Promise<void> {
+  async join(by: string | null, ended: () => void): Promise<void> {
     this.stay.abort();
     const stay = this.stay = new AbortController();
-    const a = await get(this.port, `/limber/stay?by=${encodeURIComponent(by)}`, this.home, { signal: stay.signal });
+    const a = await get(this.port, `/limber/stay?${by === null ? "quiet=1" : `by=${encodeURIComponent(by)}`}`, this.home, { signal: stay.signal });
     if (a.statusCode !== 200) throw new Error("The other program did not let this one in.");
     a.resume();
     a.on("error", () => {});
@@ -85,9 +85,9 @@ class Relay implements Runner {
 export class Line implements Runner {
   private now: Promise<Hub | Relay> | null = null;
   private closed = false;
-  private name = "An AI app";
   private leave: (() => void) | null = null;
-  constructor(private readonly set: HubSet) {}
+  /** `name` is null for the desktop app, which is here for others and asks for nothing itself. */
+  constructor(private readonly set: HubSet, private name: string | null = "An AI app") {}
 
   /** The name the AI app gave itself, for showing. */
   called(name: string): void {
@@ -117,7 +117,7 @@ export class Line implements Runner {
       const hub = new Hub(this.set);
       if (await hub.listen(port)) {
         writeWhole(note, JSON.stringify({ port }));
-        this.leave = hub.join(this.name);
+        if (this.name !== null) this.leave = hub.join(this.name);
         say(`Listens at ${hub.address}, for this computer only.`);
         return hub;
       }

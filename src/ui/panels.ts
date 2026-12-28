@@ -1,86 +1,24 @@
 import { Euler, Quaternion, Vector3 } from "three";
 import { standing } from "../core/blend";
 import { flatten, type Layer, newLayer } from "../core/layers";
+import { countKeys } from "../core/between";
 import { mirrorPose } from "../core/mirror";
 import type { Side } from "../core/humanoid";
-import type { Motion } from "../core/motion";
+import { type Motion, sampleMotion } from "../core/motion";
 import { Pose } from "../core/pose";
 import { giveWeight, NO_WEIGHT, type Weight } from "../labs/recipes";
 import { fallOnto, getUp, type Landing, lyingOn, simulateFall } from "../labs/ragdoll";
 import { type HandShape, handShape } from "../labs/weapons";
-import { canOpen } from "../core/bundle";
-import { finds } from "../commands/words";
-import { castPanel } from "./cast";
-import { characters } from "./characters";
 import type { Desk } from "./desk";
-import { askToDelete, breathe, check, filesButton, h, percent, pick, slider } from "./dom";
+import { breathe, check, h, percent, pick, slider } from "./dom";
 import { tip } from "./keys";
-import type { Importer } from "./importer";
 import type { Studio } from "./studio";
 import type { Viewport } from "./viewport";
 
 const DEG = 180 / Math.PI;
 
-export function libraryPanel(studio: Studio, importer: Importer): HTMLElement {
-  let tab: "Library" | "My animations" | "Characters" = "Library";
-  let category = "All";
-  let current = "";
-  const search = h("input", { type: "search", placeholder: "Search animations", "aria-label": "Search animations", oninput: () => list() });
-  const names = ["All", ...new Set(studio.library.index.clips.map((c) => c.category))];
-  const filter = pick("Show", names.map((n) => [n, n] as const), "All", (v) => { category = v; list(); });
-  const rows = h("ul", { class: "rows" });
-  const tabs = h("div", { class: "tabs", role: "tablist" });
-  const worn = h("div", { class: "cast" });
-  const cast = castPanel(studio, importer);
-  const filters = h("div", { class: "filters" }, search, filter);
-  const bring = h("div", { class: "door-more" }, filesButton("Import animations", (files) => void importer.bringFiles(files, "motions"), { accept: canOpen, many: true, title: "FBX, GLB, BVH or VRMA files, or a ZIP" }), h("small", {}, "or drop them anywhere"));
-
-  const list = () => {
-    tabs.replaceChildren(...(["Library", "My animations", "Characters"] as const).map((name) =>
-      h("button", { role: "tab", "aria-selected": String(tab === name), onclick: () => { tab = name; list(); } }, name)));
-    const mine = tab === "My animations";
-    filter.hidden = tab !== "Library";
-    bring.hidden = !mine;
-    cast.hidden = tab !== "Characters";
-    rows.hidden = worn.hidden = filters.hidden = tab === "Characters";
-    if (tab === "Characters") return;
-    const words = search.value.split(/\s+/).filter(Boolean);
-    const fits = (name: string) => words.every((w) => finds(w, name));
-    if (mine) {
-      const own = studio.saved.filter((s) => fits(s.motion.name));
-      rows.replaceChildren(...own.map((s) => h("li", {},
-        h("button", { class: "row", "aria-pressed": String(current === s.id), onclick: () => { current = s.id; void studio.attempt(() => studio.openSaved(s)); list(); } },
-          h("span", {}, s.motion.name), h("small", {}, `${s.motion.frames} frames`)),
-        h("button", { class: "quiet-button", "aria-label": `Delete ${s.motion.name}`, title: "Delete from this browser", onclick: () => {
-          void studio.attempt(async () => { if (await askToDelete(`Delete "${s.motion.name}"?`, "It is deleted from this browser. This cannot be undone.")) await studio.forget(s); });
-        } }, "Delete"))));
-      if (!own.length) rows.append(h("li", { class: "empty" }, studio.saved.length ? "No animation of yours has that name." : "Nothing here yet. Bring in animations, or use Save in the top bar to keep what is on the stage."));
-      return;
-    }
-    const clips = studio.library.index.clips.filter((c) => (category === "All" || c.category === category) && fits(`${c.name} ${c.category}`));
-    rows.replaceChildren(...clips.map((c) => h("li", {},
-      h("button", { class: "row", "aria-pressed": String(current === c.id), title: c.travels > 0.1 ? `Travels ${c.travels} m` : "Stays on the spot", onclick: () => {
-        current = c.id;
-        void studio.attempt(() => { studio.openClip(c.id); studio.setPlaying(true); });
-        list();
-      } }, h("span", {}, c.name), h("small", {}, `${(c.frames / c.fps).toFixed(1)} s`)))));
-    if (!clips.length) rows.append(h("li", { class: "empty" }, "No animation matches. Try one word, such as walk or sword."));
-  };
-
-  const people = async () => {
-    const all = await characters(studio.store);
-    worn.replaceChildren(pick("Character", [...(all.some((c) => c.id === studio.character.id) ? [] : [[studio.character.id, studio.character.name] as const]), ...all.map((c) => [c.id, c.name] as const)], studio.character.id, (id) =>
-      void studio.attempt(async () => studio.wear(await all.find((c) => c.id === id)!.load()))));
-  };
-  studio.on("saved", list);
-  studio.on(["character", "cast"], () => void people());
-  list();
-  void people();
-  return h("aside", { class: "panel library", "aria-label": "Library" }, tabs, filters, bring, rows, worn, cast);
-}
-
 const keyCount = (l: Layer) => {
-  const n = [...l.rot.values(), ...l.pos.values()].reduce((sum, k) => sum + k.length, 0);
+  const n = countKeys(l);
   return n === 1 ? "1 key" : `${n} keys`;
 };
 
@@ -114,7 +52,6 @@ export function posePanel(studio: Studio, view: Viewport, desk: Desk): HTMLEleme
   const modes = h("div", { class: "tabs" });
   const showModes = () => modes.replaceChildren(...([["Turn", "rotate", tip("turn_joints", "Turn joints")], ["Move", "translate", tip("move_limbs", "Move hands, feet, hips and the whole body")]] as const).map(([name, mode, tip]) =>
     h("button", { title: tip, "aria-selected": String(view.moving === (mode === "translate")), onclick: () => { view.setMode(mode); showModes(); } }, name)));
-  const mode = (to: "rotate" | "translate") => () => { view.setMode(to); showModes(); };
 
   /** The hand that is picked, or whose finger is, when it has fingers. */
   let hands: { rig: unknown; joints: Record<Side, readonly number[]> } | null = null;
@@ -135,17 +72,20 @@ export function posePanel(studio: Studio, view: Viewport, desk: Desk): HTMLEleme
     });
   });
 
-  let copied: Float32Array | null = null;
-  let copiedFrom: unknown = null;
-  const copy = () => { copied = studio.poseAt(Math.round(studio.frame), new Pose(studio.rig)).rot.slice(); copiedFrom = studio.rig; studio.say("Copied the pose on this frame."); };
+  let copied: Pose | null = null;
+  /** Where the animation itself has the hips on a frame. A pose is copied from there, so pasting it leaves him where he walks. */
+  const walked = (frame: number) => sampleMotion({ ...studio.motion, loop: false }, frame, new Pose(studio.rig)).getWorldPos(studio.body.need("pelvis")).setY(0);
+  const shifted = (pose: Pose, by: Vector3) => { const hips = studio.body.need("pelvis"); pose.setWorldPos(hips, pose.getWorldPos(hips).add(by)); return pose.update(); };
+  const copy = () => { const frame = Math.round(studio.frame); copied = shifted(studio.poseAt(frame, new Pose(studio.rig)), walked(frame).negate()); studio.say("Copied the pose on this frame."); };
   const paste = (flip: boolean) => void studio.attempt(() => {
-    if (!copied || copiedFrom !== studio.rig) throw new Error("Copy a pose from this character first.");
+    if (!copied || copied.rig !== studio.rig) throw new Error("Copy a pose from this character first.");
     let pose = new Pose(studio.rig);
-    pose.pos.set(studio.poseAt(Math.round(studio.frame), new Pose(studio.rig)).pos);
-    pose.rot.set(copied);
+    pose.pos.set(copied.pos);
+    pose.rot.set(copied.rot);
+    pose.face.set(copied.face);
     pose.update();
-    if (flip) pose = mirrorPose(studio.rig, pose);
-    studio.keyPose(flip ? "Paste flipped" : "Paste pose", pose);
+    if (flip) pose = mirrorPose(studio.rig, pose).update();
+    studio.keyPose(flip ? "Paste flipped" : "Paste pose", shifted(pose, walked(Math.round(studio.frame))), undefined, true);
   });
 
   const layers = h("ul", { class: "layers" });
@@ -163,15 +103,16 @@ export function posePanel(studio: Studio, view: Viewport, desk: Desk): HTMLEleme
   const merge = () => studio.open(flatten(studio.rig, studio.motion, studio.layers), "Merge layers");
   const panel = h("div", { class: "tool" }, title, numbers, modes, hand,
     check("Show finger joints", view.fingers, (on) => { view.fingers = on; view.redraw(); }),
+    h("div", { class: "buttons" }, h("button", { title: tip("new_animation"), onclick: () => desk.press("new_animation") }, "New animation"), h("button", { title: tip("save_pose", "Keeps this pose in the library, for any character"), onclick: () => desk.press("save_pose") }, "Keep pose")),
     h("div", { class: "buttons" },
       h("button", { title: tip("copy_pose"), onclick: copy }, "Copy pose"),
       h("button", { title: tip("paste_pose"), onclick: () => paste(false) }, "Paste"),
       h("button", { title: tip("paste_flipped"), onclick: () => paste(true) }, "Paste flipped")),
     h("h2", {}, "Layers"), layers,
-    h("div", { class: "buttons" },
+    h("div", { class: "buttons expert" },
       h("button", { onclick: addLayer }, "Add layer"),
       h("button", { title: "Folds every layer into the animation", onclick: merge }, "Merge all")));
-  for (const [name, run] of [["copy_pose", copy], ["paste_pose", () => paste(false)], ["paste_flipped", () => paste(true)], ["add_layer", addLayer], ["merge_layers", merge], ["turn_joints", mode("rotate")], ["move_limbs", mode("translate")]] as const) desk.byHand.set(name, run);
+  for (const [name, run] of [["copy_pose", copy], ["paste_pose", () => paste(false)], ["paste_flipped", () => paste(true)], ["add_layer", addLayer], ["merge_layers", merge]] as const) desk.byHand.set(name, run);
 
   const refresh = () => {
     const bone = studio.selected;
@@ -185,6 +126,7 @@ export function posePanel(studio: Studio, view: Viewport, desk: Desk): HTMLEleme
   };
   studio.on(["selection", "frame", "motion", "play"], refresh);
   studio.on("motion", showLayers);
+  studio.on("settings", showModes);
   showModes();
   showLayers();
   refresh();

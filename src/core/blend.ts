@@ -35,6 +35,7 @@ export function mixPoses(a: Pose, b: Pose, t: number, out: Pose): Pose {
   for (let i = 0; i < out.pos.length; i++) out.pos[i] = a.pos[i]! * (1 - t) + b.pos[i]! * t;
   const [ra, rb, ro] = [a.rot, b.rot, out.rot] as unknown as [number[], number[], number[]];
   for (let i = 0; i < ro.length; i += 4) Quaternion.slerpFlat(ro, i, ra, i, rb, i, t);
+  for (let i = 0; i < out.face.length; i++) out.face[i] = a.face[i]! * (1 - t) + b.face[i]! * t;
   return out.update();
 }
 

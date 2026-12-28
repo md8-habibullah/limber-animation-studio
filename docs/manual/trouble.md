@@ -23,6 +23,7 @@
 | "… has a skeleton, but some parts of a body could not be found in it" | [Pair its bones](rigged-character.md#if-limber-asks-which-bone-is-which) |
 | "… has no animation in it" | The file holds only a character. Use an animation from the library, or download one that has a movement. |
 | The model is gray | Its pictures are missing. Bring in the whole folder or the ZIP. |
+| "Only Blender can read .blend files, and Limber did not find it" | Install [Blender](https://www.blender.org), or save a GLB in it: **File, Export, glTF 2.0** |
 | Nothing happens when a file is dropped | Close the open box first, then drop it again |
 
 ## Your work
@@ -30,9 +31,10 @@
 | You see | Do this |
 |---|---|
 | Your saved animations are gone | Use the same browser and the same address as before. `localhost:5190` and `127.0.0.1:5190` keep separate work. |
+| Limber or the computer stopped in the middle of work | Start Limber again. It goes on from a few seconds before. |
 | "The browser could not save this. Its storage may be full." | Save a project file, then delete characters you no longer need |
 | "Limber could not load a part of itself" | Limber was updated while its page was open. Save a project file, load the page again, and open the project if something is missing. |
-| You want a backup | Press **Project**, then **Save project file**. Keep the file somewhere else. |
+| You want a backup | Press **Project**, then **Save project**. Keep the file somewhere else. |
 
 ## Working with an AI
 

@@ -553,7 +553,7 @@ export async function readModel(piece: Piece, beside: readonly Piece[] = [], opt
   settle(model, source, unit, real[0] ? motionFromClip(real[0], source, 30, false, loaded()) : null, notes);
   source = readRig(model, parts);
 
-  if (clips.some((c) => c.tracks.some((t) => kindOf(t) === "morphTargetInfluences" && varies(t)))) notes.push({ kind: "missing", text: "It also holds face animation, which Limber does not play yet." });
+  if (clips.some((c) => c.tracks.some((t) => kindOf(t) === "morphTargetInfluences" && varies(t)))) notes.push(source.face?.shaped ? { kind: "found", text: "It also holds face animation, which comes along." } : { kind: "missing", text: "It also holds shapes that change over time, under names Limber does not know. They are left out." });
   if (real.some((c) => c.tracks.some((t) => kindOf(t) === "scale" && varies(t) && source.rig.find(nodeOf(t)) >= 0))) notes.push({ kind: "missing", text: "Some of its bones stretch as it moves. The stretching is left out." });
   return {
     ...opened, source, hasMesh, how,

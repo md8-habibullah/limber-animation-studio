@@ -5,6 +5,8 @@
 
 /** Where the program listens on this computer. The first free one is taken. */
 export const PORTS = [5191, 5192, 5193, 5194, 5195] as const;
+/** The address of the desktop app's own window. No website can have it. */
+export const DESKTOP = "limber://app";
 /** Raised when the two sides would no longer understand each other. */
 export const SPEAKS = 1;
 

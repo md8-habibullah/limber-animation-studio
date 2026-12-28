@@ -2,12 +2,15 @@ import {
   AnimationClip,
   type KeyframeTrack,
   Quaternion,
+  NumberKeyframeTrack,
   QuaternionKeyframeTrack,
   Vector3,
   VectorKeyframeTrack,
 } from "three";
+import { FACE } from "./face";
 import type { Pose } from "./pose";
 import type { Rig, RigSource } from "./rig";
+import type { Face } from "./shapes";
 
 /**
  * An animation as every tool sees it: each bone's local place and turn on each frame.
@@ -21,6 +24,8 @@ export interface Motion {
   readonly bones: number;
   readonly pos: Float32Array;
   readonly rot: Float32Array;
+  /** The strengths of the face shapes on each frame. Missing when the face does nothing. */
+  readonly face?: Float32Array | undefined;
 }
 
 export function restMotion(rig: Rig, name: string, frames: number, fps = 30, loop = false): Motion {
@@ -43,12 +48,31 @@ export function withFrames(like: Motion, poses: readonly Pose[], changes: Partia
     pos.set(p.pos, f * bones * 3);
     rot.set(p.rot, f * bones * 4);
   });
-  return { ...like, ...changes, frames: poses.length, pos, rot };
+  const faces = poses.some((p) => p.face.some((v) => v !== 0));
+  const face = faces ? new Float32Array(poses.length * FACE.length) : undefined;
+  if (face) poses.forEach((p, f) => face.set(p.face, f * FACE.length));
+  return { ...like, ...changes, frames: poses.length, pos, rot, face };
 }
 
 export function writeFrame(motion: Motion, frame: number, pose: Pose): void {
   motion.pos.set(pose.pos, frame * motion.bones * 3);
   motion.rot.set(pose.rot, frame * motion.bones * 4);
+  if (motion.face) motion.face.set(pose.face, frame * FACE.length);
+  else if (pose.face.some((v) => v !== 0)) {
+    // Only animations in which the face does something carry it.
+    const face = new Float32Array(motion.frames * FACE.length);
+    face.set(pose.face, frame * FACE.length);
+    (motion as { face?: Float32Array }).face = face;
+  }
+}
+
+/** The frames from one to another, both included. A part of a loop is no loop any more. */
+export function cut(motion: Motion, first: number, last: number): Motion {
+  const from = Math.max(0, Math.min(first, last, motion.frames - 1));
+  const to = Math.min(motion.frames - 1, Math.max(first, last));
+  if (from === 0 && to === motion.frames - 1) return motion;
+  const { bones } = motion;
+  return { ...motion, loop: false, frames: to - from + 1, pos: motion.pos.slice(from * bones * 3, (to + 1) * bones * 3), rot: motion.rot.slice(from * bones * 4, (to + 1) * bones * 4), ...(motion.face && { face: motion.face.slice(from * FACE.length, (to + 1) * FACE.length) }) };
 }
 
 export const secondsOf = (m: Motion): number => (m.frames - 1) / m.fps;
@@ -75,6 +99,9 @@ export function sampleMotion(motion: Motion, frame: number, pose: Pose): Pose {
       t,
     );
   }
+  const { face } = motion;
+  if (face) for (let k = 0; k < FACE.length; k++) pose.face[k] = face[a * FACE.length + k]! * (1 - t) + face[b * FACE.length + k]! * t;
+  else pose.face.fill(0);
   return pose.update();
 }
 
@@ -90,6 +117,8 @@ export function motionFromClip(clip: AnimationClip, source: RigSource, fps = 30,
     const dot = track.name.lastIndexOf(".");
     const bone = rig.find(track.name.slice(0, dot).split("/").pop()!);
     const kind = track.name.slice(dot + 1);
+    const shape = /^morphTargetInfluences(?:\[(\d+)\])?$/.exec(kind);
+    if (shape && source.face) { readFaceTrack(track, track.name.slice(0, dot), shape[1] === undefined ? null : Number(shape[1]), source.face, motion, clip.duration); continue; }
     if (bone < 0 || (kind !== "position" && kind !== "quaternion")) continue;
     const curve = (track as KeyframeTrack & { createInterpolant(): { evaluate(t: number): ArrayLike<number> } })
       .createInterpolant();
@@ -101,6 +130,21 @@ export function motionFromClip(clip: AnimationClip, source: RigSource, fps = 30,
     }
   }
   return motion;
+}
+
+/** Reads what a clip does with the shapes of a mesh, one of them or all. */
+function readFaceTrack(track: KeyframeTrack, mesh: string, one: number | null, face: Face, motion: Motion, seconds: number): void {
+  const curve = (track as KeyframeTrack & { createInterpolant(): { evaluate(t: number): ArrayLike<number> } }).createInterpolant();
+  const seen = new Float32Array(motion.frames * FACE.length);
+  let known = false;
+  for (let f = 0; f < motion.frames; f++) {
+    const values = curve.evaluate(Math.min(f / motion.fps, seconds));
+    for (let i = 0; i < values.length; i++) known = face.read(mesh, one ?? i, values[i]!, seen, f * FACE.length) || known;
+  }
+  if (!known || seen.every((v) => v < 1e-4)) return;
+  const all = motion.face ?? new Float32Array(seen.length);
+  seen.forEach((v, i) => { all[i] = Math.max(all[i]!, v); });
+  (motion as { face?: Float32Array }).face = all;
 }
 
 /** Names of movements that are made to repeat. */
@@ -130,6 +174,9 @@ export function clipFromMotion(motion: Motion, source: RigSource): AnimationClip
   const tracks: KeyframeTrack[] = [];
   const v = new Vector3();
   const q = new Quaternion();
+  const { face } = source;
+  const shown = motion.face && face ? Array.from({ length: frames }, (_, f) => motion.face!.subarray(f * FACE.length, (f + 1) * FACE.length)) : null;
+  const turned = new Set(shown ? face!.turnedBones() : []);
   for (let i = 0; i < bones; i++) {
     const { name, restPos } = source.rig.bones[i]!;
     const turns = new Float32Array(frames * 4);
@@ -137,13 +184,23 @@ export function clipFromMotion(motion: Motion, source: RigSource): AnimationClip
     let travels = false;
     for (let f = 0; f < frames; f++) {
       const at = f * bones + i;
-      source.toFileRot(i, q.fromArray(motion.rot, at * 4)).toArray(turns, f * 4);
+      q.fromArray(motion.rot, at * 4);
+      if (turned.has(i)) for (const [bone, turn] of face!.turns(shown![f]!)) if (bone === i) q.premultiply(turn);
+      source.toFileRot(i, q).toArray(turns, f * 4);
       v.fromArray(motion.pos, at * 3);
       travels ||= Math.hypot(v.x - restPos[0], v.y - restPos[1], v.z - restPos[2]) > 1e-5;
       source.toFilePos(i, v).toArray(places, f * 3);
     }
     tracks.push(new QuaternionKeyframeTrack(`${name}.quaternion`, times, turns));
     if (travels) tracks.push(new VectorKeyframeTrack(`${name}.position`, times, places));
+  }
+  if (shown) for (const { mesh } of face!.drives) {
+    const wide = mesh.morphTargetInfluences!.length;
+    const was = mesh.morphTargetInfluences!.slice();
+    const values = new Float32Array(frames * wide);
+    shown.forEach((strengths, f) => { face!.show(strengths); values.set(mesh.morphTargetInfluences!, f * wide); });
+    was.forEach((v, k) => { mesh.morphTargetInfluences![k] = v; });
+    tracks.push(new NumberKeyframeTrack(`${mesh.name}.morphTargetInfluences`, times, values));
   }
   return new AnimationClip(motion.name, secondsOf(motion), tracks);
 }

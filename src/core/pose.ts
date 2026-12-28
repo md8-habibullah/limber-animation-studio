@@ -1,4 +1,5 @@
 import { Quaternion, Vector3 } from "three";
+import { FACE } from "./face";
 import type { Rig, RigSource } from "./rig";
 
 const q1 = new Quaternion();
@@ -11,6 +12,8 @@ export class Pose {
   readonly rot: Float32Array;
   readonly worldPos: Float32Array;
   readonly worldRot: Float32Array;
+  /** How strong each face shape is, from 0 to 1. */
+  readonly face = new Float32Array(FACE.length);
 
   constructor(readonly rig: Rig) {
     this.pos = new Float32Array(rig.size * 3);
@@ -25,6 +28,7 @@ export class Pose {
       this.pos.set(b.restPos, i * 3);
       this.rot.set(b.restRot, i * 4);
     });
+    this.face.fill(0);
     return this.update();
   }
 
@@ -33,6 +37,7 @@ export class Pose {
     this.rot.set(from.rot);
     this.worldPos.set(from.worldPos);
     this.worldRot.set(from.worldRot);
+    this.face.set(from.face);
     return this;
   }
 
@@ -96,5 +101,9 @@ export class Pose {
       source.toFilePos(i, o.position.fromArray(this.pos, i * 3));
       source.toFileRot(i, o.quaternion.fromArray(this.rot, i * 4));
     });
+    const { face } = source;
+    if (!face) return;
+    face.show(this.face);
+    for (const [bone, turn] of face.turns(this.face)) source.toFileRot(bone, source.objects[bone]!.quaternion.fromArray(this.rot, bone * 4).premultiply(turn));
   }
 }

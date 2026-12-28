@@ -4,6 +4,7 @@ import type { Piece } from "../core/bundle";
 import { packProject, unpackProject } from "../core/project";
 import type { Change } from "../core/store";
 import { TABLES } from "../core/tables";
+import { desktop } from "./computer";
 import type { Desk, Room } from "./desk";
 import { openStage, stageFile } from "./give";
 
@@ -24,7 +25,7 @@ const wait = (ms: number) => new Promise((ok) => setTimeout(ok, ms));
 /** The hidden app gets a word from the program that started it. */
 const hiddenWord = /^#hidden=(\w+)$/.exec(location.hash)?.[1] ?? null;
 export const isHidden = hiddenWord !== null;
-const fromAi = location.hash === "#from-ai";
+export const fromAi = location.hash === "#from-ai";
 /** Whether the program itself serves this page. */
 const served = location.protocol === "http:" && ["127.0.0.1", "localhost"].includes(location.hostname) && (PORTS as readonly number[]).includes(Number(location.port));
 
@@ -68,11 +69,12 @@ export class Bridge {
   /** Goes on with a connection from before. The page that the program serves needs no asking. */
   begin(): void {
     if (fromAi) history.replaceState(null, "", location.pathname + location.search);
-    if (served || localStorage.getItem(NOTE)) void this.stay();
+    if (served || desktop || localStorage.getItem(NOTE)) void this.stay();
   }
   /** A person pressed Connect. */
   async connect(): Promise<void> {
     if (this.state !== "off") return;
+    if (desktop) { void this.stay(); return; }
     const port = await this.find();
     if (port === null) throw new Error("No AI app has started Limber's program yet. Follow the steps for your AI app, start it, and press Connect again.");
     if (!served) {
@@ -142,7 +144,7 @@ export class Bridge {
   }
   /** One connection, from beginning to end. */
   private async once(signal: AbortSignal): Promise<boolean> {
-    const note = served ? null : JSON.parse(localStorage.getItem(NOTE) ?? "null") as Note | null;
+    const note = served ? null : desktop ? { key: desktop.about.key, port: PORTS[0] } : JSON.parse(localStorage.getItem(NOTE) ?? "null") as Note | null;
     const port = await this.find(note?.port, note?.key);
     if (port === null || (!served && !note)) return false;
     this.base = served ? "" : `http://127.0.0.1:${port}`;

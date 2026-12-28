@@ -93,6 +93,7 @@ const manifest = {
   },
 };
 
+writeFileSync(join(release, "manifest.json"), `${JSON.stringify(manifest, null, 2)}\n`);
 const filesIn = (from) => readdirSync(from, { recursive: true, withFileTypes: true }).filter((f) => f.isFile()).map((f) => join(f.parentPath, f.name)).sort();
 /** Files that are packed already are only stored. The time is fixed, so the same files make the same pack. */
 const zip = (files) => zipSync(Object.fromEntries(Object.entries(files).map(([name, data]) => [name, [data, { level: /\.(woff2|png|jpg|webp)$/.test(name) ? 0 : 9, mtime: new Date(2020, 0, 1) }]])));

@@ -12,6 +12,7 @@ import { carriedBy, type Skin, skinsOf, solidOf, type Stand, type Surface, surfa
 import type { Solid } from "../labs/solid";
 import { bodyIn, CLEAR, findStand, hatOff, hatOn } from "../labs/stand";
 import { stretchAt, stretches } from "../labs/tryout";
+import { rigBeast } from "./beast";
 import { BodyView, type Dot } from "./bodyview";
 import { breathe, check, h, percent, slider } from "./dom";
 import { DOUBT, keepRigged, otherSide, type Unrigged } from "./skeleton";
@@ -51,6 +52,7 @@ function chainsOf({ at, fingers, fingertip, toe, crown }: Joints, hand: "l" | "r
  * the skeleton. Gives back the finished character to keep, or null when they change their mind.
  */
 export function rigCharacter(studio: Studio, original: Unrigged, before?: SavedCharacter): Promise<SavedCharacter | null> {
+  if (before?.rigged?.beast) return rigBeast(original, before);
   let stand: Stand = before?.rigged?.stand ?? { tip: 0, round: 0, height: 1.75 };
   let skins: readonly Skin[] = [];
   let skin!: Surface;
@@ -160,7 +162,7 @@ export function rigCharacter(studio: Studio, original: Unrigged, before?: SavedC
     view.show(skins.map((s) => new Mesh(s.geometry, s.material)), stand.height);
     refresh();
     const lost = !old && look && !look.sure;
-    said.textContent = lost ? "This does not look much like a body with two arms and two legs. Turn it until it stands facing you, or put the dots in place yourself."
+    said.textContent = lost ? "This does not look much like a body with two arms and two legs. Turn it until it stands facing you, or put the dots in place yourself. For an animal, choose It walks on four legs."
       : old && !complete ? "An earlier version kept these dots without fingertips, toes and depth. Those are new, so look at them from both sides."
       : "Drag a dot if it is not on its joint. Zoom with the wheel.";
     said.classList.toggle("wrong", Boolean(lost));
@@ -187,6 +189,7 @@ export function rigCharacter(studio: Studio, original: Unrigged, before?: SavedC
 
   return new Promise((finish) => {
     let made: SavedCharacter | null = null;
+    let four = false;
     const showSteps = (now: number) => steps.replaceChildren(...["Place the joints", "Try it"].map((t, i) => h("li", { "aria-current": i === now ? "step" : undefined }, t)));
 
     const place = () => {
@@ -210,6 +213,7 @@ export function rigCharacter(studio: Studio, original: Unrigged, before?: SavedC
         check("Show every joint", every, (on) => { every = on; refresh(); }, "Also the back, neck, collarbones and feet"),
         apart,
         h("div", { class: "buttons" }, back, h("button", { onclick: () => { remember(); moved = {}; void attempt(() => stood(null)); } }, "Find them again")),
+        h("div", { class: "buttons" }, h("button", { title: "For a dog, a horse and other animals", onclick: () => { four = true; box.close(); } }, "It walks on four legs")),
         h("details", {}, h("summary", {}, "It stands the wrong way or has the wrong size"), h("div", { class: "tool-part" },
           h("div", { class: "buttons" },
             h("button", { onclick: () => again({ round: (stand.round + 1) % 4 }) }, "Turn it round"),
@@ -306,7 +310,7 @@ export function rigCharacter(studio: Studio, original: Unrigged, before?: SavedC
         go.disabled = false;
       }
     });
-    const box = h("dialog", { class: "rigger", "aria-label": "Give it a skeleton", onclose: () => { closeTry?.(); view.close(); box.remove(); finish(made); } }, stage, side);
+    const box = h("dialog", { class: "rigger", "aria-label": "Give it a skeleton", onclose: () => { closeTry?.(); view.close(); box.remove(); finish(four ? rigBeast(original, before) : made); } }, stage, side);
     box.addEventListener("keydown", (e) => {
       // The page behind has keys of its own, which must not act now.
       e.stopPropagation();

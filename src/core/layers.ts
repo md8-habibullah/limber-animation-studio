@@ -4,8 +4,23 @@ import { Pose } from "./pose";
 import type { Rig } from "./rig";
 
 /** How a key goes to the next one. */
-export type Ease = "smooth" | "linear" | "step";
-export type Channel = "rot" | "pos";
+export type Ease = "smooth" | "linear" | "step" | "in" | "out" | "over";
+/** Their names as people read them. */
+export const EASES: readonly (readonly [Ease, string])[] = [["smooth", "Smooth"], ["linear", "Even"], ["step", "Hold"], ["in", "Slow start"], ["out", "Slow end"], ["over", "Past and back"]];
+/** The part of the way that is done after a part of the time. */
+export const easeAt = (ease: Ease, t: number): number => {
+  switch (ease) {
+    case "smooth": return t * t * (3 - 2 * t);
+    case "step": return 0;
+    case "in": return t * t * t;
+    case "out": return 1 - (1 - t) ** 3;
+    // Goes a tenth past its aim and comes back.
+    case "over": return 1 + 2.70158 * (t - 1) ** 3 + 1.70158 * (t - 1) ** 2;
+    default: return t;
+  }
+};
+/** `face` is keyed by the place of a shape in the list of face shapes, the others by bone. */
+export type Channel = "rot" | "pos" | "face";
 
 export interface Key {
   readonly frame: number;
@@ -25,10 +40,13 @@ export interface Layer {
   readonly solo: boolean;
   readonly rot: ReadonlyMap<number, readonly Key[]>;
   readonly pos: ReadonlyMap<number, readonly Key[]>;
+  readonly face: ReadonlyMap<number, readonly Key[]>;
 }
+/** Layers from before faces could be keyed have no list for them. */
+export const wholeLayers = (layers: readonly Layer[]): readonly Layer[] => (layers.every((l) => l.face) ? layers : layers.map((l) => ({ ...l, face: l.face ?? new Map() })));
 
 export const newLayer = (name: string, mode: Layer["mode"] = "additive"): Layer => ({
-  name, mode, weight: 1, mute: false, solo: false, rot: new Map(), pos: new Map(),
+  name, mode, weight: 1, mute: false, solo: false, rot: new Map(), pos: new Map(), face: new Map(),
 });
 
 export function setKey(layer: Layer, channel: Channel, bone: number, key: Key): Layer {
@@ -49,17 +67,27 @@ export function removeKey(layer: Layer, channel: Channel, bone: number, frame: n
 const qa = new Quaternion();
 const qb = new Quaternion();
 
+/** From one turn to another, and past it when `t` is more than 1. */
+function turnBetween(a: readonly number[], b: readonly number[], t: number): number[] {
+  qa.fromArray(a);
+  qb.fromArray(b);
+  if (t <= 1) return qa.slerp(qb, t).toArray();
+  const step = qa.clone().invert().multiply(qb);
+  return qb.multiply(new Quaternion().slerp(step.w < 0 ? step.set(-step.x, -step.y, -step.z, -step.w) : step, t - 1)).toArray();
+}
+
 /** The keyed value at a frame. Before the first key and after the last, that key's value holds. */
 export function valueAt(keys: readonly Key[], frame: number): number[] {
-  const after = keys.findIndex((k) => k.frame > frame);
+  // Halves the list again and again, since long captures have thousands of keys.
+  let [after, high] = [0, keys.length];
+  while (after < high) { const mid = (after + high) >> 1; if (keys[mid]!.frame > frame) high = mid; else after = mid + 1; }
   if (after === 0) return [...keys[0]!.value];
-  if (after < 0) return [...keys[keys.length - 1]!.value];
+  if (after === keys.length) return [...keys[keys.length - 1]!.value];
   const a = keys[after - 1]!;
   const b = keys[after]!;
   if (a.ease === "step") return [...a.value];
-  let t = (frame - a.frame) / (b.frame - a.frame);
-  if (a.ease === "smooth") t = t * t * (3 - 2 * t);
-  if (a.value.length === 4) return qa.fromArray(a.value).slerp(qb.fromArray(b.value), t).toArray();
+  const t = easeAt(a.ease, (frame - a.frame) / (b.frame - a.frame));
+  if (a.value.length === 4) return turnBetween(a.value, b.value, t);
   return a.value.map((v, i) => v + (b.value[i]! - v) * t);
 }
 
@@ -86,6 +114,11 @@ export function applyLayers(layers: readonly Layer[], frame: number, pose: Pose)
         pose.pos[at] = under + (layer.mode === "additive" ? v : v - under) * weight;
       });
     }
+    for (const [shape, keys] of layer.face) {
+      const v = valueAt(keys, frame)[0]!;
+      const under = pose.face[shape]!;
+      pose.face[shape] = Math.min(1, Math.max(0, under + (layer.mode === "additive" ? v : v - under) * weight));
+    }
   }
   return pose.update();
 }
@@ -103,7 +136,8 @@ export function keyBone(
     if (channel === "rot") {
       value = new Quaternion().fromArray(under.rot, bone * 4).invert()
         .multiply(new Quaternion().fromArray(wanted)).normalize().toArray();
-    } else value = wanted.map((v, k) => v - under.pos[bone * 3 + k]!);
+    } else if (channel === "face") value = [wanted[0]! - under.face[bone]!];
+    else value = wanted.map((v, k) => v - under.pos[bone * 3 + k]!);
   }
   return layers.map((l, i) => (i === index ? setKey(l, channel, bone, { frame, value, ease }) : l));
 }

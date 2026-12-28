@@ -5,6 +5,7 @@ import { has, openModel } from "../core/import";
 import type { Motion } from "../core/motion";
 import type { HeldRef } from "../core/store";
 import { attach, closeHand, holdWithBoth, NO_OFFSET, PROPS } from "../labs/weapons";
+import type { Viewport } from "./viewport";
 import { type Character, EMPTY_HANDS, type Grip, type Held, type Studio } from "./studio";
 
 const SIDES = ["r", "l"] as const satisfies readonly Side[];
@@ -19,6 +20,20 @@ export class Hands {
     studio.on(["held", "character"], () => this.put(studio.held));
   }
 
+  /** Puts handles on what is held that make it bigger and smaller. Says whether there is something. */
+  size(view: Viewport): boolean {
+    const [thing] = this.shown;
+    if (!thing) return false;
+    const { side } = (thing.userData as { held: HeldRef }).held;
+    const was = thing.scale.x;
+    view.setMover({ object: thing, turn: false, size: true, done: () => {
+      const { held } = this.studio;
+      const now = held[side]!;
+      view.setMover(null);
+      this.studio.setHeld("Size of a thing", { ...held, [side]: { ...now, offset: { ...now.offset, size: (now.offset.size ?? 1) * (thing.scale.x / was) } } });
+    } });
+    return true;
+  }
   /** Everything that can be held, by its id. */
   get kinds(): readonly (readonly [id: string, name: string])[] {
     return [...PROPS.map((p) => [p.id, p.name] as const), ...[...this.own].map(([id, o]) => [id, o.name] as const)];

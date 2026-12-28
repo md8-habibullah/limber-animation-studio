@@ -25,6 +25,7 @@ describe("telling which bone is which", () => {
     ["bvh", { upperarm_l: "LeftShoulder", clavicle_l: "LeftCollar", hand_l: "LeftWrist", thigh_l: "LeftHip", foot_l: "LeftAnkle" }],
     ["smpl", { foot_l: "L_Ankle", toe_l: "L_Foot", hand_l: "L_Wrist" }],
     ["daz", { pelvis: "hip", upperarm_l: "lShldrBend", lowerarm_l: "lForearmBend", calf_l: "lShin", toe_l: "lToe" }],
+    ["rigify", { pelvis: "spine", spine1: "spine001", neck: "spine004", head: "spine006", thigh_l: "thighL", calf_l: "shinL", upperarm_r: "upper_armR", index1_l: "f_index01L", thumb1_l: "thumb01L" }],
     ["sketchfab", { pelvis: "mixamorigHips_02", upperarm_l: "mixamorigLeftArm_09", clavicle_l: "mixamorigLeftShoulder_08", index3_l: "mixamorigLeftHandIndex3_014" }],
   ] as const)("tells the names of %s that mean something else elsewhere", (kind, want) => {
     expect(matchParts(rigFrom(SKELETONS[kind])).parts).toMatchObject(want);

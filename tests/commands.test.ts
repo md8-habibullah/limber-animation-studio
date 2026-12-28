@@ -5,13 +5,16 @@ import { describe, expect, it } from "vitest";
 import { checked, group, int, list, meant, named, need, num, objectOf, one, point, text, yes } from "../src/commands/fields";
 import {
   ANIMAL_NAMES, BACKDROP_NAMES, BALLOON_NAMES, COMMANDS, DIRECTION_NAMES, GAIT_NAMES, HAND_NAMES, infoOf, LAYOUT_NAMES, LEVEL_NAMES, LOOK_NAMES, MARK_NAMES, NAMES, PAPER_NAMES, PIECE_NAMES, PROP_NAMES,
-  schemaOf, simpleSchemaOf, SIZE_NAMES, STYLE_NAMES,
+  EASE_NAMES, FORMAT_NAMES, GROUP_NAMES, TWEEN_NAMES, schemaOf, simpleSchemaOf, SIZE_NAMES, STYLE_NAMES, STYLE_OF_NAMES, TARGET_NAMES,
 } from "../src/commands/list";
-import { commandOf, fits, KEY_GROUPS, type Pressed } from "../src/commands/keys";
+import { clashes, commandOf, fits, KEY_GROUPS, keysOf, type Pressed, useKeys } from "../src/commands/keys";
+import { TWEENS } from "../src/core/between";
 import { standing } from "../src/core/blend";
 import { Humanoid } from "../src/core/humanoid";
 import { applyLayers, flatten } from "../src/core/layers";
 import { type Motion, restMotion, sampleMotion } from "../src/core/motion";
+import { NAME_STYLES } from "../src/core/names";
+import { GROUPS } from "../src/core/part";
 import { Pose } from "../src/core/pose";
 import { inPlace, retarget } from "../src/core/retarget";
 import { ANIMALS, GAITS } from "../src/labs/animals";
@@ -24,8 +27,10 @@ import { changePose, poseLayer } from "../src/labs/posing";
 import { asItIs, giveWeight, joinAll, MOVES, NO_WEIGHT, reshape, walkPath } from "../src/labs/recipes";
 import { DIRECTIONS, LOOKS } from "../src/labs/shape";
 import { LEVELS, SIZES } from "../src/labs/shots";
+import { FORMATS, TARGET_IDS } from "../src/labs/targets";
 import { HAND_SHAPES, handShape, PROPS } from "../src/labs/weapons";
 import { BACKDROPS } from "../src/ui/backdrops";
+import { EASES } from "../src/core/layers";
 import { finds } from "../src/commands/words";
 import { loadLibrary } from "./load";
 
@@ -65,7 +70,13 @@ describe("settings", () => {
 describe("the list of commands", () => {
   it("offers what the tools offer, by the same names", () => {
     const same = (a: readonly string[], b: readonly string[]) => expect([...a].sort()).toEqual([...b].sort());
+    same(TARGET_NAMES, TARGET_IDS);
+    same(FORMAT_NAMES, Object.keys(FORMATS));
+    same(STYLE_OF_NAMES, NAME_STYLES);
     same(LOOK_NAMES, Object.keys(LOOKS));
+    same(GROUP_NAMES, GROUPS);
+    same(TWEEN_NAMES, TWEENS);
+    same(EASE_NAMES, EASES.map(([e]) => e));
     same(DIRECTION_NAMES, DIRECTIONS.map(([, n]) => n));
     same(PROP_NAMES, PROPS.map((p) => p.id));
     same(HAND_NAMES, Object.keys(HAND_SHAPES));
@@ -292,7 +303,12 @@ describe("keys and search", () => {
     expect(press("?")).toBe("show_keys");
     expect(press("ArrowLeft", { shiftKey: true })).toBe("ten_back");
     expect(press("v", { ctrlKey: true, shiftKey: true })).toBe("paste_flipped");
-    expect(press("e", { altKey: true })).toBeNull();
+    expect(press("e", { altKey: true })).toBe("rest_turn");
+    expect(press("q", { altKey: true })).toBeNull();
+    // Shift makes another sign of a digit, and which one depends on the keyboard.
+    expect(press("!", { shiftKey: true, code: "Digit1" })).toBe("space_1");
+    expect(press("{", { shiftKey: true })).toBe("toward_before");
+    expect(press("+", { code: "NumpadAdd" })).toBe("time_closer");
     expect(press("j")).toBeNull();
   });
   it("gives no key to two commands, and lists every key", () => {
@@ -302,8 +318,26 @@ describe("keys and search", () => {
   });
   it("are all on the page of the manual", () => {
     const page = readFileSync(join(import.meta.dirname, "..", "docs", "manual", "keys.md"), "utf8").split("## Mouse on the stage")[0]!;
-    const named = page.split("\n").filter((l) => l.startsWith("| ")).flatMap((l) => l.split("|")[1]!.split(/,| or /)).map((k) => k.trim());
-    for (const n of NAMES) for (const key of infoOf(n).keys ?? []) expect(named, `${infoOf(n).title}: ${key}`).toContain(key.replace("Arrow", ""));
+    const named = page.split("\n").filter((l) => l.startsWith("| ")).flatMap((l) => l.split("|")[1]!.split(/ or /)).map((k) => k.trim());
+    const written = (key: string) => key.replace("Arrow", "").replace("PageUp", "Page up").replace("PageDown", "Page down").replace(/Numpad(.)/, "Number pad $1");
+    for (const n of NAMES) for (const key of infoOf(n).keys ?? []) expect(named, `${infoOf(n).title}: ${key}`).toContain(written(key));
+    const blender = page.split("\n").filter((l) => l.startsWith("| ")).flatMap((l) => l.split("|")[2]!.split(/ or /)).map((k) => k.trim());
+    for (const n of NAMES) if (keysOf(n, "blender", {}) !== infoOf(n).keys) for (const key of keysOf(n, "blender", {})) expect(blender, `${infoOf(n).title}: ${key}`).toContain(written(key));
+  });
+  it("can be chosen as in Blender, and each can be changed", () => {
+    try {
+      useKeys("blender");
+      expect([...clashes()]).toEqual([]);
+      expect(press("g")).toBe("move_limbs");
+      expect(press("r")).toBe("turn_joints");
+      expect(press("i")).toBe("key_joint");
+      expect(press("1", { code: "Numpad1" })).toBe("view_front");
+      useKeys("standard", { mirror: ["J"], play: [], key_joint: ["E"] });
+      expect(press("j")).toBe("mirror");
+      expect(press(" ")).toBeNull();
+      expect([...clashes()]).toEqual([["E", ["key_joint", "turn_joints"]]]);
+    } finally { useKeys("standard"); }
+    expect([...clashes()]).toEqual([]);
   });
   it("finds what was typed", () => {
     const best = (typed: string) => NAMES.map((n) => ({ n, by: fits(typed, infoOf(n).title, infoOf(n).about) })).filter((x) => x.by > 0).sort((a, b) => b.by - a.by)[0]?.n;

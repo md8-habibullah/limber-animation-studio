@@ -1,12 +1,12 @@
 import { randomUUID } from "node:crypto";
 import { createReadStream } from "node:fs";
-import { readFile, stat } from "node:fs/promises";
+import { stat } from "node:fs/promises";
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
-import { extname, join, normalize } from "node:path";
 import type { Engine } from "./engine";
 import { Home } from "./home";
+import { pageFile, rules } from "./pages";
 import type { Shelf } from "./shelf";
-import { type Ending, helloWord, type Mark, type News, SPEAKS, type StageNote, unpack } from "./wire";
+import { DESKTOP, type Ending, helloWord, type Mark, type News, SPEAKS, type StageNote, unpack } from "./wire";
 
 /*
  * The meeting point on this computer. Pages with Limber open connect here and wait for work, and the
@@ -52,12 +52,8 @@ export interface HubSet {
 export const SITE = "https://md8-habibullah.github.io";
 const DEVELOPING = ["http://127.0.0.1:5190", "http://localhost:5190"];
 const MOST_BYTES = 1024 ** 3;
-const KIND: Record<string, string> = {
-  ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".mjs": "text/javascript", ".css": "text/css", ".json": "application/json", ".wasm": "application/wasm", ".webp": "image/webp",
-  ".png": "image/png", ".svg": "image/svg+xml", ".ico": "image/x-icon", ".woff": "font/woff", ".woff2": "font/woff2", ".txt": "text/plain; charset=utf-8", ".md": "text/plain; charset=utf-8",
-};
-/** The served app talks to nobody but this program, whatever a model file holds. The unpacker for KTX2 pictures puts functions together from text, so that is let through. */
-const RULES = "default-src 'self'; script-src 'self' 'unsafe-eval' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; media-src 'self' blob:; connect-src 'self' blob: data:; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
+/** What the key of a page is made of. */
+export const pageWord = (origin: string): string => `page ${origin}`;
 
 class Refused extends Error { constructor(readonly status: number, message: string) { super(message); } }
 /** The app went away in the middle of something. */
@@ -192,8 +188,8 @@ export class Hub implements Runner {
 
   // Answers ---------------------------------------------------------------------------------------
   private get own(): readonly string[] { return [`http://127.0.0.1:${this.port}`, `http://localhost:${this.port}`]; }
-  private knows(origin: string): boolean { return this.own.includes(origin) || origin === SITE || DEVELOPING.includes(origin) || (this.set.home.settings.sites ?? []).includes(origin); }
-  private pageKey(origin: string): string { return this.set.home.key(`page ${origin}`); }
+  private knows(origin: string): boolean { return this.own.includes(origin) || origin === SITE || origin === DESKTOP || DEVELOPING.includes(origin) || (this.set.home.settings.sites ?? []).includes(origin); }
+  private pageKey(origin: string): string { return this.set.home.key(pageWord(origin)); }
 
   private async answer(q: IncomingMessage, a: ServerResponse): Promise<void> {
     try {
@@ -260,7 +256,7 @@ export class Hub implements Runner {
       if (q.headers.origin !== undefined || !Home.same(given, home.key("program"))) throw new Refused(401, "This needs the key of this installation.");
       if (what === "POST show") { json({ text: await this.show() }); return; }
       if (what === "GET stay") {
-        const leave = this.join(ask("by").slice(0, 60) || "An AI app");
+        const leave = ask("quiet") ? () => {} : this.join(ask("by").slice(0, 60) || "An AI app");
         a.writeHead(200, { "content-type": "text/plain" });
         const beat = setInterval(() => a.write("\n"), 10_000);
         a.write("\n");
@@ -412,16 +408,13 @@ body{margin:0;min-height:100vh;display:grid;place-items:center;background:#3a3f4
   private async serve(q: IncomingMessage, a: ServerResponse, path: string): Promise<void> {
     if (q.method !== "GET" && q.method !== "HEAD") throw new Refused(405, "This can only be read.");
     if (!this.set.app) throw new Refused(404, "This program came without a copy of the app.");
-    let name: string;
-    try { name = normalize(decodeURIComponent(path)); } catch { throw new Refused(400, "Damaged address."); }
-    if (name.includes("\0") || /(^|[\\/])\.\.([\\/]|$)/.test(name)) throw new Refused(400, "Damaged address.");
-    const file = join(this.set.app, name.endsWith("/") || name.endsWith("\\") ? `${name}index.html` : name);
-    const data = await readFile(file).catch(() => { throw new Refused(404, "There is no such page."); });
+    const file = await pageFile(this.set.app, path);
+    if (file === "damaged") throw new Refused(400, "Damaged address.");
+    if (!file) throw new Refused(404, "There is no such page.");
+    const { data, type, lasting } = file;
     a.writeHead(200, {
-      "content-type": KIND[extname(file).toLowerCase()] ?? "application/octet-stream", "content-length": data.length, "content-security-policy": RULES, "x-frame-options": "DENY",
-      "cross-origin-resource-policy": "same-origin", "cross-origin-opener-policy": "same-origin",
-      // The built files carry their content in their names, so only the page itself can be out of date.
-      "cache-control": /[\\/]assets[\\/]/.test(file) ? "max-age=31536000, immutable" : "no-cache",
+      "content-type": type, "content-length": data.length, "content-security-policy": rules(""), "x-frame-options": "DENY",
+      "cross-origin-resource-policy": "same-origin", "cross-origin-opener-policy": "same-origin", "cache-control": lasting ? "max-age=31536000, immutable" : "no-cache",
     });
     a.end(q.method === "HEAD" ? undefined : data);
   }

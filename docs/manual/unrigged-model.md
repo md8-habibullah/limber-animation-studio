@@ -40,6 +40,21 @@ Two more choices appear only when they matter:
 
 You can change your mind at any time: choose the character and press **Move its joints**.
 
+## Dogs, horses and other animals
+
+An animal on four legs gets a skeleton too.
+
+1. Bring it in under **Unrigged model**, as above.
+2. In the window with the dots, press **It walks on four legs**. New dots appear on its back, neck, tail and legs.
+
+   ![The joints of a dog from two sides](images/unrigged-4-animal.webp)
+
+3. Look at it from its left. Drag a dot if it is not on its joint. With **Move both sides together**, the other leg follows.
+4. If it looks to the right or away, press **Turn it round** until it looks to the left in the second picture.
+5. Press **Give it a skeleton**.
+
+It walks at once. Its walk, trot and gallop are in **My animations**. Moves of people do not fit an animal, and it needs four legs that stand apart. On an animal with very thick legs that touch each other, the skin between them can stretch.
+
 ## If it looks wrong
 
 | You see | Do this |

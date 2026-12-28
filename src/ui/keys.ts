@@ -1,5 +1,6 @@
-import { type CommandName, infoOf, keyOf, keyText, NAMES } from "../commands/list";
-import { commandOf, fits, KEY_GROUPS } from "../commands/keys";
+import { type CommandName, infoOf, NAMES } from "../commands/list";
+import { partLabel } from "../core/match";
+import { commandOf, fits, KEY_GROUPS, keyOf, keysOf, keyText } from "../commands/keys";
 import { characters } from "./characters";
 import type { Desk } from "./desk";
 import { h, showBox } from "./dom";
@@ -8,19 +9,22 @@ import type { Studio } from "./studio";
 /** What a button's hint says, with the key that does the same. */
 export const tip = (name: CommandName, text: string = infoOf(name).about): string => { const key = keyOf(name); return key ? `${text} (${key})` : text; };
 
-const keyCaps = (key: string) => h("span", { class: "keycaps" }, ...keyText(key).split(/(?<=.)\+(?=.)/).map((k) => h("kbd", {}, k)));
+export const keyCaps = (key: string) => h("span", { class: "keycaps" }, ...keyText(key).split(/(?<=.)\+(?=.)/).map((k) => h("kbd", {}, k)));
 
 /** These answer while someone types too, since the browser would do something of its own with them. */
-const ALWAYS: readonly CommandName[] = ["search_commands", "save", "import_files", "export", "open_project", "open_manual"];
+const ALWAYS: readonly CommandName[] = ["search_commands", "save", "import_files", "export", "save_project", "open_project", "open_manual", "preferences"];
 /** These are about the body on the stage, which a comic page covers. */
-const ON_STAGE: readonly CommandName[] = ["copy_pose", "paste_pose", "paste_flipped"];
+const ON_STAGE: readonly CommandName[] = ["copy_pose", "paste_pose", "paste_flipped", "delete_key"];
 
 export function listenForKeys(desk: Desk, app: HTMLElement): void {
   let paste = 0;
+  /** Pastes what still waits, before anything else happens. A quick hand has moved on by then. */
+  const pasteNow = () => { if (!paste) return; clearTimeout(paste); paste = 0; desk.press("paste_pose"); };
   // Space works a button that was reached with Tab. After a click with the mouse it plays, as anywhere else.
   let tabbed = false;
-  addEventListener("pointerdown", () => { tabbed = false; }, true);
+  addEventListener("pointerdown", () => { tabbed = false; pasteNow(); }, true);
   addEventListener("keydown", (e) => {
+    if (!["Control", "Meta", "Shift", "Alt"].includes(e.key)) pasteNow();
     if (e.key === "Tab") tabbed = true;
     if (e.defaultPrevented) return;
     const name = commandOf(e);
@@ -37,15 +41,14 @@ export function listenForKeys(desk: Desk, app: HTMLElement): void {
     if (name === "copy_pose" && getSelection()?.toString()) return;
     if (name === "paste_pose") {
       // Copied files come in through the same key. The browser says in a moment whether there are any.
-      clearTimeout(paste);
-      paste = window.setTimeout(() => desk.press(name), 120);
+      paste = window.setTimeout(pasteNow, 120);
       return;
     }
     e.preventDefault();
     if (e.repeat && infoOf(name).effect !== "looks" && name !== "undo" && name !== "redo") return;
     desk.press(name);
   });
-  addEventListener("paste", (e) => { if (e.clipboardData?.files.length) clearTimeout(paste); }, true);
+  addEventListener("paste", (e) => { if (e.clipboardData?.files.length) { clearTimeout(paste); paste = 0; } }, true);
 }
 
 /** All keys in one box. */
@@ -57,7 +60,7 @@ export function showKeys(): void {
   const box: HTMLDialogElement = showBox({ class: "box key-list", "aria-label": "Keys", onclick: (e: Event) => { if (e.target === box) box.close(); } },
     h("h2", {}, "Keys"),
     h("div", { class: "key-groups" },
-      ...KEY_GROUPS.map(([title, names]) => group(title, ...names.map((n) => line(infoOf(n).title, ...infoOf(n).keys!.flatMap((k, i) => [...(i ? [word("or")] : []), keyCaps(k)]))))),
+      ...KEY_GROUPS.map(([title, names]) => group(title, ...names.map((n) => line(infoOf(n).title, ...keysOf(n).flatMap((k, i) => [...(i ? [word("or")] : []), keyCaps(k)]))))),
       group("Mouse", line("Pick a joint", word("click its dot")), line("Turn or move it", word("drag a ring or an arrow")), line("Turn the view", word("drag beside the character")), line("Move the view", word("drag with the right button")), line("Closer, farther", word("wheel"))),
       group("Steering in Direct", line("Walk", ...["W", "A", "S", "D"].map(keyCaps)), line("Run", word("hold"), keyCaps("Shift")), line("Moves", keyCaps("1"), word("to"), keyCaps("5")), line("Record, let go", keyCaps("R"), keyCaps("Escape")))),
     h("div", { class: "buttons end" }, h("button", { class: "primary", autofocus: true, onclick: () => box.close() }, "Done")));
@@ -72,11 +75,13 @@ export function searchAll(desk: Desk, studio: Studio, opensTab: (name: CommandNa
     const info = infoOf(name);
     const tab = opensTab(name);
     if (name === "search_commands" || (!info.quick && !tab)) return [];
-    return [{ name: info.title, about: info.quick ? "" : `opens ${tab}`, more: `${info.about} ${tab ?? ""}`, ...(info.keys && { key: info.keys[0] }), run: () => desk.press(name) }];
+    return [{ name: info.title, about: info.quick ? "" : `opens ${tab}`, more: `${info.about} ${tab ?? ""}`, ...(keysOf(name).length && { key: keysOf(name)[0]! }), run: () => desk.press(name) }];
   });
   const clips = studio.library.index.clips.map((c): Find => ({ name: c.name, about: "animation", more: `${c.id} ${c.category} library`, run: () => void studio.attempt(() => { studio.openClip(c.id); studio.setPlaying(true); }) }));
   const mine = studio.saved.map((s): Find => ({ name: s.motion.name, about: "my animation", more: "mine saved", run: () => void studio.attempt(() => studio.openSaved(s)) }));
-  let all = [...commands, ...mine, ...clips];
+  const label = new Map([...studio.body.pairs()].map(([part, bone]) => [bone, partLabel(part)]));
+  const joints = studio.rig.bones.flatMap((b, i): Find[] => (/leaf|_end$/i.test(b.name) ? [] : [{ name: (label.get(i) ?? b.name).replace(/^./, (c) => c.toUpperCase()), about: "joint", more: `${b.name.replace(/_/g, " ")} pick bone`, run: () => studio.select(i) }]));
+  let all = [...commands, ...joints, ...mine, ...clips];
 
   let found: readonly Find[] = [];
   let at = 0;
@@ -107,7 +112,7 @@ export function searchAll(desk: Desk, studio: Studio, opensTab: (name: CommandNa
   input.focus();
   // The characters come from storage, and nobody has to wait for them to begin typing.
   void characters(studio.store).then((people) => {
-    all = [...commands, ...mine, ...people.map((c): Find => ({ name: c.name, about: "character", more: "wear use", run: () => void studio.attempt(async () => studio.wear(await c.load())) })), ...clips];
+    all = [...commands, ...joints, ...mine, ...people.map((c): Find => ({ name: c.name, about: "character", more: "wear use", run: () => void studio.attempt(async () => studio.wear(await c.load())) })), ...clips];
     if (box.open && input.value.trim()) show();
   });
 }

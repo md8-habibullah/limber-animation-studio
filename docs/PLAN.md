@@ -2,7 +2,7 @@
 
 What gets built after version 0.1.0, in what order, and how we know each part is finished. Agreed points are under "Decided". Points that need an answer are under "Still open".
 
-**Where we are:** stages 0 to 2 are built. Stages 0 and 1 came with version 0.2.0, and stage 2 comes with 0.3.0. Stage 3 is next.
+**Where we are:** stages 0 to 4 are built. Stages 0 and 1 came with version 0.2.0, and stage 2 with 0.3.0. Stages 3 and 4 come with 0.4.0.
 
 ## Decided
 
@@ -125,7 +125,7 @@ AI app  <->  Limber's MCP program  <->  the open app      (live: you see it and 
 - The first run on Windows and macOS happens on GitHub's computers, with the check that comes with this version.
 - Face and video capture get their tools in stages 6 and 7, when they exist.
 
-### Stage 3: export that fits first time
+### Stage 3: export that fits first time (built)
 
 - One choice, "Where is it going?", sets format, size, direction and joint names: Unity, Unreal 5, Unreal 4, Godot, Blender, Maya, web.
 - FBX, GLB, BVH, VRMA, MP4 and WebM video, PNG pictures and sprite sheets.
@@ -135,7 +135,15 @@ AI app  <->  Limber's MCP program  <->  the open app      (live: you see it and 
 
 **Done when** exports are checked automatically in Blender and Godot, in Unity and Unreal too if the trial on GitHub works, and by a written checklist everywhere else.
 
-### Stage 4: the Windows app
+**What came out of building it**
+
+- Blender showed at once that every FBX file faced backward there, also those of 0.2.0 and 0.3.0. No check in the browser could have seen it.
+- Joint names are changed only for characters whose skeleton was made in Limber. Imported ones keep theirs.
+- Loops need no script in Godot, which goes by the name. The script there joins many files into one library instead.
+- Unity, Unreal and Maya stay on [the written list](ENGINE-CHECKS.md). An automatic check needs somebody's account and licence, and nobody's should be put on GitHub without asking.
+
+
+### Stage 4: the Windows app (built)
 
 - An installer and an icon. Nothing else to install, and it works without internet.
 - Its own Open and Save windows, project files that open with a double-click, saving by itself, and recovery after a crash.
@@ -145,7 +153,15 @@ AI app  <->  Limber's MCP program  <->  the open app      (live: you see it and 
 
 **Done when** it installs, runs, updates and uninstalls cleanly on a Windows computer without developer tools.
 
-### Stage 5: the full workspace
+**What came out of building it**
+
+- It is made with Electron, so it draws and makes videos the same on every computer. The page inside is the same as in the browser.
+- The first real installation happens on one of GitHub's Windows computers, with `tools/try-installer.mjs`. Here, the app itself was tried on Linux, from its files.
+- Saving by itself is in the browser version too.
+- It looks for a newer version only when asked. A program that goes to the internet by itself would break the promise on the privacy page.
+- Rigs for animators need more than an export from Blender: their real skeleton is taken apart and hidden among control bones. Limber puts it together again.
+
+### Stage 5: the full workspace (built)
 
 - **Workspaces:** Setup, Animate, Browse, Scene, and your own. Panels can be moved, resized, hidden and reset.
 - **Joints:** a tree of all joints, a clickable body picture, saved groups, and a mask to change only part of a body.
@@ -157,9 +173,15 @@ AI app  <->  Limber's MCP program  <->  the open app      (live: you see it and 
 - **Surface editor** for colors and pictures on a model.
 - A **Simple** setting hides the expert tools. It is on for new users.
 
-**Done when** a walk can be made from nothing with the mouse, and again with the keyboard only.
+**Done when** a walk can be made from nothing with the mouse, and again with the keyboard only. The walkthrough does both (`tools/look-workspace.mjs`).
 
-### Stage 6: animation from a video
+Decided while building:
+
+- Joints can be turned and moved, not made larger. A joint with another size breaks in most engines.
+- A key for a joint counts from there on for the whole layer, as in other programs. Pasted and kept poses are an exception: they leave the poses on other frames as they are.
+- Home and End go to the first and last frame. Ctrl+Home and Ctrl+End limit what is played.
+
+### Stage 6: animation from a video (Standard is built)
 
 You choose a video of a person, and the character does the same movement.
 
@@ -171,26 +193,37 @@ You choose a video of a person, and the character does the same movement.
 
 | Level | What it needs | Licence |
 |---|---|---|
-| Standard | Any computer. About 45 MB of models. | Apache 2.0. Still to confirm first-hand for the face part. |
+| Standard | Any computer. About 21 MB of models. | Apache 2.0, confirmed in the five model cards, the face part included |
 | Better, if the trial succeeds | A good graphics card. A separate download of about 150 MB. | Meta's SAM License, which allows sold work with some conditions |
 
 **This stage starts with a trial.** Animations we already have are filmed inside the app and read back, so the error can be measured. If "Better" isn't clearly better, it is left out.
 
+**The trial.** A punch and a walk from the library were filmed from the front and read back. Joints were 10 to 20 cm off on average, measured from the hips, and hands up to 27 cm. Nearly all of that is the reader's own error in depth. What Limber does with the points adds next to nothing: with perfect points the error stays under 5 cm. "Better" has not been tried yet.
+
+Decided while building:
+
+- `@mediapipe/tasks-vision` stays at 0.10.35. Versions from 1.0.0 send usage numbers to Google, which would break the promise on the privacy page.
+- Hands and face are looked at in a part of the picture that is cut out around them, so that they are seen as large as possible.
+- One part of a video can be 60 seconds long at most, so the memory of a small computer is enough.
+
+A free film of a woman doing jumping jacks was read as well: arms, legs and rhythm are the same, checked by eye on six frames, and her face was found. **Not tried yet:** people who cross each other, turning around, and quick movement on the floor.
+
 **What to expect:** good results from one person, fully visible, with a camera that doesn't move. Turning around, crossed limbs, loose clothes and floor work will need correcting by hand. It copies the movement of people, not of animals.
 
-### Stage 7: faces
+### Stage 7: faces (built)
 
 - Import and export of face shapes, which many characters already have.
 - Sliders for 52 standard face shapes, ready expressions such as happy, angry and surprised, blinking, and eyes that follow a point.
 - Face movement read from the same video as the body.
 - Lip movement from a sound file.
 - A character without face shapes can't show a face animation. The app says so, and still turns the head and moves the jaw and eyes if there are joints for them.
-- A free sample character with a face is needed. One with a clear licence still has to be found or made.
+- The sample is the mannequin with a face made in Limber itself (`labs/mask.ts`), with all 52 shapes.
+- Lips follow loudness and tone of a sound. They do not know the words.
 
-### Stage 8: the rest
+### Stage 8: the rest (animals and several people are built)
 
-- Rigging for four-legged animals.
-- Several people from one video.
+- Rigging for four-legged animals. Built, and measured on the five animals of the app without their skeletons: joints are 1 to 4% of the leg height off on average. The skin moves softly on four of them. A bear's thick legs touch, and the skin between them is pulled too much. **Not tried yet:** models made by others.
+- Several people from one video. Built: up to four, each as an animation of its own.
 - Hosting the browser version somewhere other than GitHub Pages, if it is wanted. GitHub Pages is prepared in `.github/workflows/pages.yml`.
 
 ## Keyboard and mouse

@@ -76,7 +76,7 @@ const shiftHips = (body: Humanoid, pose: Pose, by: Vector3) => pose.setWorldPos(
 export function exaggerate(rig: Rig, motion: Motion, amounts: Readonly<Record<Part, number>>): Motion {
   const body = new Humanoid(rig);
   const parts = partsOf(body);
-  const out: Motion = { ...motion, pos: motion.pos.slice(), rot: motion.rot.slice() };
+  const out: Motion = { ...motion, pos: motion.pos.slice(), rot: motion.rot.slice(), ...(motion.face && { face: motion.face.slice() }) };
   const q = new Quaternion();
   for (const part of Object.keys(parts) as Part[]) {
     if (amounts[part] === 1) continue;

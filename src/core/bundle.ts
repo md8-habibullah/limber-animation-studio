@@ -16,7 +16,7 @@ const PARTS = ["bin", "mtl"];
 
 /** What to do about well-known files that cannot be read here. */
 const ELSEWHERE: Record<string, string> = {
-  blend: "Open it in Blender and use File, Export, glTF 2.0.",
+  blend: "Open it in Blender and use File, Export, glTF 2.0. The Windows app opens it directly when Blender is installed.",
   max: "Open it in 3ds Max and export it as FBX.",
   ma: "Open it in Maya and export it as FBX.",
   mb: "Open it in Maya and export it as FBX.",
@@ -45,8 +45,8 @@ export interface Shelf {
 
 export const canOpen = [...MODELS, ...MOTIONS, ...PICTURES, ...PARTS, "zip", "limber"].map((e) => `.${e}`).join(",");
 
-/** Unpacks ZIPs, also one inside another, and sorts everything by what it is. */
-export async function sortFiles(files: readonly Piece[]): Promise<Shelf> {
+/** Unpacks ZIPs, also one inside another, and sorts everything by what it is. `blend` turns Blender's own files into GLB, where that can be done. */
+export async function sortFiles(files: readonly Piece[], blend?: (piece: Piece) => Promise<Piece>): Promise<Shelf> {
   const shelf: Shelf = { models: [], motions: [], projects: [], beside: [], left: [] };
   const put = async (piece: Piece, deep: number): Promise<void> => {
     const { path } = piece;
@@ -56,6 +56,7 @@ export async function sortFiles(files: readonly Piece[]): Promise<Shelf> {
     else if (MOTIONS.includes(ending)) shelf.motions.push(piece);
     else if (PICTURES.includes(ending) || PARTS.includes(ending)) shelf.beside.push(piece);
     else if (ending === "limber") shelf.projects.push(piece);
+    else if (ending === "blend" && blend) try { shelf.models.push(await blend(piece)); } catch (error) { shelf.left.push({ path, why: error instanceof Error ? error.message : String(error) }); }
     else if (ELSEWHERE[ending]) shelf.left.push({ path, why: ELSEWHERE[ending]! });
     else if (ending === "zip" || (!ending && (await isZip(await piece.open())))) {
       if (deep > 2) { shelf.left.push({ path, why: "It is a ZIP inside too many other ZIPs. Unpack it first." }); return; }

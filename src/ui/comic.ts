@@ -3,7 +3,8 @@ import {
   type Balloon, type BalloonKind, BALLOONS, balloonSize, drawPage, EMPTY, inside, LAYOUTS, type LayoutId, newPage, type Page, pageHeight, type Panel, panelShapes, PAPERS, type PaperId, type Picture, type Point, relayout,
 } from "../labs/comic";
 import { askToDelete, h, percent, pick, slider } from "./dom";
-import { jpegOf, pngOf, saveFile, zipOf } from "./photo";
+import { saveFile } from "./computer";
+import { jpegOf, pngOf, zipOf } from "./photo";
 import type { Board } from "./scene";
 import type { Studio } from "./studio";
 
@@ -191,12 +192,12 @@ export function comicPanel(studio: Studio, stage: HTMLElement, board: Board): HT
       h("h2", {}, "Save"),
       h("div", { class: "buttons" },
         h("button", { class: "primary", onclick: () => void studio.attempt(async () => {
-          saveFile(await pagesPdf(pages, pictures), "comic.pdf");
+          await saveFile(await pagesPdf(pages, pictures), "comic.pdf");
         }) }, "All pages as PDF"),
         h("button", { onclick: () => void studio.attempt(async () => {
           const files: Record<string, Blob> = {};
           for (const [i, each] of pages.entries()) files[`page_${String(i + 1).padStart(2, "0")}.png`] = await pngOf(renderPage(each, PAPERS[each.paper].inches * 300, pictures));
-          saveFile(await zipOf(files), "comic_pages.zip");
+          await saveFile(await zipOf(files), "comic_pages.zip");
         }) }, "All pages as PNG")),
       pages.length > 1 && h("div", { class: "buttons" }, h("button", { onclick: async () => {
         if (!await askToDelete(`Delete page ${at + 1}?`, "This cannot be undone.")) return;

@@ -9,6 +9,7 @@ import { easeKeys, moveKeys, newLayer, setKey, valueAt } from "../src/core/layer
 import { type Motion, sampleMotion } from "../src/core/motion";
 import { Pose } from "../src/core/pose";
 import { packProject, unpackProject } from "../src/core/project";
+import { mp4Of } from "../src/core/mp4";
 import { webmOf } from "../src/core/webm";
 import { findContacts } from "../src/labs/physics";
 import { asItIs, reshape } from "../src/labs/recipes";
@@ -154,6 +155,34 @@ describe("video files", () => {
       const said = JSON.parse(execFileSync("ffprobe", ["-v", "error", "-count_frames", "-show_entries", "stream=codec_name,width,height,nb_read_frames:format=duration", "-of", "json", path]).toString()) as { streams: Record<string, unknown>[]; format: { duration: string } };
       expect(said.streams[0]).toMatchObject({ codec_name: "vp8", width: 16, height: 16, nb_read_frames: "30" });
       expect(Number(said.format.duration)).toBeCloseTo(1, 1);
+    } finally {
+      rmSync(folder, { recursive: true });
+    }
+  });
+  it.skipIf(!canCheckVideo)("carry the sound of the timeline", () => {
+    const folder = mkdtempSync(join(tmpdir(), "limber-"));
+    const make = (...how: string[]) => new Uint8Array(execFileSync("ffmpeg", ["-v", "error", "-f", "lavfi", "-i", "sine=frequency=440:duration=1:sample_rate=48000", "-ac", "2", ...how, "-"]));
+    const look = (path: string) => JSON.parse(execFileSync("ffprobe", ["-v", "error", "-select_streams", "a", "-count_frames", "-show_entries", "stream=codec_name,sample_rate,channels,nb_read_frames,duration", "-of", "json", path], { stdio: ["ignore", "pipe", "ignore"] }).toString()).streams[0] as Record<string, string>;
+    try {
+      const picture = execFileSync("ffmpeg", ["-v", "error", "-f", "lavfi", "-i", "color=red:s=16x16:d=0.04", "-c:v", "libvpx", "-f", "ivf", "-frames:v", "1", "-"]).subarray(32 + 12);
+      const frames = Array.from({ length: 30 }, (_, i) => ({ data: new Uint8Array(picture), key: i % 15 === 0, at: (i * 1000) / 30 }));
+      // AAC as frames that each say how long they are.
+      const adts = make("-c:a", "aac", "-f", "adts");
+      const aac: Uint8Array[] = [];
+      for (let at = 0; at < adts.length;) { const long = ((adts[at + 3]! & 3) << 11) | (adts[at + 4]! << 3) | (adts[at + 5]! >> 5); aac.push(adts.slice(at + 7, at + long)); at += long; }
+      writeFileSync(join(folder, "a.mp4"), mp4Of(frames, { width: 16, height: 16, fps: 30, setup: new Uint8Array([1, 0x42, 0, 0x1f, 0xff, 0xe0, 0]) }, { codec: "aac", rate: 48_000, channels: 2, each: 1024, setup: new Uint8Array([0x11, 0x90]), packets: aac.map((data, i) => ({ data, at: (i * 1024) / 48 })) }));
+      expect(look(join(folder, "a.mp4"))).toMatchObject({ codec_name: "aac", sample_rate: "48000", channels: 2, nb_read_frames: String(aac.length) });
+      // Opus, one packet on each page of an Ogg file after the first two.
+      const ogg = make("-c:a", "libopus", "-page_duration", "1", "-f", "ogg");
+      const pages: Uint8Array[] = [];
+      for (let at = 0; at < ogg.length;) { const n = ogg[at + 26]!; const long = ogg.subarray(at + 27, at + 27 + n).reduce((a, b) => a + b, 0); pages.push(ogg.slice(at + 27 + n, at + 27 + n + long)); at += 27 + n + long; }
+      const [setup, , ...packets] = pages;
+      const opus = { codec: "opus" as const, rate: 48_000, channels: 2, each: 960, setup: setup!, packets: packets.map((data, i) => ({ data, at: i * 20 })) };
+      writeFileSync(join(folder, "b.webm"), webmOf(frames, { width: 16, height: 16, codec: "V_VP8", milliseconds: 1000 }, opus));
+      expect(look(join(folder, "b.webm"))).toMatchObject({ codec_name: "opus", sample_rate: "48000", channels: 2, nb_read_frames: String(packets.length) });
+      writeFileSync(join(folder, "c.mp4"), mp4Of(frames, { width: 16, height: 16, fps: 30, setup: new Uint8Array([1, 0x42, 0, 0x1f, 0xff, 0xe0, 0]) }, opus));
+      expect(look(join(folder, "c.mp4"))).toMatchObject({ codec_name: "opus", sample_rate: "48000", channels: 2, nb_read_frames: String(packets.length) });
+      expect(Number(look(join(folder, "a.mp4")).duration)).toBeCloseTo(1, 0);
     } finally {
       rmSync(folder, { recursive: true });
     }

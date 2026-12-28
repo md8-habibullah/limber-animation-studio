@@ -9,7 +9,9 @@ import { canOpen } from "../src/core/bundle";
 
 export interface Found { /** As shown and sorted: from the folder that was asked for. */ readonly path: string; readonly at: string; readonly size: number }
 
-const KINDS = new Set(canOpen.split(","));
+/** Blender opens its own files for us, when it is there. */
+const BLEND = ".blend";
+const KINDS = new Set([...canOpen.split(","), BLEND]);
 const MOST = 5000;
 /** Names Windows keeps for devices, whatever follows the dot. */
 const DEVICE = /^(con|prn|aux|nul|com\d|lpt\d)(\.|$)/i;
@@ -66,7 +68,9 @@ export class Folders {
     const out: Found[] = [];
     this.walk(at, (found) => { if (KINDS.has(extname(found.at).toLowerCase())) out.push(found); return out.length < MOST; });
     if (!out.length) throw new Error(`There is nothing in ${path} that Limber can open.`);
-    return out;
+    // Next to files that were exported from it, the .blend file is only the work behind them.
+    const ready = out.filter((f) => extname(f.at).toLowerCase() !== BLEND);
+    return ready.length ? ready : out;
   }
   /** What is in a folder, for choosing. */
   list(path?: string): { folder: string; files: Found[]; more: boolean } {
@@ -130,6 +134,22 @@ export class Folders {
       }
     }
     throw new Error(`There are too many files called ${name} already.`);
+  }
+
+  /** Writes files that belong together into a folder of their own, a new one unless overwriting was allowed. */
+  async writeAll(name: string, files: readonly { readonly path: string; readonly data: Uint8Array }[], asked?: string): Promise<{ readonly folder: string; readonly written: readonly string[] }> {
+    const own = cleanName(name);
+    // An ending says what was thought to come out, and a folder has none.
+    const to = asked?.trim().replace(/\.(zip|fbx|glb|bvh|vrma)$/i, "") || own;
+    let place = this.inside(to);
+    if (/[\\/]$/.test(to) || this.all.includes(place)) place = join(place, own);
+    place = join(dirname(place), cleanName(basename(place)));
+    let folder = place;
+    for (let n = 2; !this.overwrite && lexists(folder); n++) folder = `${place} ${n}`;
+    mkdirSync(this.inside(folder), { recursive: true });
+    const written: string[] = [];
+    for (const f of files) written.push(await this.write(f.path, f.data, join(folder, ...f.path.split("/").map(cleanName))));
+    return { folder, written };
   }
 }
 

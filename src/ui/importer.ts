@@ -5,13 +5,13 @@ import { NEEDED, type Parts, skeletonKey } from "../core/match";
 import type { Motion } from "../core/motion";
 import type { Rig } from "../core/rig";
 import type { SavedCharacter } from "../core/store";
+import { desktop, placeOf } from "./computer";
 import { dressed, fileOf, piecesOf, shownName } from "./characters";
 import { ask, breathe, check, h, showBox } from "./dom";
-import { openProject } from "./give";
 import { pairBones } from "./matcher";
 import { portraitOf } from "./portrait";
 import { rigCharacter } from "./rigger";
-import type { Board } from "./scene";
+import { gaitsFor } from "./beast";
 import type { Unrigged } from "./skeleton";
 import type { Studio } from "./studio";
 
@@ -69,11 +69,23 @@ function pointsOf(model: Object3D): string {
   return `${meshes} ${points}`;
 }
 
+/** Has the desktop app open a Blender file with the Blender on this computer. */
+const blended = (studio: Studio) => async (piece: Piece): Promise<Piece> => {
+  studio.say(`Blender opens ${baseOf(piece.path)}. This takes a moment.`);
+  const file = await piece.open();
+  // From where it lies, Blender also finds the pictures beside it.
+  const place = await placeOf(file);
+  const glb = await desktop!.ask("blend", place ? { place } : { data: new Uint8Array(await file.arrayBuffer()) });
+  return pieceOf(piece.path.replace(/\.blend$/i, ".glb"), new Blob([glb as BlobPart]));
+};
+
 /** Brings characters and animations in from files, folders and ZIPs, and asks only what the files do not say. */
 export class Importer {
   private last: Promise<unknown> = Promise.resolve();
   readonly person: Ways;
-  constructor(private readonly studio: Studio, private readonly board: Board) {
+  /** Opens a project, which a person brought or an AI. The app sets it. */
+  onproject: (file: Blob, person: boolean) => Promise<void> = async () => {};
+  constructor(private readonly studio: Studio) {
     this.person = byHand(studio);
   }
 
@@ -89,7 +101,11 @@ export class Importer {
   bringFiles(files: readonly File[], door: Door): Promise<void> {
     return this.bring(files.map((f) => pieceOf(f.webkitRelativePath || f.name, f)), door);
   }
+  /** Told about a video, which is read by a tool of its own. */
+  onvideo: (file: File) => void = () => {};
   bring(files: readonly Piece[], door: Door): Promise<void> {
+    const [film] = files;
+    if (files.length === 1 && /\.(mp4|m4v|webm|mov|mkv)$/i.test(film!.path)) return this.alone(async () => { const data = await film!.open(); this.onvideo(new File([data], film!.path.split("/").at(-1)!, { type: data.type })); });
     return this.alone(async () => {
       const { studio } = this;
       const got = await this.run(files, door, this.person);
@@ -97,7 +113,7 @@ export class Importer {
       const { rows, left, project } = got;
       if (rows.length === 1 && rows[0]!.character?.rigged && !left.length) studio.say(`${rows[0]!.name} has a skeleton now. Play an animation to see how it moves, or use Move its joints to change it.`);
       else if (rows.length) this.finished(rows, left);
-      else if (project) studio.say(`Opened ${project}. What was already in this browser is still here too.`);
+      else if (project && !studio.message?.text.startsWith("Opened")) studio.say(`Opened ${project}. What was already in Limber is still here too.`);
     });
   }
   /** Brings files in with someone else's answers, and gives back what came of it. */
@@ -107,8 +123,8 @@ export class Importer {
 
   private async run(files: readonly Piece[], door: Door, ways: Ways): Promise<Brought | null> {
     const { studio } = this;
-    const shelf = await sortFiles(files);
-    for (const p of shelf.projects) await openProject(studio, this.board, await p.open());
+    const shelf = await sortFiles(files, desktop ? blended(studio) : undefined);
+    for (const p of shelf.projects) await this.onproject(await p.open(), ways === this.person);
     const all = [...shelf.models, ...shelf.motions];
     if (!all.length) {
       if (shelf.projects.length) return { rows: [], left: shelf.left, project: baseOf(shelf.projects[0]!.path) };
@@ -255,6 +271,13 @@ export class Importer {
     if (!character) return null;
     await this.studio.store.put("characters", character);
     await this.wear(character, ways);
+    const beast = character.rigged?.beast;
+    if (beast) {
+      // Its gaits are made for its own build, so they are there from the start.
+      const gaits = gaitsFor(this.studio.rig, beast.shape, character.name);
+      if (!before?.rigged?.beast) await this.studio.keep(gaits);
+      ways.change(`${character.name} walks`, () => this.studio.open(gaits[0]!));
+    }
     return { name: character.name, kind: "character", notes, added: [], more: 0, character };
   }
   private async wear(c: SavedCharacter, ways: Ways): Promise<readonly Note[]> {

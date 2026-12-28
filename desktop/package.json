@@ -1,0 +1,10 @@
+{
+  "name": "limber-desktop",
+  "private": true,
+  "description": "What it takes to make the Windows app of Limber. It is kept apart, so working on Limber itself needs none of it.",
+  "license": "MIT",
+  "devDependencies": {
+    "electron": "45.8.2",
+    "electron-builder": "26.18.0"
+  }
+}
