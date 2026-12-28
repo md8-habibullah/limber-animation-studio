@@ -15,7 +15,7 @@ let wrong = 0;
 const expect = (what, good, seen = "") => { if (!good) wrong++; console.log(`${((Date.now() - began) / 1000).toFixed(1).padStart(5)} s  ${good ? "ok  " : "FAIL"} ${what}${good ? "" : `  (${typeof seen === "string" ? seen : JSON.stringify(seen)})`}`); };
 
 await withPages(address, { guided: true, atOnce: 1, limit: Number(process.env.LIMBER_SECONDS ?? 100) * 1000 }, [async (page) => {
-  const ready = () => page.until("document.body.dataset.ready", "the studio", 40_000);
+  const ready = () => page.until("document.body?.dataset.ready", "the studio", 40_000);
   const again = async () => { await page.run("window.old = true"); page.run("location.reload()").catch(() => {}); await page.wait(400); for (let n = 0; n < 100; n++) { if (await page.run("return !window.old").catch(() => false)) break; await page.wait(100); } await ready(); await page.drawn(); };
   const fresh = async (kept = null) => { await page.run(`localStorage.clear(); ${kept === null ? "" : `localStorage.setItem("limber.guided", ${JSON.stringify(kept)});`} await new Promise((ok) => { const q = indexedDB.deleteDatabase("limber"); q.onsuccess = q.onerror = q.onblocked = ok; });`); await again(); };
   /** What a person sees of it. */

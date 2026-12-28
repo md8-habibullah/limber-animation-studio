@@ -52,7 +52,7 @@ async function start(...words) {
   });
   const driver = await drive(address, { guided: true });
   const page = now = await driver.first(40_000);
-  await page.until("document.querySelector('.fatal') || document.body.dataset.ready && document.title.includes('in Limber')", "the studio to be there", 40_000);
+  await page.until("document.querySelector('.fatal') || document.body?.dataset.ready && document.title.includes('in Limber')", "the studio to be there", 40_000);
   const fatal = await page.run("return document.querySelector('.fatal')?.textContent ?? null");
   if (fatal !== null && !flat) throw new Error(fatal);
   return { fatal, app, page, gone, driver, quit: async () => { await page.call("Page.close").catch(() => {}); return Promise.race([gone, wait(9000).then(() => "late")]); } };
@@ -115,14 +115,14 @@ use: try {
   await page.run("document.querySelector('.finder')?.close?.()");
   page.call("Page.crash").catch(() => {});
   // It is the same window before and after, and before it goes it still answers.
-  await page.until("!document.body.dataset.crashing", "the crash", 60_000).catch(() => {});
+  await page.until("!document.body?.dataset.crashing", "the crash", 60_000).catch(() => {});
   page = now = await driver.first();
-  await page.until("document.body.dataset.ready && document.title.includes('in Limber')", "the page to come back", 30_000);
+  await page.until("document.body?.dataset.ready && document.title.includes('in Limber')", "the page to come back", 30_000);
   check("comes back after a crash, with what was on the stage", (await title(page)).includes("Jog") && await page.run("return document.querySelector('.note')?.textContent.includes('start again')"), `${was} / ${await title(page)}`);
 
   // An AI app while Limber is open: it works in the window the person sees.
   let ai1 = await asAi("claude-code");
-  await page.until("document.querySelector('.ai-button').dataset.state === 'on'", "the AI app to be seen");
+  await page.until("document.querySelector('.ai-button')?.dataset.state === 'on'", "the AI app to be seen");
   let r = await ai1.call("import_files", { files: ["Hero.glb"] });
   check("an AI app works in the open window", /Character "Hero" is in/.test(r.text) && await page.run("return document.body.textContent.includes('Hero')"), r.text);
   r = await ai1.call("take_picture", {});

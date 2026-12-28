@@ -53,7 +53,7 @@ const start = async (more = {}) => {
   const app = spawn(exe, ["--remote-debugging-port=0"], { env: { ...env, ...more }, stdio: ["ignore", "ignore", "pipe"] });
   const address = await new Promise((ok, fail) => { let said = ""; app.stderr.on("data", (d) => { said += d; const f = /DevTools listening on (ws:\S+)/.exec(said); if (f) ok(f[1]); }); setTimeout(() => fail(new Error(`It did not start. ${said}`)), 40_000).unref(); });
   const page = await (await drive(address, { guided: true })).first(40_000);
-  await page.until("document.title.includes('in Limber') && document.body.dataset.ready", "the studio", 40_000);
+  await page.until("document.title.includes('in Limber') && document.body?.dataset.ready", "the studio", 40_000);
   // Both folders this is used with are new, so each start is somebody's first.
   await page.skipWelcome();
   return { app, page, gone: new Promise((ok) => app.once("exit", ok)) };
