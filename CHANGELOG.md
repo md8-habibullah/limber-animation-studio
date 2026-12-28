@@ -1,5 +1,12 @@
 # Changes
 
+## 0.4.2, 2026-12-28
+
+The Windows app can be downloaded again. This version has everything new in 0.4.1 too: animals that bring their own skeleton, a better skeleton for animals without one, and many repairs.
+
+- AI apps can work with the closed desktop app on a Linux computer without a screen.
+- The test of the installer checks an update the way it happens on everyone's computer.
+
 ## 0.4.1, 2026-12-28
 
 Animals that bring their own skeleton.

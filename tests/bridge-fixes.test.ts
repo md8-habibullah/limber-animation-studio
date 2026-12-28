@@ -6,7 +6,7 @@ import { PassThrough } from "node:stream";
 import { serveStdio, StdioServerTransport } from "@modelcontextprotocol/server/stdio";
 import { afterAll, afterEach, describe, expect, it, vi } from "vitest";
 import { readBlend } from "../bridge/blender";
-import type { Engine } from "../bridge/engine";
+import { type Engine, noScreen } from "../bridge/engine";
 import { Folders } from "../bridge/folders";
 import type { Guide } from "../bridge/guide";
 import { Home } from "../bridge/home";
@@ -153,5 +153,14 @@ describe.skipIf(process.platform === "win32")("opening a .blend file", () => {
     say({ id: 1, method: "tools/call", params: { name: "import_files", arguments: { file: "a.blend" } } });
     await expect.poll(() => got).toEqual([folders.all]);
     await served.close();
+  });
+});
+
+describe("the hidden app without a screen", () => {
+  it("asks for none on a Linux computer that has none", () => {
+    expect(noScreen({}, "linux")).toContain("--ozone-platform=headless");
+    expect(noScreen({ DISPLAY: ":0" }, "linux")).toEqual([]);
+    expect(noScreen({ WAYLAND_DISPLAY: "wayland-1" }, "linux")).toEqual([]);
+    expect(noScreen({}, "win32")).toEqual([]);
   });
 });

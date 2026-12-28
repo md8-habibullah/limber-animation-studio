@@ -27,7 +27,9 @@ const runs = (path: string) => { try { accessSync(path, process.platform === "wi
 
 /** The desktop app brings its own browser: itself. AI apps start it as plain Node, and this starts it as the app again. */
 const OWN = process.versions.electron && process.env.ELECTRON_RUN_AS_NODE && !process.env.LIMBER_BROWSER ? process.execPath : null;
-const ownArgs = (address: string) => [...(process.env.LIMBER_DESKTOP ? [process.env.LIMBER_DESKTOP] : []), `--hidden-page=${address}`];
+/** On Linux even a hidden window asks for a screen, and ends at once where there is none, such as on a server. */
+export const noScreen = (env: NodeJS.ProcessEnv = process.env, platform: string = process.platform): string[] => platform === "linux" && !env.DISPLAY && !env.WAYLAND_DISPLAY ? ["--ozone-platform=headless", "--use-angle=swiftshader"] : [];
+const ownArgs = (address: string) => [...(process.env.LIMBER_DESKTOP ? [process.env.LIMBER_DESKTOP] : []), ...noScreen(), `--hidden-page=${address}`];
 /** The desktop app without the word that makes it plain Node. */
 const asApp = (): NodeJS.ProcessEnv => { const { ELECTRON_RUN_AS_NODE: _, ...env } = process.env; return env; };
 

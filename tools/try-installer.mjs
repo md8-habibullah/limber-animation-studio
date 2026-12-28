@@ -16,6 +16,8 @@ if (process.platform !== "win32" || !process.env.CI) { console.error("This insta
 const [older, newer, version] = [resolve(process.argv[2]), resolve(process.argv[3]), process.argv[4]];
 const place = mkdtempSync(join(tmpdir(), "limber-install-"));
 const home = join(place, "own");
+/** Where Limber keeps its things when nobody says otherwise. */
+const usual = join(process.env.APPDATA, "Limber");
 const env = { ...process.env, LIMBER_HOME: home, LIMBER_TRY: place };
 const wait = (ms) => new Promise((ok) => setTimeout(ok, ms));
 const began = Date.now();
@@ -78,7 +80,12 @@ const server = createServer((q, a) => {
   else createReadStream(newer).pipe(a.writeHead(200, { "content-length": statSync(newer).size }));
 });
 await new Promise((ok) => server.listen(0, "127.0.0.1", ok));
-({ page, gone } = await start({ LIMBER_UPDATES: `http://127.0.0.1:${server.address().port}/latest` }));
+// The installer starts the new version through the desktop, which knows nothing of this test's own folder. So this part uses the usual one, as everyone does.
+({ page, gone } = await start({ LIMBER_HOME: "", LIMBER_UPDATES: `http://127.0.0.1:${server.address().port}/latest` }));
+await page.key("k", "KeyK", 2);
+await page.run("document.querySelector('.finder input').value = 'Jog'; document.querySelector('.finder input').dispatchEvent(new Event('input'));");
+await page.key("Enter", "Enter");
+await page.until("document.title.startsWith('Jog')", "another animation");
 const found = await page.run("return limberDesktop.ask('newer', null)");
 check("finds a newer version", found?.version === version, JSON.stringify(found));
 await page.run("void limberDesktop.ask('update', null); return true;");
@@ -96,6 +103,6 @@ spawnSync(remove, ["/S"], { env, timeout: 120_000 });
 check("removes itself", await until(() => !existsSync(exe) && !listed(), 90), `${existsSync(exe)} ${JSON.stringify(listed())}`);
 check("takes its shortcuts with it", await until(() => shortcuts() === 0, 10), shortcuts());
 check("lets go of .limber files", !kind(".limber") || !kind(`${own}\\shell\\open\\command`), kind(".limber"));
-check("leaves the person's work alone", existsSync(join(home, "settings.json")) && existsSync(join(place, "project.limber")) && readdirSync(home).includes("app"), existsSync(home) && readdirSync(home));
+check("leaves the person's work alone", [home, usual].every((at) => existsSync(join(at, "app"))) && existsSync(join(home, "settings.json")) && existsSync(join(place, "project.limber")) && readdirSync(home).includes("app"), existsSync(home) && readdirSync(home));
 console.log(wrong ? `${wrong} wrong` : "All good");
 process.exit(wrong ? 1 : 0);
